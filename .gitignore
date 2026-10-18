@@ -1,0 +1,22 @@
+# environment variables
+.env
+.env.local
+.env*
+
+# dependencies
+node_modules
+nextron-shadcn-app
+
+# logs
+*.log
+
+# next.js
+.next
+next-env.d.ts
+
+# build
+/application_build
+dist
+
+# AI context
+context/

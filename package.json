@@ -1,0 +1,96 @@
+{
+  "name": "citadel",
+  "description": "Nextron project boilerplate ( Next.Js + Electron ) in TypeScript, with TailwindCSS + Shadcn/ui, with web and desktop build",
+  "version": "1.2.0",
+  "author": "Maxime Premont <maxime.premont@gmail.com>",
+  "main": "app/background.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MaximePremont/boilerplate-nextron-shadcn"
+  },
+  "homepage": "https://github.com/MaximePremont/boilerplate-nextron-shadcn",
+  "keywords": [
+    "electron",
+    "typescript",
+    "nextjs",
+    "nextron",
+    "shadcn",
+    "tailwindcss",
+    "crossbuild",
+    "app-router"
+  ],
+  "bugs": {
+    "url": "https://github.com/MaximePremont/boilerplate-nextron-shadcn/issues/new?assignees=&labels=bug&projects=&template=2-bug-report.yml&title=Bug%3A+",
+    "email": "maxime.premont@gmail.com"
+  },
+  "scripts": {
+    "format": "next lint renderer --fix && prettier --write .",
+    "dev": "echo \"Please use 'next:dev' or 'electron:dev'\" && exit 1",
+    "build": "next build",
+    "start": "echo \"Please use 'next:start'\" && exit 1",
+    "test": "echo \"Please use 'next:test', 'electron:test' or 'all:text'\" && exit 1",
+    "all:test": "npm run next:test && npm run electron:test",
+    "next:dev": "next dev --webpack", 
+    "next:build": "next build",
+    "next:start": "serve application_build -p 80",
+    "next:test": "echo \"Error: no test specified\" && exit 1",
+    "electron:dev": "nextron",
+    "electron:postinstall": "electron-builder install-app-deps",
+    "electron:build": "nextron build",
+    "electron:build-current": "nextron build",
+    "electron:build-all": "nextron build --all",
+    "electron:build-win32": "nextron build --win --ia32",
+    "electron:build-win64": "nextron build --win --x64",
+    "electron:build-linux": "nextron build --linux",
+    "electron:build-mac": "nextron build --mac",
+    "electron:build-mac-universal": "nextron build --mac --universal",
+    "electron:test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "@livekit/components-react": "^2.9.24",
+    "@radix-ui/react-slot": "^1.1.0",
+    "@supabase/ssr": "^0.12.7",
+    "class-variance-authority": "^0.7.0",
+    "clsx": "^2.1.1",
+    "electron-serve": "^1.3.0",
+    "electron-store": "^8.2.0",
+    "livekit-client": "^2.23.0",
+    "livekit-server-sdk": "^2.19.1",
+    "lucide-react": "^0.441.0",
+    "next": "^16.4.2",
+    "next-themes": "^0.4.6",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "tailwind-merge": "^2.5.2",
+    "tailwindcss-animate": "^1.0.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.5.4",
+    "@types/react": "npm:types-react@19.0.0-rc.1",
+    "@typescript-eslint/eslint-plugin": "^8.4.0",
+    "@typescript-eslint/parser": "^8.14.0",
+    "autoprefixer": "^10.4.19",
+    "electron": "^43.4.1",
+    "electron-builder": "^25.0.5",
+    "eslint": "^8.57.0",
+    "eslint-config-next": "15.0.3",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-import": "^2.30.0",
+    "eslint-plugin-prettier": "^5.2.1",
+    "eslint-plugin-tailwindcss": "^3.17.4",
+    "nextron": "^9.1.0",
+    "postcss": "^8.5.10",
+    "prettier": "^3.3.3",
+    "prettier-plugin-tailwindcss": "^0.6.6",
+    "serve": "^14.2.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.4.5"
+  },
+  
+  "allowScripts": {
+    "core-js-pure@3.50.0": true,
+    "sharp@0.33.5": true,
+    "unrs-resolver@1.12.2": true
+  }
+}
