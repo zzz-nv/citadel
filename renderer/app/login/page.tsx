@@ -1,44 +1,95 @@
 "use client";
 
 import { useState } from "react";
-import { Hash } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Hash, Loader2 } from "lucide-react";
+import { supabase } from "@/lib/supabase"; 
 
 export default function Login() {
+  const router = useRouter();
   const [isLogin, setIsLogin] = useState(true);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  
+  // States for UI feedback
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // We will add Supabase logic here next
-    console.log("Submit", { isLogin, email, password, username });
+    setIsLoading(true);
+    setErrorMsg("");
+
+    // The Supabase trick: Convert username to a fake email
+    const fakeEmail = `${username.toLowerCase().replace(/\s+/g, '')}@example.com`;
+
+    try {
+      if (isLogin) {
+        // LOG IN
+        const { error } = await supabase.auth.signInWithPassword({
+          email: fakeEmail,
+          password,
+        });
+        if (error) throw error;
+      } else {
+        // SIGN UP
+        const { error } = await supabase.auth.signUp({
+          email: fakeEmail,
+          password,
+          options: {
+            data: {
+              username: username, // Save the real username in metadata
+            },
+          },
+        });
+        if (error) throw error;
+      }
+
+      // If successful, go to the main chat UI
+      router.push("/");
+      
+    } catch (error: any) {
+      // Show the error message (e.g., "Invalid login credentials")
+      setErrorMsg(error.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <div className="flex h-screen w-full bg-app items-center justify-center font-sans">
-      
-      {/* Login Card */}
-      <div className="w-[440px] bg-sidebar p-10 rounded-2xl border border-subtle shadow-2xl">
-        
-        {/* Header */}
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-16 h-16 bg-accent rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-accent/20">
-            <Hash className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-3xl font-bold text-main">
-            {isLogin ? "Welcome back!" : "Create an account"}
-          </h1>
-          <p className="text-muted mt-2 text-base">
-            {isLogin ? "We're so excited to see you again" : "Join the Citadel"}
-          </p>
-        </div>
+    <div 
+      className="flex h-screen w-full bg-app font-sans overflow-hidden"
+      style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+    >
+      {/* LEFT SIDE: The Form */}
+      <div className="flex-1 flex flex-col items-center justify-center p-8 relative">
+        <div 
+          className="absolute top-0 left-0 right-0 h-12" 
+          style={{ WebkitAppRegion: 'drag' } as React.CSSProperties} 
+        />
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-5">
-          
-          {/* Username (Only for Register) */}
-          {!isLogin && (
+        <div 
+          className="w-full max-w-md"
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        >
+          <div className="mb-10 text-left">
+            <h2 className="text-3xl font-bold text-main mb-2">
+              {isLogin ? "Welcome back." : "Create an account."}
+            </h2>
+            <p className="text-muted">
+              {isLogin ? "Enter your credentials to access Citadel." : "Join your friends in the Citadel."}
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            
+            {/* Error Message Display */}
+            {errorMsg && (
+              <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-lg text-sm">
+                {errorMsg}
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">
                 Username
@@ -47,63 +98,67 @@ export default function Login() {
                 type="text" 
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors"
+                className="w-full bg-input text-main px-4 py-3.5 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors"
                 placeholder="Your username"
-                required={!isLogin}
+                required
+                disabled={isLoading}
               />
             </div>
-          )}
 
-          {/* Email */}
-          <div>
-            <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">
-              Email
-            </label>
-            <input 
-              type="email" 
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors"
-              placeholder="you@example.com"
-              required
-            />
+            <div>
+              <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">
+                Password
+              </label>
+              <input 
+                type="password" 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full bg-input text-main px-4 py-3.5 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors"
+                placeholder="••••••••"
+                required
+                disabled={isLoading}
+              />
+            </div>
+
+            <button 
+              type="submit" 
+              disabled={isLoading}
+              className="w-full bg-accent hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3.5 rounded-lg transition-colors mt-2 flex items-center justify-center"
+            >
+              {isLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                isLogin ? "Log In" : "Sign Up"
+              )}
+            </button>
+          </form>
+
+          <div className="mt-8 text-sm text-muted">
+            {isLogin ? "Need an account? " : "Already have an account? "}
+            <button 
+              onClick={() => {
+                setIsLogin(!isLogin);
+                setErrorMsg("");
+              }} 
+              className="text-accent hover:underline font-medium"
+              disabled={isLoading}
+            >
+              {isLogin ? "Register" : "Log In"}
+            </button>
           </div>
-
-          {/* Password */}
-          <div>
-            <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">
-              Password
-            </label>
-            <input 
-              type="password" 
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors"
-              placeholder="••••••••"
-              required
-            />
-          </div>
-
-          {/* Submit Button */}
-          <button 
-            type="submit" 
-            className="w-full bg-accent hover:bg-blue-500 text-white font-semibold py-3 rounded-lg transition-colors mt-2"
-          >
-            {isLogin ? "Log In" : "Sign Up"}
-          </button>
-        </form>
-
-        {/* Toggle */}
-        <div className="mt-6 text-sm text-muted">
-          {isLogin ? "Need an account? " : "Already have an account? "}
-          <button 
-            onClick={() => setIsLogin(!isLogin)} 
-            className="text-accent hover:underline font-medium"
-          >
-            {isLogin ? "Register" : "Log In"}
-          </button>
         </div>
+      </div>
 
+      {/* RIGHT SIDE: Branding */}
+      <div className="hidden lg:flex w-1/2 bg-sidebar flex-col items-center justify-center border-l border-subtle relative overflow-hidden">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-accent/5 rounded-full blur-3xl" />
+        
+        <div className="relative z-10 flex flex-col items-center">
+          <div className="w-24 h-24 bg-accent rounded-3xl flex items-center justify-center mb-8 shadow-2xl shadow-accent/20 -rotate-3">
+            <Hash className="w-12 h-12 text-white rotate-3" />
+          </div>
+          <h1 className="text-5xl font-bold text-main tracking-tight">Citadel</h1>
+        </div>
       </div>
     </div>
   );

@@ -1,0 +1,449 @@
+"use client";
+
+import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
+  MessageSquare, PhoneOff, Send, ChevronLeft, Trash2, AlertTriangle,
+  LogOut, Plus, X, Loader2
+} from 'lucide-react';
+import { ConnectionState } from "livekit-client";
+import { supabase } from "@/lib/supabase";
+import { VoiceRoom } from "@/components/VoiceRoom";
+import { VoicePresence } from "@/components/VoicePresence";
+
+type Channel = { id: string; name: string; type: 'text' | 'voice' };
+
+export function ChatUI({ user }: { user: any }) {
+  const router = useRouter();
+
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [activeView, setActiveView] = useState({ type: 'text', name: '' });
+
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [newChannelName, setNewChannelName] = useState("");
+  const [newChannelType, setNewChannelType] = useState<'text' | 'voice'>('text');
+  const [isCreating, setIsCreating] = useState(false);
+
+  // Voice State
+  const [activeVoiceChannel, setActiveVoiceChannel] = useState<string | null>(null);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isDeafened, setIsDeafened] = useState(false);
+  const [muteStateBeforeDeafen, setMuteStateBeforeDeafen] = useState(false);
+  const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.Disconnected);
+
+const muteCooldownRef = useRef(false);
+const deafenCooldownRef = useRef(false);
+
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void } | null>(null);
+
+  const [messages, setMessages] = useState<Record<string, any[]>>({});
+  const [inputText, setInputText] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const username = user?.user_metadata?.username || "User";
+
+  useEffect(() => {
+    const fetchChannels = async () => {
+      const { data } = await supabase.from('channels').select('*').order('created_at');
+      if (data && data.length > 0) {
+        setChannels(data);
+        const firstText = data.find((c: Channel) => c.type === 'text');
+        if (firstText && !activeView.name) {
+          setActiveView({ type: 'text', name: firstText.name });
+        }
+      }
+    };
+    fetchChannels();
+  }, []);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, activeView.name]);
+
+  useEffect(() => {
+    setConnectionState(ConnectionState.Disconnected);
+  }, [activeVoiceChannel]);
+
+  const handleCreateChannel = async () => {
+    if (!newChannelName.trim() || isCreating) return;
+    setIsCreating(true);
+    const sanitizedName = newChannelName.toLowerCase().replace(/\s+/g, '-');
+    const { data, error } = await supabase.from('channels').insert([
+      { name: sanitizedName, type: newChannelType }
+    ]).select();
+    if (error) {
+      alert(`Failed to create channel: ${error.message}`);
+      setIsCreating(false);
+      return;
+    }
+    if (data && data[0]) {
+      setChannels(prev => [...prev, data[0]]);
+      setIsCreateOpen(false);
+      setNewChannelName("");
+      if (newChannelType === 'text') {
+        setActiveView({ type: 'text', name: sanitizedName });
+      }
+    }
+    setIsCreating(false);
+  };
+
+  const handleDeleteChannel = (channel: Channel) => {
+    setConfirmAction({
+      title: `Delete #${channel.name}`,
+      desc: `Are you sure you want to delete this ${channel.type} channel? This cannot be undone.`,
+      onConfirm: async () => {
+        await supabase.from('channels').delete().eq('id', channel.id);
+        setChannels(prev => prev.filter(c => c.id !== channel.id));
+        if (activeView.name === channel.name) {
+          const remainingText = channels.find(c => c.type === 'text' && c.id !== channel.id);
+          if (remainingText) setActiveView({ type: 'text', name: remainingText.name });
+          else setActiveView({ type: 'text', name: '' });
+        }
+        if (activeVoiceChannel === channel.name) {
+          setActiveVoiceChannel(null);
+        }
+        setConfirmAction(null);
+      }
+    });
+  };
+
+  const handleSendMessage = () => {
+    if (!inputText.trim()) return;
+    const newMessage = {
+      id: Date.now().toString(),
+      sender: username,
+      color: 'bg-accent',
+      text: inputText,
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    setMessages(prev => ({ ...prev, [activeView.name]: [...(prev[activeView.name] || []), newMessage] }));
+    setInputText("");
+  };
+
+  const handleMuteToggle = () => {
+  if (muteCooldownRef.current) return;
+  muteCooldownRef.current = true;
+
+  setIsMuted(!isMuted);
+  if (isDeafened) setIsDeafened(false);
+
+  setTimeout(() => {
+    muteCooldownRef.current = false;
+  }, 300);
+};
+
+const handleDeafenToggle = () => {
+  if (deafenCooldownRef.current) return;
+  deafenCooldownRef.current = true;
+
+  if (!isDeafened) {
+    setMuteStateBeforeDeafen(isMuted);
+    setIsMuted(true);
+    setIsDeafened(true);
+  } else {
+    setIsMuted(muteStateBeforeDeafen);
+    setIsDeafened(false);
+  }
+
+  setTimeout(() => {
+    deafenCooldownRef.current = false;
+  }, 300);
+};
+
+  const isActive = (type: string, name: string) => activeView.type === type && activeView.name === name;
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    router.push("/login");
+  };
+
+  const mainUI = (
+    <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative">
+      <aside className="w-80 bg-sidebar flex flex-col border-r border-subtle flex-shrink-0">
+        <div className="h-20 flex items-center px-8 border-b border-subtle font-bold text-2xl tracking-wide text-main flex-shrink-0">
+          Citadel
+        </div>
+
+        <div className="px-4 pt-6 pb-4 border-b border-subtle flex-shrink-0">
+          <div onClick={() => setActiveView({ type: 'dms', name: 'Direct Messages' })} className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg transition-colors ${activeView.type === 'dms' ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}>
+            <MessageSquare className="w-6 h-6 mr-3 text-muted flex-shrink-0" /> Direct Messages
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto py-6 px-4 space-y-8">
+          {/* TEXT CHANNELS */}
+          <div>
+            <div className="flex items-center justify-between px-4 mb-3 group">
+              <div className="text-sm font-semibold text-muted uppercase tracking-wider">Text Channels</div>
+              <button onClick={() => { setNewChannelType('text'); setIsCreateOpen(true); }} className="text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity">
+                <Plus className="w-5 h-5" />
+              </button>
+            </div>
+            <ul className="space-y-2">
+              {channels.filter(c => c.type === 'text').map(channel => (
+                <li key={channel.id} className="group/item relative min-w-0">
+                  <div
+                    onClick={() => setActiveView({ type: 'text', name: channel.name })}
+                    className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg transition-colors ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
+                  >
+                    <Hash className="w-6 h-6 mr-3 text-muted flex-shrink-0" />
+                    <span className="truncate flex-1">{channel.name}</span>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleDeleteChannel(channel); }}
+                      className="ml-2 text-muted hover:text-red-400 opacity-0 group-hover/item:opacity-100 transition-opacity flex-shrink-0"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* VOICE CHANNELS */}
+          <div>
+            <div className="flex items-center justify-between px-4 mb-3 group">
+              <div className="text-sm font-semibold text-muted uppercase tracking-wider">Voice Channels</div>
+              <button onClick={() => { setNewChannelType('voice'); setIsCreateOpen(true); }} className="text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity">
+                <Plus className="w-5 h-5" />
+              </button>
+            </div>
+            <ul className="space-y-2">
+              {channels.filter(c => c.type === 'voice').map(channel => {
+                const isCurrentRoom = activeVoiceChannel === channel.name;
+
+                return (
+                  <li key={channel.id} className="group/item min-w-0">
+                    <div
+                      onClick={() => setActiveVoiceChannel(channel.name)}
+                      className={`flex items-center px-4 py-3 rounded-md text-lg transition-colors ${isCurrentRoom ? 'text-green-400 cursor-default' : 'text-muted hover:bg-hover hover:text-main cursor-pointer'}`}
+                    >
+                      <Volume2 className="w-6 h-6 mr-3 flex-shrink-0" />
+                      <span className="truncate flex-1">{channel.name}</span>
+
+                      {isCurrentRoom && (
+                        <div
+                          className={`w-2 h-2 rounded-full mr-3 flex-shrink-0 ${
+                            connectionState === ConnectionState.Connected
+                              ? 'bg-green-500'
+                              : 'bg-orange-500 animate-pulse'
+                          }`}
+                        />
+                      )}
+
+                      <div className="flex items-center ml-2 flex-shrink-0">
+                        {!isCurrentRoom && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleDeleteChannel(channel); }}
+                            className="text-muted hover:text-red-400 opacity-0 group-hover/item:opacity-100 transition-opacity mr-3"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {isCurrentRoom && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setActiveVoiceChannel(null); }}
+                            className="text-red-400 hover:text-red-300 transition-colors cursor-pointer"
+                          >
+                            <PhoneOff className="w-5 h-5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <VoicePresence
+                      roomName={channel.name}
+                      currentUser={user}
+                      trackPresence={isCurrentRoom}
+                      isMuted={isMuted}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+
+        {/* User Profile & Audio Controls */}
+        <div className="h-24 bg-app flex items-center px-6 justify-between border-t border-subtle flex-shrink-0">
+          <div className="flex items-center space-x-4 min-w-0">
+            <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white flex-shrink-0">{username[0].toUpperCase()}</div>
+            <div className="text-lg font-medium truncate">{username}</div>
+          </div>
+          <div className="flex space-x-4 text-muted flex-shrink-0">
+            <button
+              onClick={handleMuteToggle}
+              className={`hover:text-main cursor-pointer transition-colors ${isMuted ? 'text-red-400' : ''}`}
+            >
+              {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+            </button>
+
+            <button
+              onClick={handleDeafenToggle}
+              className={`hover:text-main cursor-pointer transition-colors ${isDeafened ? 'text-red-400' : ''}`}
+            >
+              {isDeafened ? <HeadphoneOff className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
+            </button>
+            <button onClick={() => setIsSettingsOpen(true)} className="hover:text-main cursor-pointer transition-colors"><Settings className="w-5 h-5" /></button>
+          </div>
+        </div>
+      </aside>
+
+      {/* MAIN AREA */}
+      <section className="flex-1 flex flex-col relative min-w-0">
+        <header className="h-20 flex items-center px-8 border-b border-subtle bg-app shadow-sm z-10 flex-shrink-0">
+          {activeView.type === 'text' ? <Hash className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> :
+           activeView.type === 'dm' || activeView.type === 'dms' ? <MessageSquare className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> : null}
+          <h1 className="font-semibold text-2xl text-main truncate">{activeView.name || "No Channels"}</h1>
+        </header>
+
+        {!activeView.name ? (
+          <div className="flex-1 overflow-y-auto p-10 flex flex-col items-center justify-center text-muted">
+            <Hash className="w-20 h-20 mb-6 opacity-20" />
+            <p className="text-2xl text-main font-medium mb-2">No channels yet</p>
+            <p>Create a text channel in the sidebar to start chatting.</p>
+          </div>
+        ) : activeView.type === 'dms' ? (
+          <div className="flex-1 overflow-y-auto p-10 flex flex-col items-center justify-center text-muted">
+            <MessageSquare className="w-20 h-20 mb-6 opacity-20" />
+            <p className="text-2xl text-main font-medium mb-2">No direct messages</p>
+            <p>When you add friends, your conversations will appear here.</p>
+          </div>
+        ) : (
+          <>
+            {(messages[activeView.name] || []).length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-muted">
+                <Hash className="w-16 h-16 mb-4 opacity-20" />
+                <p className="text-xl">Welcome to the beginning of # {activeView.name}</p>
+              </div>
+            ) : (
+              <div className="flex-1 overflow-y-auto p-8 space-y-8">
+                {(messages[activeView.name] || []).map((msg) => (
+                  <div key={msg.id} className="flex items-start space-x-5 min-w-0">
+                    <div className={`w-14 h-14 rounded-full ${msg.color} flex-shrink-0 flex items-center justify-center text-lg font-bold text-white`}>{msg.sender[0]}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline space-x-3">
+                        <span className="font-semibold text-lg text-main">{msg.sender}</span>
+                        <span className="text-sm text-muted flex-shrink-0">{msg.time}</span>
+                      </div>
+                      <p className="text-main/90 mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">{msg.text}</p>
+                    </div>
+                  </div>
+                ))}
+                <div ref={messagesEndRef} />
+              </div>
+            )}
+
+            <div className="p-8 pt-2 flex-shrink-0">
+              <div className="bg-input flex items-center px-5 py-4 rounded-xl border border-subtle focus-within:border-muted/50 transition-colors">
+                <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={`Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-lg text-main placeholder-muted min-w-0"/>
+                <button onClick={handleSendMessage} className="text-muted hover:text-accent transition-colors ml-4 flex-shrink-0"><Send className="w-6 h-6" /></button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* MODALS */}
+      {isCreateOpen && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
+          <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-main">Create Channel</h2>
+              <button onClick={() => setIsCreateOpen(false)} className="text-muted hover:text-main"><X className="w-5 h-5" /></button>
+            </div>
+            
+            <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-3">Channel Type</label>
+            <div className="flex space-x-4 mb-6">
+              <button
+                onClick={() => setNewChannelType('text')}
+                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border transition-colors ${newChannelType === 'text' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
+              >
+                <Hash className="w-5 h-5 mr-2" /> Text
+              </button>
+              <button
+                onClick={() => setNewChannelType('voice')}
+                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border transition-colors ${newChannelType === 'voice' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
+              >
+                <Volume2 className="w-5 h-5 mr-2" /> Voice
+              </button>
+            </div>
+
+            <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Channel Name</label>
+            <input
+              type="text"
+              value={newChannelName}
+              onChange={(e) => setNewChannelName(e.target.value)}
+              className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors mb-6"
+              placeholder={newChannelType === 'text' ? "new-channel" : "New Voice Room"}
+              autoFocus
+              disabled={isCreating}
+            />
+
+            <button
+              onClick={handleCreateChannel}
+              disabled={isCreating}
+              className="w-full bg-accent hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition-colors flex items-center justify-center"
+            >
+              {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Create Channel"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isSettingsOpen && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
+          <div className="bg-sidebar w-[800px] h-[600px] rounded-xl border border-subtle shadow-2xl flex overflow-hidden">
+            <div className="w-64 bg-app p-6 flex flex-col border-r border-subtle">
+              <h2 className="text-xl font-bold text-main mb-6">Settings</h2>
+              <ul className="space-y-2 text-muted">
+                <li className="bg-hover text-main px-3 py-2 rounded-md cursor-pointer">My Account</li>
+                <li className="hover:bg-hover hover:text-main px-3 py-2 rounded-md cursor-pointer transition-colors">Voice & Video</li>
+              </ul>
+              <button onClick={handleLogout} className="mt-auto flex items-center text-sm text-red-400 hover:text-red-300 transition-colors">
+                <LogOut className="w-4 h-4 mr-2" /> Log Out
+              </button>
+            </div>
+            <div className="flex-1 p-10 relative">
+              <button onClick={() => setIsSettingsOpen(false)} className="absolute top-6 right-6 text-muted hover:text-main">Close</button>
+              <h3 className="text-2xl font-semibold text-main mb-4">My Account</h3>
+              <p className="text-muted">Logged in as <span className="text-main font-bold">{username}</span></p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmAction && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
+          <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
+            <div className="flex items-center text-red-400 mb-4">
+              <AlertTriangle className="w-6 h-6 mr-3" />
+              <h2 className="text-xl font-bold text-main">{confirmAction.title}</h2>
+            </div>
+            <p className="text-muted mb-8">{confirmAction.desc}</p>
+            <div className="flex justify-end space-x-4">
+              <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-md text-main hover:bg-hover transition-colors font-medium">Cancel</button>
+              <button onClick={confirmAction.onConfirm} className="px-5 py-2 rounded-md bg-red-500 hover:bg-red-600 text-white transition-colors font-medium">Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+
+  if (activeVoiceChannel) {
+    return (
+      <VoiceRoom
+        roomName={activeVoiceChannel}
+        isMuted={isMuted}
+        onConnectionStateChange={setConnectionState}
+      >
+        {mainUI}
+      </VoiceRoom>
+    );
+  }
+
+  return mainUI;
+}
