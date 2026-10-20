@@ -6,20 +6,25 @@ import {
   RoomAudioRenderer,
   useLocalParticipant,
   useConnectionState,
+  useRoomContext,
 } from "@livekit/components-react";
-import { ConnectionState } from "livekit-client";
+import { ConnectionState, LocalParticipant, RoomEvent } from "livekit-client";
 import "@livekit/components-styles";
 import { supabase } from "@/lib/supabase";
 
 export function VoiceRoom({
   roomName,
   isMuted,
+  isDeafened,
   onConnectionStateChange,
+  onLocalParticipantChange,
   children,
 }: {
   roomName: string;
   isMuted: boolean;
+  isDeafened: boolean;
   onConnectionStateChange: (state: ConnectionState) => void;
+  onLocalParticipantChange: (p: LocalParticipant | null) => void;
   children: React.ReactNode;
 }) {
   const [token, setToken] = useState<string | null>(null);
@@ -66,12 +71,13 @@ export function VoiceRoom({
           token={token}
           serverUrl={serverUrl}
           connect={true}
-          audio={!isMuted}
+          audio={true}
           video={false}
         >
           <RoomAudioRenderer />
-          <MicSync isMuted={isMuted} />
           <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
+          <ParticipantBridge onParticipantChange={onLocalParticipantChange} />
+          <DeafenController isDeafened={isDeafened} />
         </LiveKitRoom>
       ) : null}
       {children}
@@ -79,13 +85,46 @@ export function VoiceRoom({
   );
 }
 
-function MicSync({ isMuted }: { isMuted: boolean }) {
-  const { localParticipant } = useLocalParticipant();
+
+
+
+function DeafenController({ isDeafened }: { isDeafened: boolean }) {
+  const room = useRoomContext();
+
   useEffect(() => {
-    if (localParticipant) {
-      localParticipant.setMicrophoneEnabled(!isMuted).catch(console.error);
-    }
-  }, [isMuted, localParticipant]);
+    const updateVolume = () => {
+      room.remoteParticipants.forEach(participant => {
+        participant.audioTrackPublications.forEach(publication => {
+          if (publication.audioTrack) {
+            // TypeScript needs to know this is a RemoteAudioTrack
+            (publication.audioTrack as any).setVolume(isDeafened ? 0 : 1);
+          }
+        });
+      });
+    };
+
+    updateVolume();
+
+    room.on(RoomEvent.TrackSubscribed, updateVolume);
+    room.on(RoomEvent.ParticipantConnected, updateVolume);
+
+    return () => {
+      room.off(RoomEvent.TrackSubscribed, updateVolume);
+      room.off(RoomEvent.ParticipantConnected, updateVolume);
+    };
+  }, [isDeafened, room]);
+
+  return null;
+}
+
+function ParticipantBridge({ onParticipantChange }: { onParticipantChange: (p: LocalParticipant | null) => void }) {
+  const { localParticipant } = useLocalParticipant();
+
+  useEffect(() => {
+    onParticipantChange(localParticipant);
+    return () => onParticipantChange(null);
+  }, [localParticipant, onParticipantChange]);
+
   return null;
 }
 

@@ -10,6 +10,7 @@ import {
 import { ConnectionState } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 import { VoiceRoom } from "@/components/VoiceRoom";
+import { LocalParticipant } from "livekit-client";
 import { VoicePresence } from "@/components/VoicePresence";
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
@@ -32,8 +33,7 @@ export function ChatUI({ user }: { user: any }) {
   const [muteStateBeforeDeafen, setMuteStateBeforeDeafen] = useState(false);
   const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.Disconnected);
 
-const muteCooldownRef = useRef(false);
-const deafenCooldownRef = useRef(false);
+const localParticipantRef = useRef<LocalParticipant | null>(null);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void } | null>(null);
@@ -123,34 +123,33 @@ const deafenCooldownRef = useRef(false);
   };
 
   const handleMuteToggle = () => {
-  if (muteCooldownRef.current) return;
-  muteCooldownRef.current = true;
+    const newMuted = !isMuted;
+    setIsMuted(newMuted);
+    if (isDeafened) setIsDeafened(false);
+    
+    if (localParticipantRef.current) {
+      localParticipantRef.current.setMicrophoneEnabled(!newMuted).catch(console.error);
+    }
+  };
 
-  setIsMuted(!isMuted);
-  if (isDeafened) setIsDeafened(false);
-
-  setTimeout(() => {
-    muteCooldownRef.current = false;
-  }, 300);
-};
-
-const handleDeafenToggle = () => {
-  if (deafenCooldownRef.current) return;
-  deafenCooldownRef.current = true;
-
-  if (!isDeafened) {
-    setMuteStateBeforeDeafen(isMuted);
-    setIsMuted(true);
-    setIsDeafened(true);
-  } else {
-    setIsMuted(muteStateBeforeDeafen);
-    setIsDeafened(false);
-  }
-
-  setTimeout(() => {
-    deafenCooldownRef.current = false;
-  }, 300);
-};
+  const handleDeafenToggle = () => {
+    const newDeafened = !isDeafened;
+    
+    if (newDeafened) {
+      setMuteStateBeforeDeafen(isMuted);
+      setIsMuted(true);
+      setIsDeafened(true);
+      if (localParticipantRef.current) {
+        localParticipantRef.current.setMicrophoneEnabled(false).catch(console.error);
+      }
+    } else {
+      setIsMuted(muteStateBeforeDeafen);
+      setIsDeafened(false);
+      if (localParticipantRef.current) {
+        localParticipantRef.current.setMicrophoneEnabled(!muteStateBeforeDeafen).catch(console.error);
+      }
+    }
+  };
 
   const isActive = (type: string, name: string) => activeView.type === type && activeView.name === name;
 
@@ -438,7 +437,9 @@ const handleDeafenToggle = () => {
       <VoiceRoom
         roomName={activeVoiceChannel}
         isMuted={isMuted}
+        isDeafened={isDeafened}
         onConnectionStateChange={setConnectionState}
+        onLocalParticipantChange={(p) => { localParticipantRef.current = p; }}
       >
         {mainUI}
       </VoiceRoom>

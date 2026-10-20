@@ -1,0 +1,18 @@
+# Build outputs
+app/background.js
+app/preload.js
+
+# Lockfiles
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+
+# Dependencies and build folders
+node_modules/
+.next/
+dist/
+application_build/
+
+# Repomix output
+project-context.txt
+repomix-output.xml

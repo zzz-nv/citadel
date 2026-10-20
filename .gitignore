@@ -2,6 +2,7 @@
 .env
 .env.local
 .env*
+!.env.example
 
 # dependencies
 node_modules
@@ -20,3 +21,7 @@ dist
 
 # AI context
 context/
+
+# context
+project-context.txt
+

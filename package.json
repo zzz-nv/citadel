@@ -35,7 +35,7 @@
     "next:build": "next build",
     "next:start": "serve application_build -p 80",
     "next:test": "echo \"Error: no test specified\" && exit 1",
-    "electron:dev": "nextron",
+    "electron:dev": "nextron --electron-options=--no-sandbox",
     "electron:postinstall": "electron-builder install-app-deps",
     "electron:build": "nextron build",
     "electron:build-current": "nextron build",
@@ -92,6 +92,7 @@
   "allowScripts": {
     "core-js-pure@3.50.0": true,
     "sharp@0.33.5": true,
-    "unrs-resolver@1.12.2": true
+    "unrs-resolver@1.12.2": true,
+    "electron": true
   }
 }

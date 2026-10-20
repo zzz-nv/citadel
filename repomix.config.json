@@ -1,0 +1,25 @@
+{
+  "$schema": "https://repomix.com/schemas/latest/schema.json",
+  "output": {
+    "filePath": "project-context.txt",
+    "style": "plain"
+  },
+  "ignore": {
+    "customPatterns": [
+      "**/node_modules/**",
+      "**/.next/**",
+      "**/dist/**",
+      "**/application_build/**",
+      "**/project-context.txt",
+      "**/repomix-output.xml",
+      "**/package-lock.json",
+      "**/pnpm-lock.yaml",
+      "**/yarn.lock",
+      "**/background.js",
+      "**/preload.js",
+      "**/*.map",
+      "**/*.min.js",
+      "**/*.min.css"
+    ]
+  }
+}
