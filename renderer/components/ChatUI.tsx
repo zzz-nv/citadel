@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
@@ -10,6 +10,7 @@ import {
 import { ConnectionState } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 import { VoiceRoom } from "@/components/VoiceRoom";
+import { useRoomMessages } from "@/hooks/useRoomMessages";
 import { LocalParticipant } from "livekit-client";
 import { VoicePresence } from "@/components/VoicePresence";
 
@@ -36,14 +37,28 @@ export function ChatUI({ user }: { user: any }) {
 const localParticipantRef = useRef<LocalParticipant | null>(null);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
 
-  const [messages, setMessages] = useState<Record<string, any[]>>({});
+  // Profile Settings State
+  const [settingsDisplayName, setSettingsDisplayName] = useState("");
+  const [settingsAvatarUrl, setSettingsAvatarUrl] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+
+  // Get messages for the current text channel
+  const { messages, loading, sendMessage } = useRoomMessages(
+    (activeView.type === 'text' || activeView.type === 'dm') ? activeView.name : '', 
+    user
+  );
+  
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const username = user?.user_metadata?.username || "User";
 
+  const [currentProfile, setCurrentProfile] = useState<any>(null);
+  const [allUsers, setAllUsers] = useState<any[]>([]);
+
+  // Fetch channels on load
   useEffect(() => {
     const fetchChannels = async () => {
       const { data } = await supabase.from('channels').select('*').order('created_at');
@@ -58,9 +73,87 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     fetchChannels();
   }, []);
 
+    useEffect(() => {
+    const fetchMyProfile = async () => {
+      const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+      if (data) setCurrentProfile(data);
+    };
+    
+    // Fetch all other users to populate the DM list
+    const fetchAllUsers = async () => {
+      const { data } = await supabase.from('profiles').select('*');
+      if (data) setAllUsers(data);
+    };
+
+    if (user?.id) {
+      fetchMyProfile();
+      fetchAllUsers();
+    }
+  }, [user.id]);
+
+
+  // Fetch profile data when Settings opens
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, activeView.name]);
+    if (!isSettingsOpen) return;
+    
+    const fetchProfile = async () => {
+      const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+      if (data) {
+        setSettingsDisplayName(data.display_name || "");
+        setSettingsAvatarUrl(data.avatar_url || null);
+      }
+    };
+    fetchProfile();
+  }, [isSettingsOpen, user.id]);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    setIsUploading(true);
+    const fileExt = file.name.split('.').pop();
+    const filePath = `${user.id}-${Math.random()}.${fileExt}`;
+
+    // 1. Upload to Supabase Storage
+    const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, file);
+    
+    if (!uploadError) {
+      // 2. Get public URL
+      const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
+      setSettingsAvatarUrl(publicUrl);
+    } else {
+      console.error("Upload failed:", uploadError);
+    }
+    setIsUploading(false);
+  };
+
+  const handleSaveProfile = async () => {
+    // 1. Actually check for an error
+    const { error } = await supabase.from('profiles').update({
+      display_name: settingsDisplayName,
+      avatar_url: settingsAvatarUrl
+    }).eq('id', user.id);
+
+    if (error) {
+      console.error("PROFILE UPDATE FAILED:", error);
+      alert(`Failed to save profile: ${error.message}`);
+      return;
+    }
+    
+    // 2. Only update UI if the database succeeded
+    setCurrentProfile((prev: any) => ({ 
+      ...prev, 
+      display_name: settingsDisplayName, 
+      avatar_url: settingsAvatarUrl 
+    }));
+    setIsSettingsOpen(false);
+  };
+  useLayoutEffect(() => {
+    // Don't scroll if we are showing the skeleton loader
+    if (loading) return;
+
+    messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+  }, [messages, activeView.name, loading]);
 
   useEffect(() => {
     setConnectionState(ConnectionState.Disconnected);
@@ -109,17 +202,11 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     });
   };
 
-  const handleSendMessage = () => {
+  const handleSendMessage = async () => {
     if (!inputText.trim()) return;
-    const newMessage = {
-      id: Date.now().toString(),
-      sender: username,
-      color: 'bg-accent',
-      text: inputText,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    };
-    setMessages(prev => ({ ...prev, [activeView.name]: [...(prev[activeView.name] || []), newMessage] }));
-    setInputText("");
+    const textToSend = inputText;
+    setInputText(""); // Clear instantly for snappy UX
+    await sendMessage(textToSend);
   };
 
   const handleMuteToggle = () => {
@@ -149,6 +236,39 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         localParticipantRef.current.setMicrophoneEnabled(!muteStateBeforeDeafen).catch(console.error);
       }
     }
+  };
+
+  const handleVoiceChannelClick = (channelName: string) => {
+    // 1. If clicking the channel we are already in, do nothing.
+    if (activeVoiceChannel === channelName) return;
+
+    // 2. If we are in a different voice channel, ask for confirmation.
+    if (activeVoiceChannel) {
+      setConfirmAction({
+        title: "Switch Voice Channel",
+        desc: `Are you sure you want to disconnect from "${activeVoiceChannel}" and join "${channelName}"?`,
+        confirmText: "Switch",
+        isDanger: false,
+        onConfirm: () => {
+          setActiveVoiceChannel(channelName);
+          setConfirmAction(null);
+        }
+      });
+    } else {
+      // 3. If we are not in any channel, join instantly.
+      setActiveVoiceChannel(channelName);
+    }
+  };
+
+  const handleStartDM = (targetUser: any) => {
+  
+    const ids = [user.id, targetUser.id].sort();
+    const roomId = `dm:${ids[0]}:${ids[1]}`;
+    
+    setActiveView({ 
+      type: 'dm', 
+      name: roomId 
+    });
   };
 
   const isActive = (type: string, name: string) => activeView.type === type && activeView.name === name;
@@ -216,7 +336,7 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                 return (
                   <li key={channel.id} className="group/item min-w-0">
                     <div
-                      onClick={() => setActiveVoiceChannel(channel.name)}
+                      onClick={() => handleVoiceChannelClick(channel.name)}
                       className={`flex items-center px-4 py-3 rounded-md text-lg transition-colors ${isCurrentRoom ? 'text-green-400 cursor-default' : 'text-muted hover:bg-hover hover:text-main cursor-pointer'}`}
                     >
                       <Volume2 className="w-6 h-6 mr-3 flex-shrink-0" />
@@ -268,8 +388,16 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         {/* User Profile & Audio Controls */}
         <div className="h-24 bg-app flex items-center px-6 justify-between border-t border-subtle flex-shrink-0">
           <div className="flex items-center space-x-4 min-w-0">
-            <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white flex-shrink-0">{username[0].toUpperCase()}</div>
-            <div className="text-lg font-medium truncate">{username}</div>
+            <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white flex-shrink-0 overflow-hidden">
+              {currentProfile?.avatar_url ? (
+                <img src={currentProfile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+              ) : (
+                username[0].toUpperCase()
+              )}
+            </div>
+            <div className="text-lg font-medium truncate">
+              {currentProfile?.display_name || username}
+            </div>
           </div>
           <div className="flex space-x-4 text-muted flex-shrink-0">
             <button
@@ -295,7 +423,13 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         <header className="h-20 flex items-center px-8 border-b border-subtle bg-app shadow-sm z-10 flex-shrink-0">
           {activeView.type === 'text' ? <Hash className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> :
            activeView.type === 'dm' || activeView.type === 'dms' ? <MessageSquare className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> : null}
-          <h1 className="font-semibold text-2xl text-main truncate">{activeView.name || "No Channels"}</h1>
+          <h1 className="font-semibold text-2xl text-main truncate">
+            {activeView.type === 'dm' 
+              ? activeView.name.split(':').find(id => id !== user.id && allUsers.find(u => u.id === id)) 
+                ? allUsers.find(u => u.id === activeView.name.split(':').find(id => id !== user.id))?.display_name || "Direct Message"
+                : "Direct Message"
+              : activeView.name || "No Channels"}
+          </h1>
         </header>
 
         {!activeView.name ? (
@@ -305,39 +439,88 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
             <p>Create a text channel in the sidebar to start chatting.</p>
           </div>
         ) : activeView.type === 'dms' ? (
-          <div className="flex-1 overflow-y-auto p-10 flex flex-col items-center justify-center text-muted">
-            <MessageSquare className="w-20 h-20 mb-6 opacity-20" />
-            <p className="text-2xl text-main font-medium mb-2">No direct messages</p>
-            <p>When you add friends, your conversations will appear here.</p>
+          <div className="flex-1 overflow-y-auto p-8">
+            <h2 className="text-sm font-bold text-muted uppercase tracking-wider mb-4">All Users</h2>
+            <div className="space-y-2 max-w-2xl">
+              {allUsers.filter(u => u.id !== user.id).map((u) => (
+                <div 
+                  key={u.id} 
+                  onClick={() => handleStartDM(u)}
+                  className="flex items-center space-x-4 p-4 rounded-xl hover:bg-hover cursor-pointer transition-colors"
+                >
+                  <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white overflow-hidden flex-shrink-0">
+                    {u.avatar_url ? (
+                      <img src={u.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      (u.display_name || u.username || "U")[0].toUpperCase()
+                    )}
+                  </div>
+                  <div>
+                    <div className="text-lg font-medium text-main">{u.display_name || u.username}</div>
+                    <div className="text-sm text-muted">@{u.username}</div>
+                  </div>
+                </div>
+              ))}
+              {allUsers.filter(u => u.id !== user.id).length === 0 && (
+                <p className="text-muted text-lg">No other users found.</p>
+              )}
+            </div>
           </div>
         ) : (
           <>
-            {(messages[activeView.name] || []).length === 0 ? (
+            {loading ? (
+              // Smooth skeleton loader instead of flashing text
+              <div className="flex-1 p-8 space-y-8 animate-pulse">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-start space-x-5 min-w-0">
+                    <div className="w-14 h-14 rounded-full bg-hover flex-shrink-0" />
+                    <div className="flex-1 space-y-3 py-1">
+                      <div className="h-4 bg-hover rounded w-1/4" />
+                      <div className="h-4 bg-hover rounded w-3/4" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : messages.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center text-muted">
                 <Hash className="w-16 h-16 mb-4 opacity-20" />
                 <p className="text-xl">Welcome to the beginning of # {activeView.name}</p>
               </div>
             ) : (
               <div className="flex-1 overflow-y-auto p-8 space-y-8">
-                {(messages[activeView.name] || []).map((msg) => (
-                  <div key={msg.id} className="flex items-start space-x-5 min-w-0">
-                    <div className={`w-14 h-14 rounded-full ${msg.color} flex-shrink-0 flex items-center justify-center text-lg font-bold text-white`}>{msg.sender[0]}</div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline space-x-3">
-                        <span className="font-semibold text-lg text-main">{msg.sender}</span>
-                        <span className="text-sm text-muted flex-shrink-0">{msg.time}</span>
+                {messages.map((msg) => {
+                  // Fallback if profile fetch fails
+                  const msgUsername = msg.profiles?.display_name || msg.profiles?.username || "User";
+                  const msgColor = msg.profiles?.avatar_color || "bg-accent";
+                  const msgAvatar = msg.profiles?.avatar_url;
+                  const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                  return (
+                    <div key={msg.id} className="flex items-start space-x-5 min-w-0">
+                      <div className={`w-14 h-14 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-lg font-bold text-white overflow-hidden`}>
+                        {msgAvatar ? (
+                          <img src={msgAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                        ) : (
+                          msgUsername[0].toUpperCase()
+                        )}
                       </div>
-                      <p className="text-main/90 mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">{msg.text}</p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline space-x-3">
+                          <span className="font-semibold text-lg text-main">{msgUsername}</span>
+                          <span className="text-sm text-muted flex-shrink-0">{time}</span>
+                        </div>
+                        <p className="text-main/90 mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 <div ref={messagesEndRef} />
               </div>
             )}
 
             <div className="p-8 pt-2 flex-shrink-0">
               <div className="bg-input flex items-center px-5 py-4 rounded-xl border border-subtle focus-within:border-muted/50 transition-colors">
-                <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={`Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-lg text-main placeholder-muted min-w-0"/>
+                <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={activeView.type === 'dm' ? "Message" : `Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-lg text-main placeholder-muted min-w-0"/>
                 <button onClick={handleSendMessage} className="text-muted hover:text-accent transition-colors ml-4 flex-shrink-0"><Send className="w-6 h-6" /></button>
               </div>
             </div>
@@ -405,10 +588,65 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                 <LogOut className="w-4 h-4 mr-2" /> Log Out
               </button>
             </div>
-            <div className="flex-1 p-10 relative">
+            <div className="flex-1 p-10 relative flex flex-col">
               <button onClick={() => setIsSettingsOpen(false)} className="absolute top-6 right-6 text-muted hover:text-main">Close</button>
-              <h3 className="text-2xl font-semibold text-main mb-4">My Account</h3>
-              <p className="text-muted">Logged in as <span className="text-main font-bold">{username}</span></p>
+              <h3 className="text-2xl font-semibold text-main mb-8">My Account</h3>
+              
+              <div className="flex gap-8 items-start">
+                {/* Avatar Upload Area */}
+                <div className="flex flex-col items-center gap-3">
+                  <label className="cursor-pointer relative group">
+                    <div className="w-32 h-32 rounded-full bg-accent flex items-center justify-center text-4xl font-bold text-white overflow-hidden border-4 border-sidebar shadow-lg">
+                      {settingsAvatarUrl ? (
+                        <img src={settingsAvatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                      ) : (
+                        username[0].toUpperCase()
+                      )}
+                    </div>
+                    <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <span className="text-white text-sm font-medium text-center px-2">Change<br/>Avatar</span>
+                    </div>
+                    <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} disabled={isUploading} />
+                  </label>
+                  {isUploading && <span className="text-xs text-accent animate-pulse">Uploading...</span>}
+                </div>
+
+                {/* Form Fields */}
+                <div className="flex-1 space-y-6 max-w-md">
+                  <div>
+                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Display Name</label>
+                    <input 
+                      type="text" 
+                      value={settingsDisplayName}
+                      onChange={(e) => setSettingsDisplayName(e.target.value)}
+                      className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors"
+                      placeholder={username}
+                    />
+                    <p className="text-xs text-muted mt-2">This is how you will appear in chat.</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Username</label>
+                    <input 
+                      type="text" 
+                      value={username}
+                      disabled
+                      className="w-full bg-sidebar text-muted px-4 py-3 rounded-lg border border-subtle opacity-70 cursor-not-allowed"
+                    />
+                    <p className="text-xs text-muted mt-2">Usernames cannot be changed.</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Save Button */}
+              <div className="mt-auto flex justify-end">
+                <button 
+                  onClick={handleSaveProfile}
+                  className="bg-accent hover:bg-blue-500 text-white font-semibold py-2.5 px-8 rounded-lg transition-colors"
+                >
+                  Save Changes
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -424,7 +662,12 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
             <p className="text-muted mb-8">{confirmAction.desc}</p>
             <div className="flex justify-end space-x-4">
               <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-md text-main hover:bg-hover transition-colors font-medium">Cancel</button>
-              <button onClick={confirmAction.onConfirm} className="px-5 py-2 rounded-md bg-red-500 hover:bg-red-600 text-white transition-colors font-medium">Delete</button>
+              <button 
+                onClick={confirmAction.onConfirm} 
+                className={`px-5 py-2 rounded-md text-white transition-colors font-medium ${confirmAction.isDanger !== false ? 'bg-red-500 hover:bg-red-600' : 'bg-accent hover:bg-blue-500'}`}
+              >
+                {confirmAction.confirmText || "Delete"}
+              </button>
             </div>
           </div>
         </div>
