@@ -31,6 +31,8 @@ export function useRoomMessages(roomId: string, user: any) {
       return;
     }
 
+    let ignore = false; // <-- Add this
+
     // 1. INSTANT CACHE LOAD: If we've been here recently, show it immediately
     if (messageCache[roomId]) {
       setMessages(messageCache[roomId]);
@@ -49,11 +51,12 @@ export function useRoomMessages(roomId: string, user: any) {
         .eq('room_id', roomId)
         .order('created_at', { ascending: true });
 
-      if (!error && data) {
+      // Only update if we haven't switched rooms yet
+      if (!ignore && !error && data) {
         setMessages(data);
-        messageCache[roomId] = data; // Save to cache
+        messageCache[roomId] = data;
       }
-      setLoading(false);
+      if (!ignore) setLoading(false);
     };
 
     fetchMessages();
@@ -104,6 +107,7 @@ export function useRoomMessages(roomId: string, user: any) {
 
     // 3. Cleanup when switching channels
     return () => {
+      ignore = true; 
       supabase.removeChannel(channel);
     };
   }, [roomId]);

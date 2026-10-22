@@ -36,6 +36,8 @@ export function VoiceRoom({
     setToken(null);
     setError(null);
 
+    if (!roomName) return;
+
     const connect = async () => {
       try {
         const { data, error: fnError } = await supabase.functions.invoke(
@@ -53,50 +55,45 @@ export function VoiceRoom({
     return () => { isMounted = false; };
   }, [roomName]);
 
-  if (error) {
-    return (
-      <div className="flex h-screen w-full flex-col items-center justify-center bg-app text-red-400">
-        <p>Error joining voice: {error}</p>
-      </div>
-    );
-  }
-
-  // CRITICAL FIX: Keep {children} in the exact same position in the tree.
-  // If we return <>{children}</> vs <><LiveKitRoom>{children}</>, React unmounts the UI.
   return (
     <>
-      {token ? (
-        <LiveKitRoom
-          key={roomName}
-          token={token}
-          serverUrl={serverUrl}
-          connect={true}
-          audio={true}
-          video={false}
-        >
-          <RoomAudioRenderer />
-          <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
-          <ParticipantBridge onParticipantChange={onLocalParticipantChange} />
-          <DeafenController isDeafened={isDeafened} />
-        </LiveKitRoom>
-      ) : null}
-      {children}
+      {/* Show error as a small banner so the app doesn't disappear */}
+      {error && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium">
+          Voice Error: {error}
+        </div>
+      )}
+
+      <LiveKitRoom
+        token={token || ""}
+        serverUrl={serverUrl}
+        connect={!!token}
+        audio={true}
+        video={false}
+       
+      >
+        <RoomAudioRenderer />
+        <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
+        <ParticipantBridge onParticipantChange={onLocalParticipantChange} />
+        <DeafenController isDeafened={isDeafened} />
+        
+       
+        {children}
+      </LiveKitRoom>
     </>
   );
 }
-
-
-
 
 function DeafenController({ isDeafened }: { isDeafened: boolean }) {
   const room = useRoomContext();
 
   useEffect(() => {
+    if (!room) return;
+
     const updateVolume = () => {
       room.remoteParticipants.forEach(participant => {
         participant.audioTrackPublications.forEach(publication => {
           if (publication.audioTrack) {
-            // TypeScript needs to know this is a RemoteAudioTrack
             (publication.audioTrack as any).setVolume(isDeafened ? 0 : 1);
           }
         });

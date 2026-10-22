@@ -5,14 +5,17 @@ import { useRouter } from "next/navigation";
 import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
   MessageSquare, PhoneOff, Send, ChevronLeft, Trash2, AlertTriangle,
-  LogOut, Plus, X, Loader2
+  LogOut, Plus, X, Loader2, MonitorUp
 } from 'lucide-react';
 import { ConnectionState } from "livekit-client";
+import { LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
+
+// +
 import { VoiceRoom } from "@/components/VoiceRoom";
 import { useRoomMessages } from "@/hooks/useRoomMessages";
-import { LocalParticipant } from "livekit-client";
 import { VoicePresence } from "@/components/VoicePresence";
+import { VoiceStage } from "@/components/VoiceStage";
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
 
@@ -21,6 +24,7 @@ export function ChatUI({ user }: { user: any }) {
 
   const [channels, setChannels] = useState<Channel[]>([]);
   const [activeView, setActiveView] = useState({ type: 'text', name: '' });
+  const [showVoiceStage, setShowVoiceStage] = useState(false);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newChannelName, setNewChannelName] = useState("");
@@ -28,11 +32,21 @@ export function ChatUI({ user }: { user: any }) {
   const [isCreating, setIsCreating] = useState(false);
 
   // Voice State
-  const [activeVoiceChannel, setActiveVoiceChannel] = useState<string | null>(null);
+  const [activeVoiceChannel, setActiveVoiceChannel] = useState<string | null>(() => {
+    
+    // Load saved voice channel on initial mount
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('citadel_active_voice');
+    }
+    return null;
+  });
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
   const [muteStateBeforeDeafen, setMuteStateBeforeDeafen] = useState(false);
   const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.Disconnected);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [screenSources, setScreenSources] = useState<any[]>([]);
+  const [isSourcePickerOpen, setIsSourcePickerOpen] = useState(false);
 
 const localParticipantRef = useRef<LocalParticipant | null>(null);
 
@@ -155,8 +169,18 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
   }, [messages, activeView.name, loading]);
 
-  useEffect(() => {
+    useEffect(() => {
     setConnectionState(ConnectionState.Disconnected);
+    
+    // Reset screen share state when leaving or switching voice channels
+    setIsScreenSharing(false);
+
+    // Save voice channel to localStorage so it survives a refresh
+    if (activeVoiceChannel) {
+      localStorage.setItem('citadel_active_voice', activeVoiceChannel);
+    } else {
+      localStorage.removeItem('citadel_active_voice');
+    }
   }, [activeVoiceChannel]);
 
   const handleCreateChannel = async () => {
@@ -196,6 +220,9 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         }
         if (activeVoiceChannel === channel.name) {
           setActiveVoiceChannel(null);
+          const remainingText = channels.find(c => c.type === 'text' && c.id !== channel.id);
+          if (remainingText) setActiveView({ type: 'text', name: remainingText.name });
+          else setActiveView({ type: 'text', name: '' });
         }
         setConfirmAction(null);
       }
@@ -238,9 +265,48 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     }
   };
 
+    const handleScreenShareToggle = async () => {
+    if (!localParticipantRef.current) return;
+
+    if (isScreenSharing) {
+      await localParticipantRef.current.setScreenShareEnabled(false);
+      setIsScreenSharing(false);
+    } else {
+      // Open the custom picker and fetch thumbnails
+      try {
+        const sources = await window.ipc.invoke('get-sources');
+        setScreenSources(sources);
+        setIsSourcePickerOpen(true);
+      } catch (err) {
+        console.error("Failed to get sources", err);
+      }
+    }
+  };
+
+  const startScreenShare = async (sourceId: string) => {
+    if (!localParticipantRef.current) return;
+    try {
+      setIsSourcePickerOpen(false);
+      
+      // Tell the main process which source to use
+      await window.ipc.invoke('select-source', sourceId);
+      
+      // Now ask LiveKit to start sharing. The main process handler will use the selected source.
+      await localParticipantRef.current.setScreenShareEnabled(true);
+      
+      setIsScreenSharing(true);
+      setShowVoiceStage(true);
+    } catch (error) {
+      console.error("Screen share failed:", error);
+    }
+  };
+
   const handleVoiceChannelClick = (channelName: string) => {
-    // 1. If clicking the channel we are already in, do nothing.
-    if (activeVoiceChannel === channelName) return;
+    // 1. If clicking the channel we are already in, switch the view to the stage.
+    if (activeVoiceChannel === channelName) {
+      setShowVoiceStage(true);
+      return;
+    }
 
     // 2. If we are in a different voice channel, ask for confirmation.
     if (activeVoiceChannel) {
@@ -251,12 +317,14 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         isDanger: false,
         onConfirm: () => {
           setActiveVoiceChannel(channelName);
+          setShowVoiceStage(true);
           setConfirmAction(null);
         }
       });
     } else {
       // 3. If we are not in any channel, join instantly.
       setActiveVoiceChannel(channelName);
+     
     }
   };
 
@@ -269,11 +337,13 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
       type: 'dm', 
       name: roomId 
     });
+    setShowVoiceStage(false);
   };
 
   const isActive = (type: string, name: string) => activeView.type === type && activeView.name === name;
 
   const handleLogout = async () => {
+    localStorage.removeItem('citadel_active_voice');
     await supabase.auth.signOut();
     router.push("/login");
   };
@@ -286,7 +356,7 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         </div>
 
         <div className="px-4 pt-6 pb-4 border-b border-subtle flex-shrink-0">
-          <div onClick={() => setActiveView({ type: 'dms', name: 'Direct Messages' })} className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg transition-colors ${activeView.type === 'dms' ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}>
+                   <div onClick={() => { setActiveView({ type: 'dms', name: 'Direct Messages' }); setShowVoiceStage(false); }} className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg transition-colors ${activeView.type === 'dms' ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}>
             <MessageSquare className="w-6 h-6 mr-3 text-muted flex-shrink-0" /> Direct Messages
           </div>
         </div>
@@ -304,7 +374,7 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
               {channels.filter(c => c.type === 'text').map(channel => (
                 <li key={channel.id} className="group/item relative min-w-0">
                   <div
-                    onClick={() => setActiveView({ type: 'text', name: channel.name })}
+                    onClick={() => { setActiveView({ type: 'text', name: channel.name }); setShowVoiceStage(false); }}
                     className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg transition-colors ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
                   >
                     <Hash className="w-6 h-6 mr-3 text-muted flex-shrink-0" />
@@ -337,7 +407,7 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                   <li key={channel.id} className="group/item min-w-0">
                     <div
                       onClick={() => handleVoiceChannelClick(channel.name)}
-                      className={`flex items-center px-4 py-3 rounded-md text-lg transition-colors ${isCurrentRoom ? 'text-green-400 cursor-default' : 'text-muted hover:bg-hover hover:text-main cursor-pointer'}`}
+                      className={`flex items-center px-4 py-3 rounded-md text-lg transition-colors cursor-pointer group ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
                     >
                       <Volume2 className="w-6 h-6 mr-3 flex-shrink-0" />
                       <span className="truncate flex-1">{channel.name}</span>
@@ -363,7 +433,14 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                         )}
                         {isCurrentRoom && (
                           <button
-                            onClick={(e) => { e.stopPropagation(); setActiveVoiceChannel(null); }}
+                            onClick={(e) => { 
+                              e.stopPropagation(); 
+                              setActiveVoiceChannel(null); 
+                              setShowVoiceStage(false);
+                              const firstText = channels.find(c => c.type === 'text');
+                              if (firstText) setActiveView({ type: 'text', name: firstText.name });
+                              else setActiveView({ type: 'text', name: '' });
+                            }}
                             className="text-red-400 hover:text-red-300 transition-colors cursor-pointer"
                           >
                             <PhoneOff className="w-5 h-5" />
@@ -413,119 +490,149 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
             >
               {isDeafened ? <HeadphoneOff className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
             </button>
+            {activeVoiceChannel && (
+              <button
+                onClick={handleScreenShareToggle}
+                className={`hover:text-main cursor-pointer transition-colors ${isScreenSharing ? 'text-green-400' : ''}`}
+                title="Share Screen"
+              >
+                <MonitorUp className="w-5 h-5" />
+              </button>
+            )}
             <button onClick={() => setIsSettingsOpen(true)} className="hover:text-main cursor-pointer transition-colors"><Settings className="w-5 h-5" /></button>
           </div>
         </div>
       </aside>
 
-      {/* MAIN AREA */}
+            {/* MAIN AREA */}
       <section className="flex-1 flex flex-col relative min-w-0">
         <header className="h-20 flex items-center px-8 border-b border-subtle bg-app shadow-sm z-10 flex-shrink-0">
-          {activeView.type === 'text' ? <Hash className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> :
+          {showVoiceStage ? <Volume2 className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> :
+           activeView.type === 'text' ? <Hash className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> :
            activeView.type === 'dm' || activeView.type === 'dms' ? <MessageSquare className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> : null}
           <h1 className="font-semibold text-2xl text-main truncate">
-            {activeView.type === 'dm' 
-              ? activeView.name.split(':').find(id => id !== user.id && allUsers.find(u => u.id === id)) 
-                ? allUsers.find(u => u.id === activeView.name.split(':').find(id => id !== user.id))?.display_name || "Direct Message"
-                : "Direct Message"
-              : activeView.name || "No Channels"}
+            {showVoiceStage 
+              ? activeVoiceChannel 
+              : activeView.type === 'dm' 
+                ? activeView.name.split(':').find(id => id !== user.id && allUsers.find(u => u.id === id)) 
+                  ? allUsers.find(u => u.id === activeView.name.split(':').find(id => id !== user.id))?.display_name || "Direct Message"
+                  : "Direct Message"
+                : activeView.name || "No Channels"}
           </h1>
         </header>
 
-        {!activeView.name ? (
-          <div className="flex-1 overflow-y-auto p-10 flex flex-col items-center justify-center text-muted">
-            <Hash className="w-20 h-20 mb-6 opacity-20" />
-            <p className="text-2xl text-main font-medium mb-2">No channels yet</p>
-            <p>Create a text channel in the sidebar to start chatting.</p>
-          </div>
-        ) : activeView.type === 'dms' ? (
-          <div className="flex-1 overflow-y-auto p-8">
-            <h2 className="text-sm font-bold text-muted uppercase tracking-wider mb-4">All Users</h2>
-            <div className="space-y-2 max-w-2xl">
-              {allUsers.filter(u => u.id !== user.id).map((u) => (
-                <div 
-                  key={u.id} 
-                  onClick={() => handleStartDM(u)}
-                  className="flex items-center space-x-4 p-4 rounded-xl hover:bg-hover cursor-pointer transition-colors"
-                >
-                  <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white overflow-hidden flex-shrink-0">
-                    {u.avatar_url ? (
-                      <img src={u.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
-                    ) : (
-                      (u.display_name || u.username || "U")[0].toUpperCase()
-                    )}
-                  </div>
-                  <div>
-                    <div className="text-lg font-medium text-main">{u.display_name || u.username}</div>
-                    <div className="text-sm text-muted">@{u.username}</div>
-                  </div>
-                </div>
-              ))}
-              {allUsers.filter(u => u.id !== user.id).length === 0 && (
-                <p className="text-muted text-lg">No other users found.</p>
-              )}
-            </div>
-          </div>
-        ) : (
-          <>
-            {loading ? (
-              // Smooth skeleton loader instead of flashing text
-              <div className="flex-1 p-8 space-y-8 animate-pulse">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-start space-x-5 min-w-0">
-                    <div className="w-14 h-14 rounded-full bg-hover flex-shrink-0" />
-                    <div className="flex-1 space-y-3 py-1">
-                      <div className="h-4 bg-hover rounded w-1/4" />
-                      <div className="h-4 bg-hover rounded w-3/4" />
-                    </div>
-                  </div>
-                ))}
+        <div className="flex-1 relative flex flex-col min-h-0 overflow-hidden">
+          
+          {/* CHAT VIEW (Fades out when entering the stage) */}
+                    <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-0 pointer-events-none z-0' : 'opacity-100 z-10'}`}>
+            {!activeView.name ? (
+              <div className="flex-1 overflow-y-auto p-10 flex flex-col items-center justify-center text-muted">
+                <Hash className="w-20 h-20 mb-6 opacity-20" />
+                <p className="text-2xl text-main font-medium mb-2">No channels yet</p>
+                <p>Create a text channel in the sidebar to start chatting.</p>
               </div>
-            ) : messages.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-muted">
-                <Hash className="w-16 h-16 mb-4 opacity-20" />
-                <p className="text-xl">Welcome to the beginning of # {activeView.name}</p>
-              </div>
-            ) : (
-              <div className="flex-1 overflow-y-auto p-8 space-y-8">
-                {messages.map((msg) => {
-                  // Fallback if profile fetch fails
-                  const msgUsername = msg.profiles?.display_name || msg.profiles?.username || "User";
-                  const msgColor = msg.profiles?.avatar_color || "bg-accent";
-                  const msgAvatar = msg.profiles?.avatar_url;
-                  const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-                  return (
-                    <div key={msg.id} className="flex items-start space-x-5 min-w-0">
-                      <div className={`w-14 h-14 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-lg font-bold text-white overflow-hidden`}>
-                        {msgAvatar ? (
-                          <img src={msgAvatar} alt="Avatar" className="w-full h-full object-cover" />
+            ) : activeView.type === 'dms' ? (
+              <div className="flex-1 overflow-y-auto p-8">
+                <h2 className="text-sm font-bold text-muted uppercase tracking-wider mb-4">All Users</h2>
+                <div className="space-y-2 max-w-2xl">
+                  {allUsers.filter(u => u.id !== user.id).map((u) => (
+                    <div 
+                      key={u.id} 
+                      onClick={() => handleStartDM(u)}
+                      className="flex items-center space-x-4 p-4 rounded-xl hover:bg-hover cursor-pointer transition-colors"
+                    >
+                      <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white overflow-hidden flex-shrink-0">
+                        {u.avatar_url ? (
+                          <img src={u.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
                         ) : (
-                          msgUsername[0].toUpperCase()
+                          (u.display_name || u.username || "U")[0].toUpperCase()
                         )}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline space-x-3">
-                          <span className="font-semibold text-lg text-main">{msgUsername}</span>
-                          <span className="text-sm text-muted flex-shrink-0">{time}</span>
-                        </div>
-                        <p className="text-main/90 mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                      <div>
+                        <div className="text-lg font-medium text-main">{u.display_name || u.username}</div>
+                        <div className="text-sm text-muted">@{u.username}</div>
                       </div>
                     </div>
-                  );
-                })}
-                <div ref={messagesEndRef} />
+                  ))}
+                  {allUsers.filter(u => u.id !== user.id).length === 0 && (
+                    <p className="text-muted text-lg">No other users found.</p>
+                  )}
+                </div>
               </div>
-            )}
+            ) : (
+              <>
+                {loading ? (
+                  <div className="flex-1 p-8 space-y-8 animate-pulse">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="flex items-start space-x-5 min-w-0">
+                        <div className="w-14 h-14 rounded-full bg-hover flex-shrink-0" />
+                        <div className="flex-1 space-y-3 py-1">
+                          <div className="h-4 bg-hover rounded w-1/4" />
+                          <div className="h-4 bg-hover rounded w-3/4" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center text-muted">
+                    <Hash className="w-16 h-16 mb-4 opacity-20" />
+                    <p className="text-xl">Welcome to the beginning of # {activeView.name}</p>
+                  </div>
+                ) : (
+                  <div className="flex-1 overflow-y-auto p-8 space-y-8">
+                    {messages.map((msg) => {
+                      const msgUsername = msg.profiles?.display_name || msg.profiles?.username || "User";
+                      const msgColor = msg.profiles?.avatar_color || "bg-accent";
+                      const msgAvatar = msg.profiles?.avatar_url;
+                      const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-            <div className="p-8 pt-2 flex-shrink-0">
-              <div className="bg-input flex items-center px-5 py-4 rounded-xl border border-subtle focus-within:border-muted/50 transition-colors">
-                <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={activeView.type === 'dm' ? "Message" : `Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-lg text-main placeholder-muted min-w-0"/>
-                <button onClick={handleSendMessage} className="text-muted hover:text-accent transition-colors ml-4 flex-shrink-0"><Send className="w-6 h-6" /></button>
+                      return (
+                        <div key={msg.id} className="flex items-start space-x-5 min-w-0">
+                          <div className={`w-14 h-14 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-lg font-bold text-white overflow-hidden`}>
+                            {msgAvatar ? (
+                              <img src={msgAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                            ) : (
+                              msgUsername[0].toUpperCase()
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline space-x-3">
+                              <span className="font-semibold text-lg text-main">{msgUsername}</span>
+                              <span className="text-sm text-muted flex-shrink-0">{time}</span>
+                            </div>
+                            <p className="text-main/90 mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div ref={messagesEndRef} />
+                  </div>
+                )}
+
+                <div className="p-8 pt-2 flex-shrink-0">
+                  <div className="bg-input flex items-center px-5 py-4 rounded-xl border border-subtle focus-within:border-muted/50 transition-colors">
+                    <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={activeView.type === 'dm' ? "Message" : `Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-lg text-main placeholder-muted min-w-0"/>
+                    <button onClick={handleSendMessage} className="text-muted hover:text-accent transition-colors ml-4 flex-shrink-0"><Send className="w-6 h-6" /></button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* VOICE STAGE VIEW (Fades in over the chat) */}
+          <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none z-0'}`}>
+            {/* Only show loading if we are actually trying to connect to a room */}
+            {activeVoiceChannel && connectionState !== ConnectionState.Connected ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-muted bg-app">
+                <Loader2 className="w-10 h-10 animate-spin mb-4 text-accent" />
+                <p className="text-lg">Connecting to voice...</p>
               </div>
-            </div>
-          </>
-        )}
+            ) : activeVoiceChannel ? (
+              <VoiceStage channelName={activeVoiceChannel} />
+            ) : null}
+          </div>
+
+        </div>
       </section>
 
       {/* MODALS */}
@@ -652,6 +759,32 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         </div>
       )}
 
+        {isSourcePickerOpen && (
+        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center backdrop-blur-sm">
+          <div className="bg-sidebar w-[800px] max-h-[80vh] rounded-xl border border-subtle shadow-2xl p-6 flex flex-col">
+            <div className="flex justify-between items-center mb-6 shrink-0">
+              <h2 className="text-xl font-bold text-main">Select a Screen or Window</h2>
+              <button onClick={() => setIsSourcePickerOpen(false)} className="text-muted hover:text-main"><X className="w-5 h-5" /></button>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto grid grid-cols-2 gap-4 pr-2">
+              {screenSources.map(source => (
+                <div 
+                  key={source.id}
+                  onClick={() => startScreenShare(source.id)}
+                  className="cursor-pointer group flex flex-col gap-2"
+                >
+                  <div className="rounded-lg overflow-hidden border-2 border-transparent group-hover:border-accent transition-colors bg-black aspect-video flex items-center justify-center">
+                    <img src={source.thumbnail} alt={source.name} className="w-full h-full object-contain" />
+                  </div>
+                  <span className="text-sm text-main truncate">{source.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {confirmAction && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
           <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
@@ -675,19 +808,15 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     </main>
   );
 
-  if (activeVoiceChannel) {
-    return (
-      <VoiceRoom
-        roomName={activeVoiceChannel}
-        isMuted={isMuted}
-        isDeafened={isDeafened}
-        onConnectionStateChange={setConnectionState}
-        onLocalParticipantChange={(p) => { localParticipantRef.current = p; }}
-      >
-        {mainUI}
-      </VoiceRoom>
-    );
-  }
-
-  return mainUI;
+  return (
+    <VoiceRoom
+      roomName={activeVoiceChannel || ''}
+      isMuted={isMuted}
+      isDeafened={isDeafened}
+      onConnectionStateChange={setConnectionState}
+      onLocalParticipantChange={(p) => { localParticipantRef.current = p; }}
+    >
+      {mainUI}
+    </VoiceRoom>
+  );
 }

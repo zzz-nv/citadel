@@ -1,5 +1,5 @@
 import path from 'path'
-import { app, ipcMain } from 'electron'
+import { app, ipcMain, session, desktopCapturer } from 'electron'
 import serve from 'electron-serve'
 import { createWindow } from './helpers'
 
@@ -11,12 +11,46 @@ if (isProd) {
   app.setPath('userData', `${app.getPath('userData')} (development)`)
 }
 
-// Fix for Windows 11 silent GPU crashes
-app.disableHardwareAcceleration()
+    // Fix for Windows 11 silent GPU crashes
+    app.disableHardwareAcceleration()
 
 ;(async () => {
   try {
     await app.whenReady()
+
+          // Fetch screen/window sources for our custom picker
+    ipcMain.handle('get-sources', async () => {
+      const sources = await desktopCapturer.getSources({ 
+        types: ['screen', 'window'],
+        thumbnailSize: { width: 320, height: 180 } 
+      });
+      return sources.map(source => ({
+        id: source.id,
+        name: source.name,
+        thumbnail: source.thumbnail.toDataURL()
+      }));
+    });
+
+    // NEW: Store the source selected by the user
+    let selectedSourceId: string | null = null;
+    ipcMain.handle('select-source', (_event, sourceId: string) => {
+      selectedSourceId = sourceId;
+    });
+
+    // Enable screen sharing using the selected source
+    session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+      desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
+        // Find the source the user picked, fallback to the first screen
+        const source = sources.find(s => s.id === selectedSourceId) || sources[0];
+        if (!source) {
+          callback(null);
+          return;
+        }
+        callback({ video: source });
+      }).catch(() => {
+        callback(null);
+      });
+    })
 
     const mainWindow = createWindow('main', {
       width: 1000,

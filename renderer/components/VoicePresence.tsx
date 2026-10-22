@@ -149,6 +149,8 @@ export function VoicePresence({
       wasTrackingRef.current = false;
       lastBroadcastMuteRef.current = null;
       knownPresenceKeysRef.current = new Set();
+      
+      // Immediately remove the channel
       supabase.removeChannel(channel);
       channelRef.current = null;
     };
