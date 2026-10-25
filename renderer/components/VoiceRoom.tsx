@@ -16,6 +16,8 @@ export function VoiceRoom({
   roomName,
   isMuted,
   isDeafened,
+  selectedInputId,
+  selectedOutputId,
   onConnectionStateChange,
   onLocalParticipantChange,
   children,
@@ -23,6 +25,8 @@ export function VoiceRoom({
   roomName: string;
   isMuted: boolean;
   isDeafened: boolean;
+  selectedInputId: string;
+  selectedOutputId: string;
   onConnectionStateChange: (state: ConnectionState) => void;
   onLocalParticipantChange: (p: LocalParticipant | null) => void;
   children: React.ReactNode;
@@ -57,7 +61,6 @@ export function VoiceRoom({
 
   return (
     <>
-      {/* Show error as a small banner so the app doesn't disappear */}
       {error && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[100] bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium">
           Voice Error: {error}
@@ -70,14 +73,13 @@ export function VoiceRoom({
         connect={!!token}
         audio={true}
         video={false}
-       
       >
         <RoomAudioRenderer />
         <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
-        <ParticipantBridge onParticipantChange={onLocalParticipantChange} />
+        <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
         <DeafenController isDeafened={isDeafened} />
+        <OutputDeviceController selectedOutputId={selectedOutputId} />
         
-       
         {children}
       </LiveKitRoom>
     </>
@@ -114,13 +116,64 @@ function DeafenController({ isDeafened }: { isDeafened: boolean }) {
   return null;
 }
 
-function ParticipantBridge({ onParticipantChange }: { onParticipantChange: (p: LocalParticipant | null) => void }) {
+function OutputDeviceController({ selectedOutputId }: { selectedOutputId: string }) {
+  const room = useRoomContext();
+
+  useEffect(() => {
+    if (!room || !selectedOutputId) return;
+
+    const applySinkId = () => {
+      document.querySelectorAll("audio").forEach(async (el: any) => {
+        if (typeof el.setSinkId === "function") {
+          try {
+            await el.setSinkId(selectedOutputId);
+          } catch (e) {
+            console.warn("setSinkId failed", e);
+          }
+        }
+      });
+    };
+
+    room.switchActiveDevice("audiooutput", selectedOutputId).catch(() => {});
+    applySinkId();
+
+    room.on(RoomEvent.TrackSubscribed, applySinkId);
+    room.on(RoomEvent.ParticipantConnected, applySinkId);
+
+    return () => {
+      room.off(RoomEvent.TrackSubscribed, applySinkId);
+      room.off(RoomEvent.ParticipantConnected, applySinkId);
+    };
+  }, [room, selectedOutputId]);
+
+  return null;
+}
+
+function ParticipantBridge({
+  onParticipantChange,
+  selectedInputId,
+}: {
+  onParticipantChange: (p: LocalParticipant | null) => void;
+  selectedInputId: string;
+}) {
   const { localParticipant } = useLocalParticipant();
+  const room = useRoomContext();
 
   useEffect(() => {
     onParticipantChange(localParticipant);
     return () => onParticipantChange(null);
   }, [localParticipant, onParticipantChange]);
+
+  useEffect(() => {
+    if (!room || !selectedInputId) return;
+    (async () => {
+      try {
+        await (room as any).switchActiveDevice("audioinput", selectedInputId, true);
+      } catch (e) {
+        console.warn("Failed to switch input device", e);
+      }
+    })();
+  }, [room, selectedInputId]);
 
   return null;
 }

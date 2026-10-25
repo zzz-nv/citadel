@@ -52,7 +52,14 @@ export function ChatUI({ user }: { user: any }) {
 const localParticipantRef = useRef<LocalParticipant | null>(null);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"account" | "voice">("account");
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
+
+  // Audio device state
+  const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
+  const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
+  const [selectedInputId, setSelectedInputId] = useState<string>(() => (typeof window !== "undefined" ? localStorage.getItem("citadel_input_device") : "") || "");
+  const [selectedOutputId, setSelectedOutputId] = useState<string>(() => (typeof window !== "undefined" ? localStorage.getItem("citadel_output_device") : "") || "");
 
   // Profile Settings State
   const [settingsDisplayName, setSettingsDisplayName] = useState("");
@@ -88,13 +95,12 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     fetchChannels();
   }, []);
 
-    useEffect(() => {
+      useEffect(() => {
     const fetchMyProfile = async () => {
       const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
       if (data) setCurrentProfile(data);
     };
     
-    // Fetch all other users to populate the DM list
     const fetchAllUsers = async () => {
       const { data } = await supabase.from('profiles').select('*');
       if (data) setAllUsers(data);
@@ -105,6 +111,24 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
       fetchAllUsers();
     }
   }, [user.id]);
+
+  // Enumerate audio devices when settings open
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    const load = async () => {
+      try { await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {}
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      setAudioInputDevices(devs.filter(d => d.kind === "audioinput"));
+      setAudioOutputDevices(devs.filter(d => d.kind === "audiooutput"));
+    };
+    load();
+    navigator.mediaDevices.addEventListener("devicechange", load);
+    return () => navigator.mediaDevices.removeEventListener("devicechange", load);
+  }, [isSettingsOpen]);
+
+  // Persist device selections
+  useEffect(() => { if (typeof window !== "undefined") localStorage.setItem("citadel_input_device", selectedInputId); }, [selectedInputId]);
+  useEffect(() => { if (typeof window !== "undefined") localStorage.setItem("citadel_output_device", selectedOutputId); }, [selectedOutputId]);
 
 
   // Fetch profile data when Settings opens
@@ -720,8 +744,8 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
             <div className="w-64 bg-app p-6 flex flex-col border-r border-subtle">
               <h2 className="text-xl font-bold text-main mb-6">Settings</h2>
               <ul className="space-y-2 text-muted">
-                <li className="bg-hover text-main px-3 py-2 rounded-md cursor-pointer">My Account</li>
-                <li className="hover:bg-hover hover:text-main px-3 py-2 rounded-md cursor-pointer transition-colors">Voice & Video</li>
+                <li onClick={() => setSettingsTab("account")} className={`px-3 py-2 rounded-md cursor-pointer transition-colors ${settingsTab === "account" ? "bg-hover text-main" : "hover:bg-hover hover:text-main"}`}>My Account</li>
+                <li onClick={() => setSettingsTab("voice")} className={`px-3 py-2 rounded-md cursor-pointer transition-colors ${settingsTab === "voice" ? "bg-hover text-main" : "hover:bg-hover hover:text-main"}`}>Voice & Video</li>
               </ul>
               <button onClick={handleLogout} className="mt-auto flex items-center text-sm text-red-400 hover:text-red-300 transition-colors">
                 <LogOut className="w-4 h-4 mr-2" /> Log Out
@@ -729,6 +753,8 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
             </div>
             <div className="flex-1 p-10 relative flex flex-col">
               <button onClick={() => setIsSettingsOpen(false)} className="absolute top-6 right-6 text-muted hover:text-main">Close</button>
+              {settingsTab === "account" ? (
+                <>
               <h3 className="text-2xl font-semibold text-main mb-8">My Account</h3>
               
               <div className="flex gap-8 items-start">
@@ -786,6 +812,26 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                   Save Changes
                 </button>
               </div>
+                </>
+              ) : (
+                <div className="space-y-6 max-w-md">
+                  <div>
+                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
+                    <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)}
+                      className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors">
+                      {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
+                    <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)}
+                      className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors">
+                      <option value="">Default Speaker</option>
+                      {audioOutputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Speakers"}</option>)}
+                    </select>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -845,6 +891,8 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
       roomName={activeVoiceChannel || ''}
       isMuted={isMuted}
       isDeafened={isDeafened}
+      selectedInputId={selectedInputId}
+      selectedOutputId={selectedOutputId}
       onConnectionStateChange={setConnectionState}
       onLocalParticipantChange={(p) => { localParticipantRef.current = p; }}
     >
