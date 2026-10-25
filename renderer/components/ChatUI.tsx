@@ -12,9 +12,11 @@ import { LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 
 import { VoiceRoom } from "@/components/VoiceRoom";
-import { useRoomMessages, clearRoomCache } from "@/hooks/useRoomMessages";
 import { VoicePresence } from "@/components/VoicePresence";
 import { VoiceStage } from "@/components/VoiceStage";
+
+import { useGlobalPresence } from "@/hooks/useGlobalPresence";
+import { useRoomMessages, clearRoomCache } from "@/hooks/useRoomMessages";
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
 
@@ -64,6 +66,8 @@ export function ChatUI({ user }: { user: any }) {
     (activeView.type === 'text' || activeView.type === 'dm') ? activeView.name : '',
     user
   );
+
+  const { users: globalUsers } = useGlobalPresence(user, activeVoiceChannel);
 
   const [inputText, setInputText] = useState("");
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -718,8 +722,62 @@ export function ChatUI({ user }: { user: any }) {
               <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} />
             ) : null}
           </div>
-        </div>
+                </div>
       </section>
+
+
+
+      {/* RIGHT SIDEBAR: MEMBERS */}
+      <aside className="w-72 bg-app flex flex-col border-l border-subtle flex-shrink-0">
+        <div className="h-20 flex items-center px-6 border-b border-subtle font-semibold text-sm uppercase tracking-wider text-muted flex-shrink-0">
+          Members — {globalUsers.length}
+        </div>
+        <div className="flex-1 overflow-y-auto py-4 px-2">
+          <ul className="space-y-0.5">
+            {globalUsers.map((u) => (
+              <li
+                key={u.user_id}
+                className={`flex items-center gap-3 px-4 py-3 rounded-md transition-colors ${u.status === 'offline' ? 'opacity-50' : 'hover:bg-hover'}`}
+              >
+                <div className="relative flex-shrink-0">
+                  <div className={`w-11 h-11 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold text-white ${u.avatar_color}`}>
+                    {u.avatar_url ? (
+                      <img src={u.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      (u.display_name || u.username || "?")[0].toUpperCase()
+                    )}
+                  </div>
+                  <div className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-app ${
+                    u.status === 'online' ? 'bg-green-500' :
+                    u.status === 'away' ? 'bg-yellow-500' :
+                    'bg-gray-500'
+                  }`} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-base text-main">
+                    {u.display_name || u.username}
+                    {u.isLocal && <span className="text-muted ml-1 text-sm">(you)</span>}
+                  </div>
+                  {u.voiceChannel && (
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <Volume2 className="w-3.5 h-3.5 text-green-400 flex-shrink-0" />
+                      <span className="text-xs text-green-400 truncate">{u.voiceChannel}</span>
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+
+     
+
+
+
+
+
+
       {isCreateOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
           <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">

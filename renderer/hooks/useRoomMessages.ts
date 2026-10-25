@@ -20,7 +20,7 @@ export function useRoomMessages(roomId: string, user: any) {
       if (user) {
         const { data } = await supabase
           .from('profiles')
-          .select('username, avatar_color')
+          .select('username, display_name, avatar_color, avatar_url')
           .eq('id', user.id)
           .single();
         setCurrentUserProfile(data);
