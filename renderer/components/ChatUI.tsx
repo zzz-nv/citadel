@@ -5,14 +5,14 @@ import { useRouter } from "next/navigation";
 import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
   MessageSquare, PhoneOff, Send, ChevronLeft, Trash2, AlertTriangle,
-  LogOut, Plus, X, Loader2, MonitorUp
+  LogOut, Plus, X, Loader2, MonitorUp, Image as ImageIcon
 } from 'lucide-react';
 import { ConnectionState } from "livekit-client";
 import { LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 
 import { VoiceRoom } from "@/components/VoiceRoom";
-import { useRoomMessages } from "@/hooks/useRoomMessages";
+import { useRoomMessages, clearRoomCache } from "@/hooks/useRoomMessages";
 import { VoicePresence } from "@/components/VoicePresence";
 import { VoiceStage } from "@/components/VoiceStage";
 
@@ -66,6 +66,9 @@ export function ChatUI({ user }: { user: any }) {
   );
 
   const [inputText, setInputText] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const username = user?.user_metadata?.username || "User";
@@ -208,7 +211,30 @@ export function ChatUI({ user }: { user: any }) {
       title: `Delete #${channel.name}`,
       desc: `Are you sure you want to delete this ${channel.type} channel? This cannot be undone.`,
       onConfirm: async () => {
+        // 1. Find and delete all images associated with this channel
+        const { data: msgs } = await supabase
+          .from('messages')
+          .select('attachment_url')
+          .eq('room_id', channel.name)
+          .not('attachment_url', 'is', null);
+
+        if (msgs && msgs.length > 0) {
+          const filePaths = msgs.map(m => {
+            const parts = m.attachment_url.split('/chat-attachments/');
+            return parts.length > 1 ? parts[1] : null;
+          }).filter(Boolean) as string[];
+
+          if (filePaths.length > 0) {
+            await supabase.storage.from('chat-attachments').remove(filePaths);
+          }
+        }
+
+        // 2. Delete the channel (DB trigger will delete the message rows)
         await supabase.from('channels').delete().eq('id', channel.id);
+        
+        // 3. Clear the local memory cache so old messages don't flash
+        clearRoomCache(channel.name);
+
         setChannels(prev => prev.filter(c => c.id !== channel.id));
         if (activeView.name === channel.name) {
           const remainingText = channels.find(c => c.type === 'text' && c.id !== channel.id);
@@ -227,10 +253,42 @@ export function ChatUI({ user }: { user: any }) {
   };
 
   const handleSendMessage = async () => {
-    if (!inputText.trim()) return;
+    if (!inputText.trim() && !pendingImageUrl) return;
     const textToSend = inputText;
+    const imageToSend = pendingImageUrl;
+    
     setInputText("");
-    await sendMessage(textToSend);
+    setPendingImageUrl(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    
+    await sendMessage(textToSend, imageToSend || undefined, imageToSend ? 'image' : undefined);
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (file.size > 10 * 1024 * 1024) {
+      alert("Image must be smaller than 10MB");
+      return;
+    }
+
+    setIsUploadingImage(true);
+    const fileExt = file.name.split('.').pop();
+    const filePath = `${user.id}-${Date.now()}.${fileExt}`;
+
+    const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(filePath, file);
+    
+    if (uploadError) {
+      console.error("Upload failed:", uploadError);
+      alert("Failed to upload image");
+      setIsUploadingImage(false);
+      return;
+    }
+
+    const { data: { publicUrl } } = supabase.storage.from('chat-attachments').getPublicUrl(filePath);
+    setPendingImageUrl(publicUrl);
+    setIsUploadingImage(false);
   };
 
   const handleMuteToggle = () => {
@@ -590,7 +648,20 @@ export function ChatUI({ user }: { user: any }) {
                               <span className="font-semibold text-lg text-main">{msgUsername}</span>
                               <span className="text-sm text-muted flex-shrink-0">{time}</span>
                             </div>
-                            <p className="text-main/90 mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                            
+                            {msg.content && (
+                              <p className="text-main/90 mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                            )}
+
+                            {msg.attachment_url && msg.attachment_type === 'image' && (
+                              <div className="mt-3">
+                                <img 
+                                  src={msg.attachment_url} 
+                                  alt="Attachment" 
+                                  className="max-w-[400px] max-h-[300px] rounded-lg border border-subtle object-contain" 
+                                />
+                              </div>
+                            )}
                           </div>
                         </div>
                       );
@@ -599,7 +670,37 @@ export function ChatUI({ user }: { user: any }) {
                   </div>
                 )}
                 <div className="p-8 pt-2 flex-shrink-0">
+                  
+                  {pendingImageUrl && (
+                    <div className="mb-3 relative inline-block">
+                      <img src={pendingImageUrl} alt="Preview" className="h-24 rounded-lg border border-subtle object-contain" />
+                      <button 
+                        onClick={() => { setPendingImageUrl(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
+                        className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+
                   <div className="bg-input flex items-center px-5 py-4 rounded-xl border border-subtle focus-within:border-muted/50 transition-colors">
+                    
+                    <button 
+                      onClick={() => fileInputRef.current?.click()} 
+                      disabled={isUploadingImage}
+                      className="text-muted hover:text-accent transition-colors mr-3 flex-shrink-0 cursor-pointer disabled:opacity-50"
+                      title="Upload Image"
+                    >
+                      {isUploadingImage ? <Loader2 className="w-6 h-6 animate-spin text-accent" /> : <ImageIcon className="w-6 h-6" />}
+                    </button>
+                    <input 
+                      type="file" 
+                      accept="image/*" 
+                      className="hidden" 
+                      ref={fileInputRef} 
+                      onChange={handleImageUpload} 
+                    />
+
                     <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={activeView.type === 'dm' ? "Message" : `Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-lg text-main placeholder-muted min-w-0"/>
                     <button onClick={handleSendMessage} className="text-muted hover:text-accent transition-colors ml-4 flex-shrink-0"><Send className="w-6 h-6" /></button>
                   </div>

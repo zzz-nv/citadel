@@ -4,6 +4,10 @@ import { supabase } from '@/lib/supabase';
 // A simple memory cache to hold messages for each room
 const messageCache: Record<string, any[]> = {};
 
+export function clearRoomCache(roomId: string) {
+  delete messageCache[roomId];
+}
+
 export function useRoomMessages(roomId: string, user: any) {
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,7 +117,7 @@ export function useRoomMessages(roomId: string, user: any) {
   }, [roomId]);
 
   // 4. Function to send a message (Optimistic)
-  const sendMessage = async (content: string) => {
+  const sendMessage = async (content: string, attachmentUrl?: string, attachmentType?: string) => {
     // 1. Instantly add to UI (No awaits before this!)
     const clientId = crypto.randomUUID();
     const optimisticMessage = {
@@ -121,7 +125,9 @@ export function useRoomMessages(roomId: string, user: any) {
       client_id: clientId,
       room_id: roomId,
       user_id: user.id,
-      content,
+      content: content || null,
+      attachment_url: attachmentUrl || null,
+      attachment_type: attachmentType || null,
       created_at: new Date().toISOString(),
       profiles: currentUserProfile || { username: user?.user_metadata?.username || 'User', avatar_color: 'bg-accent' },
       isPending: true,
@@ -137,7 +143,9 @@ export function useRoomMessages(roomId: string, user: any) {
     await supabase.from('messages').insert({
       room_id: roomId,
       user_id: user.id,
-      content,
+      content: content || null,
+      attachment_url: attachmentUrl || null,
+      attachment_type: attachmentType || null,
       client_id: clientId,
     });
   };
