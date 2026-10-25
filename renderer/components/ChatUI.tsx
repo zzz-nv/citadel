@@ -45,6 +45,7 @@ export function ChatUI({ user }: { user: any }) {
   const [muteStateBeforeDeafen, setMuteStateBeforeDeafen] = useState(false);
   const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.Disconnected);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [activeScreenShareId, setActiveScreenShareId] = useState<string | null>(null);
   const [screenSources, setScreenSources] = useState<any[]>([]);
   const [isSourcePickerOpen, setIsSourcePickerOpen] = useState(false);
 
@@ -171,9 +172,9 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
 
     useEffect(() => {
     setConnectionState(ConnectionState.Disconnected);
-    
     // Reset screen share state when leaving or switching voice channels
     setIsScreenSharing(false);
+    setActiveScreenShareId(null);
 
     // Save voice channel to localStorage so it survives a refresh
     if (activeVoiceChannel) {
@@ -269,16 +270,39 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     if (!localParticipantRef.current) return;
 
     if (isScreenSharing) {
-      await localParticipantRef.current.setScreenShareEnabled(false);
-      setIsScreenSharing(false);
+      // Show confirmation before stopping
+      setConfirmAction({
+        title: "Stop Screen Share",
+        desc: "Are you sure you want to stop sharing your screen?",
+        confirmText: "Stop Sharing",
+        isDanger: true,
+        onConfirm: async () => {
+          if (localParticipantRef.current) {
+            await localParticipantRef.current.setScreenShareEnabled(false);
+            setIsScreenSharing(false);
+          }
+          setConfirmAction(null);
+        }
+      });
     } else {
-      // Open the custom picker and fetch thumbnails
-      try {
-        const sources = await window.ipc.invoke('get-sources');
-        setScreenSources(sources);
-        setIsSourcePickerOpen(true);
-      } catch (err) {
-        console.error("Failed to get sources", err);
+      // Check if we are in Electron (has ipc) or a browser
+      if (window.ipc && typeof window.ipc.invoke === 'function') {
+        try {
+          const sources = await window.ipc.invoke('get-sources');
+          setScreenSources(sources);
+          setIsSourcePickerOpen(true);
+        } catch (err) {
+          console.error("Failed to get sources", err);
+        }
+      } else {
+        // Browser fallback: trigger Chrome/Edge native picker
+        try {
+          await localParticipantRef.current.setScreenShareEnabled(true);
+          setIsScreenSharing(true);
+          setShowVoiceStage(true);
+        } catch (err) {
+          console.error("Browser screen share failed:", err);
+        }
       }
     }
   };
@@ -454,6 +478,14 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                       currentUser={user}
                       trackPresence={isCurrentRoom}
                       isMuted={isMuted}
+                      isScreenSharing={isScreenSharing}
+                      onWatchStream={(userId) => {
+                        setActiveScreenShareId(userId);
+                        setShowVoiceStage(true);
+                        if (activeVoiceChannel !== channel.name) {
+                          setActiveVoiceChannel(channel.name);
+                        }
+                      }}
                     />
                   </li>
                 );
@@ -628,7 +660,7 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                 <p className="text-lg">Connecting to voice...</p>
               </div>
             ) : activeVoiceChannel ? (
-              <VoiceStage channelName={activeVoiceChannel} />
+              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} />
             ) : null}
           </div>
 

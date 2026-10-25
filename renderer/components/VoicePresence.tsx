@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { MicOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -9,18 +10,21 @@ type PresenceMeta = {
   user_id: string;
   username: string;
   isMuted: boolean;
+  isScreenSharing: boolean;
 };
 
 type MuteBroadcast = {
   user_id?: string;
   username?: string;
   isMuted?: boolean;
+  isScreenSharing?: boolean;
 };
 
 type VoiceUser = {
   user_id: string;
   username: string;
   isMuted: boolean;
+  isScreenSharing: boolean;
   isLocal?: boolean;
 };
 
@@ -35,14 +39,21 @@ export function VoicePresence({
   currentUser,
   trackPresence,
   isMuted,
+  isScreenSharing,
+  onWatchStream,
 }: {
   roomName: string;
   currentUser: any;
   trackPresence: boolean;
   isMuted: boolean;
+  isScreenSharing: boolean;
+  onWatchStream: (userId: string) => void;
 }) {
   const [remoteUsers, setRemoteUsers] = useState<PresenceMeta[]>([]);
   const [muteOverrides, setMuteOverrides] = useState<Record<string, boolean>>({});
+  const [shareOverrides, setShareOverrides] = useState<Record<string, boolean>>({});
+  const [hoveredUser, setHoveredUser] = useState<{ user: VoiceUser; rect: DOMRect } | null>(null);
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
 
   const trackPresenceRef = useRef(trackPresence);
@@ -50,6 +61,9 @@ export function VoicePresence({
 
   const isMutedRef = useRef(isMuted);
   isMutedRef.current = isMuted;
+
+  const isScreenSharingRef = useRef(isScreenSharing);
+  isScreenSharingRef.current = isScreenSharing;
 
   // True only while this instance has an actual presence entry in this channel.
   const wasTrackingRef = useRef(false);
@@ -73,14 +87,14 @@ export function VoicePresence({
       config: { presence: { key: currentUserId } },
     });
 
-    const broadcastMute = (muted: boolean) => {
+    const broadcastMute = (muted: boolean, sharing: boolean) => {
       if (channel.state !== "joined") return;
       lastBroadcastMuteRef.current = muted;
       channel
         .send({
           type: "broadcast",
           event: "mute",
-          payload: { user_id: currentUserId, username, isMuted: muted },
+          payload: { user_id: currentUserId, username, isMuted: muted, isScreenSharing: sharing },
         })
         .catch(console.error);
     };
@@ -98,7 +112,7 @@ export function VoicePresence({
       // Someone new showed up: replay our mute state, because mute changes
       // travel by broadcast and the newcomer missed the earlier ones.
       if (newKeys.length > 0 && wasTrackingRef.current) {
-        broadcastMute(isMutedRef.current);
+        broadcastMute(isMutedRef.current, isScreenSharingRef.current);
       }
     });
 
@@ -110,9 +124,12 @@ export function VoicePresence({
       if (!payload?.user_id || typeof payload.isMuted !== "boolean") return;
       if (payload.user_id === currentUserId) return;
 
-      const { user_id, isMuted: muted } = payload;
+      const { user_id, isMuted: muted, isScreenSharing: sharing } = payload;
       setMuteOverrides((prev) =>
         prev[user_id] === muted ? prev : { ...prev, [user_id]: muted },
+      );
+      setShareOverrides((prev) =>
+        prev[user_id] === sharing ? prev : { ...prev, [user_id]: !!sharing },
       );
     });
 
@@ -129,6 +146,7 @@ export function VoicePresence({
             user_id: currentUserId,
             username,
             isMuted: isMutedRef.current,
+            isScreenSharing: isScreenSharingRef.current,
           })
           .catch(console.error);
       }
@@ -190,8 +208,8 @@ export function VoicePresence({
   useEffect(() => {
     const channel = channelRef.current;
     if (!channel || !trackPresence || !wasTrackingRef.current) return;
-    if (lastBroadcastMuteRef.current === isMuted) return;
-
+    
+    // We always send if either mute or share changed to keep them synced
     const timeout = setTimeout(() => {
       if (channel.state !== "joined") return;
       lastBroadcastMuteRef.current = isMuted;
@@ -199,23 +217,22 @@ export function VoicePresence({
         .send({
           type: "broadcast",
           event: "mute",
-          payload: { user_id: currentUserId, username, isMuted },
+          payload: { user_id: currentUserId, username, isMuted, isScreenSharing },
         })
         .catch(console.error);
     }, 120);
 
     return () => clearTimeout(timeout);
-  }, [isMuted, trackPresence, currentUserId, username]);
+  }, [isMuted, isScreenSharing, trackPresence, currentUserId, username]);
 
-  const allUsers = useMemo<VoiceUser[]>(() => {
+    const allUsers = useMemo<VoiceUser[]>(() => {
     const users: VoiceUser[] = remoteUsers
       .filter((u) => u.user_id !== currentUserId)
       .map((u) => ({
         user_id: u.user_id,
         username: u.username,
-        // Broadcast overrides the presence snapshot, which goes stale as soon
-        // as someone mutes after joining.
         isMuted: muteOverrides[u.user_id] ?? u.isMuted,
+        isScreenSharing: shareOverrides[u.user_id] ?? u.isScreenSharing,
       }));
 
     if (trackPresence) {
@@ -223,31 +240,86 @@ export function VoicePresence({
         user_id: currentUserId,
         username,
         isMuted,
+        isScreenSharing,
         isLocal: true,
       });
     }
 
     return users;
-  }, [remoteUsers, muteOverrides, trackPresence, isMuted, currentUserId, username]);
+  }, [remoteUsers, muteOverrides, shareOverrides, trackPresence, isMuted, isScreenSharing, currentUserId, username]);
+
+  const handleLiveEnter = (user: VoiceUser, e: React.MouseEvent<HTMLSpanElement>) => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    setHoveredUser({ user, rect: e.currentTarget.getBoundingClientRect() });
+  };
+
+  const handleLiveLeave = () => {
+    hoverTimeoutRef.current = setTimeout(() => {
+      setHoveredUser(null);
+    }, 150);
+  };
+
+  const handlePopoverEnter = () => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+  };
 
   if (allUsers.length === 0) return null;
 
   return (
-    <ul className="ml-10 mt-2 space-y-3">
-      {allUsers.map((u) => (
-        <li
-          key={u.user_id}
-          className="flex items-center text-base text-main min-w-0"
+    <>
+      <ul className="ml-10 mt-2 space-y-3">
+        {allUsers.map((u) => (
+          <li
+            key={u.user_id}
+            className="flex items-center text-base text-main min-w-0 relative group"
+          >
+            <div className="w-8 h-8 rounded-full bg-accent mr-3 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+              {(u.username || "?")[0].toUpperCase()}
+            </div>
+            <span className="truncate flex-1">{u.username}</span>
+            
+            <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+              {u.isScreenSharing && (
+                <span
+                  onMouseEnter={(e) => handleLiveEnter(u, e)}
+                  onMouseLeave={handleLiveLeave}
+                  className="bg-red-500 hover:bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded uppercase cursor-pointer transition-colors"
+                >
+                  Live
+                </span>
+              )}
+
+              {u.isMuted && (
+                <MicOff className="w-4 h-4 text-red-400 flex-shrink-0" />
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {hoveredUser && typeof document !== "undefined" && createPortal(
+        <div
+          style={{
+            position: "fixed",
+            left: hoveredUser.rect.right + 8,
+            top: hoveredUser.rect.top,
+          }}
+          onMouseEnter={handlePopoverEnter}
+          onMouseLeave={handleLiveLeave}
+          className="z-[9999] bg-sidebar border border-subtle rounded-lg shadow-xl p-2 w-32 flex flex-col items-center"
         >
-          <div className="w-8 h-8 rounded-full bg-accent mr-3 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-            {(u.username || "?")[0].toUpperCase()}
-          </div>
-          <span className="truncate">{u.username}</span>
-          {u.isMuted && (
-            <MicOff className="w-4 h-4 ml-auto text-red-400 flex-shrink-0" />
-          )}
-        </li>
-      ))}
-    </ul>
+          <p className="text-xs text-muted mb-2 text-center truncate w-full">
+            {hoveredUser.user.username}'s Stream
+          </p>
+          <button
+            onClick={() => onWatchStream(hoveredUser.user.username)}
+            className="w-full bg-accent hover:bg-blue-500 text-white text-xs font-semibold py-1.5 rounded transition-colors"
+          >
+            Watch Stream
+          </button>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }
