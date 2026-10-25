@@ -11,7 +11,6 @@ import { ConnectionState } from "livekit-client";
 import { LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 
-// +
 import { VoiceRoom } from "@/components/VoiceRoom";
 import { useRoomMessages } from "@/hooks/useRoomMessages";
 import { VoicePresence } from "@/components/VoicePresence";
@@ -31,10 +30,7 @@ export function ChatUI({ user }: { user: any }) {
   const [newChannelType, setNewChannelType] = useState<'text' | 'voice'>('text');
   const [isCreating, setIsCreating] = useState(false);
 
-  // Voice State
   const [activeVoiceChannel, setActiveVoiceChannel] = useState<string | null>(() => {
-    
-    // Load saved voice channel on initial mount
     if (typeof window !== 'undefined') {
       return localStorage.getItem('citadel_active_voice');
     }
@@ -49,29 +45,26 @@ export function ChatUI({ user }: { user: any }) {
   const [screenSources, setScreenSources] = useState<any[]>([]);
   const [isSourcePickerOpen, setIsSourcePickerOpen] = useState(false);
 
-const localParticipantRef = useRef<LocalParticipant | null>(null);
+  const localParticipantRef = useRef<LocalParticipant | null>(null);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"account" | "voice">("account");
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
 
-  // Audio device state
   const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedInputId, setSelectedInputId] = useState<string>(() => (typeof window !== "undefined" ? localStorage.getItem("citadel_input_device") : "") || "");
   const [selectedOutputId, setSelectedOutputId] = useState<string>(() => (typeof window !== "undefined" ? localStorage.getItem("citadel_output_device") : "") || "");
 
-  // Profile Settings State
   const [settingsDisplayName, setSettingsDisplayName] = useState("");
   const [settingsAvatarUrl, setSettingsAvatarUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
-  // Get messages for the current text channel
   const { messages, loading, sendMessage } = useRoomMessages(
-    (activeView.type === 'text' || activeView.type === 'dm') ? activeView.name : '', 
+    (activeView.type === 'text' || activeView.type === 'dm') ? activeView.name : '',
     user
   );
-  
+
   const [inputText, setInputText] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -80,7 +73,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
   const [currentProfile, setCurrentProfile] = useState<any>(null);
   const [allUsers, setAllUsers] = useState<any[]>([]);
 
-  // Fetch channels on load
   useEffect(() => {
     const fetchChannels = async () => {
       const { data } = await supabase.from('channels').select('*').order('created_at');
@@ -95,24 +87,21 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     fetchChannels();
   }, []);
 
-      useEffect(() => {
+  useEffect(() => {
     const fetchMyProfile = async () => {
       const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
       if (data) setCurrentProfile(data);
     };
-    
     const fetchAllUsers = async () => {
       const { data } = await supabase.from('profiles').select('*');
       if (data) setAllUsers(data);
     };
-
     if (user?.id) {
       fetchMyProfile();
       fetchAllUsers();
     }
   }, [user.id]);
 
-  // Enumerate audio devices when settings open
   useEffect(() => {
     if (!isSettingsOpen) return;
     const load = async () => {
@@ -126,15 +115,11 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     return () => navigator.mediaDevices.removeEventListener("devicechange", load);
   }, [isSettingsOpen]);
 
-  // Persist device selections
   useEffect(() => { if (typeof window !== "undefined") localStorage.setItem("citadel_input_device", selectedInputId); }, [selectedInputId]);
   useEffect(() => { if (typeof window !== "undefined") localStorage.setItem("citadel_output_device", selectedOutputId); }, [selectedOutputId]);
 
-
-  // Fetch profile data when Settings opens
   useEffect(() => {
     if (!isSettingsOpen) return;
-    
     const fetchProfile = async () => {
       const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
       if (data) {
@@ -148,16 +133,11 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    
     setIsUploading(true);
     const fileExt = file.name.split('.').pop();
     const filePath = `${user.id}-${Math.random()}.${fileExt}`;
-
-    // 1. Upload to Supabase Storage
     const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, file);
-    
     if (!uploadError) {
-      // 2. Get public URL
       const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
       setSettingsAvatarUrl(publicUrl);
     } else {
@@ -167,40 +147,32 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
   };
 
   const handleSaveProfile = async () => {
-    // 1. Actually check for an error
     const { error } = await supabase.from('profiles').update({
       display_name: settingsDisplayName,
       avatar_url: settingsAvatarUrl
     }).eq('id', user.id);
-
     if (error) {
       console.error("PROFILE UPDATE FAILED:", error);
       alert(`Failed to save profile: ${error.message}`);
       return;
     }
-    
-    // 2. Only update UI if the database succeeded
-    setCurrentProfile((prev: any) => ({ 
-      ...prev, 
-      display_name: settingsDisplayName, 
-      avatar_url: settingsAvatarUrl 
+    setCurrentProfile((prev: any) => ({
+      ...prev,
+      display_name: settingsDisplayName,
+      avatar_url: settingsAvatarUrl
     }));
     setIsSettingsOpen(false);
   };
-  useLayoutEffect(() => {
-    // Don't scroll if we are showing the skeleton loader
-    if (loading) return;
 
+  useLayoutEffect(() => {
+    if (loading) return;
     messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
   }, [messages, activeView.name, loading]);
 
-    useEffect(() => {
+  useEffect(() => {
     setConnectionState(ConnectionState.Disconnected);
-    // Reset screen share state when leaving or switching voice channels
     setIsScreenSharing(false);
     setActiveScreenShareId(null);
-
-    // Save voice channel to localStorage so it survives a refresh
     if (activeVoiceChannel) {
       localStorage.setItem('citadel_active_voice', activeVoiceChannel);
     } else {
@@ -257,7 +229,7 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
   const handleSendMessage = async () => {
     if (!inputText.trim()) return;
     const textToSend = inputText;
-    setInputText(""); // Clear instantly for snappy UX
+    setInputText("");
     await sendMessage(textToSend);
   };
 
@@ -265,7 +237,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     const newMuted = !isMuted;
     setIsMuted(newMuted);
     if (isDeafened) setIsDeafened(false);
-    
     if (localParticipantRef.current) {
       localParticipantRef.current.setMicrophoneEnabled(!newMuted).catch(console.error);
     }
@@ -273,7 +244,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
 
   const handleDeafenToggle = () => {
     const newDeafened = !isDeafened;
-    
     if (newDeafened) {
       setMuteStateBeforeDeafen(isMuted);
       setIsMuted(true);
@@ -290,11 +260,9 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     }
   };
 
-    const handleScreenShareToggle = async () => {
+  const handleScreenShareToggle = async () => {
     if (!localParticipantRef.current) return;
-
     if (isScreenSharing) {
-      // Show confirmation before stopping
       setConfirmAction({
         title: "Stop Screen Share",
         desc: "Are you sure you want to stop sharing your screen?",
@@ -309,7 +277,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         }
       });
     } else {
-      // Check if we are in Electron (has ipc) or a browser
       if (window.ipc && typeof window.ipc.invoke === 'function') {
         try {
           const sources = await window.ipc.invoke('get-sources');
@@ -319,7 +286,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
           console.error("Failed to get sources", err);
         }
       } else {
-        // Browser fallback: trigger Chrome/Edge native picker
         try {
           await localParticipantRef.current.setScreenShareEnabled(true);
           setIsScreenSharing(true);
@@ -335,13 +301,8 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
     if (!localParticipantRef.current) return;
     try {
       setIsSourcePickerOpen(false);
-      
-      // Tell the main process which source to use
       await window.ipc.invoke('select-source', sourceId);
-      
-      // Now ask LiveKit to start sharing. The main process handler will use the selected source.
       await localParticipantRef.current.setScreenShareEnabled(true);
-      
       setIsScreenSharing(true);
       setShowVoiceStage(true);
     } catch (error) {
@@ -350,13 +311,10 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
   };
 
   const handleVoiceChannelClick = (channelName: string) => {
-    // 1. If clicking the channel we are already in, switch the view to the stage.
     if (activeVoiceChannel === channelName) {
       setShowVoiceStage(true);
       return;
     }
-
-    // 2. If we are in a different voice channel, ask for confirmation.
     if (activeVoiceChannel) {
       setConfirmAction({
         title: "Switch Voice Channel",
@@ -370,21 +328,14 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         }
       });
     } else {
-      // 3. If we are not in any channel, join instantly.
       setActiveVoiceChannel(channelName);
-     
     }
   };
 
   const handleStartDM = (targetUser: any) => {
-  
     const ids = [user.id, targetUser.id].sort();
     const roomId = `dm:${ids[0]}:${ids[1]}`;
-    
-    setActiveView({ 
-      type: 'dm', 
-      name: roomId 
-    });
+    setActiveView({ type: 'dm', name: roomId });
     setShowVoiceStage(false);
   };
 
@@ -402,19 +353,16 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
         <div className="h-20 flex items-center px-8 border-b border-subtle font-bold text-2xl tracking-wide text-main flex-shrink-0">
           Citadel
         </div>
-
         <div className="px-4 pt-6 pb-4 border-b border-subtle flex-shrink-0">
-                   <div onClick={() => { setActiveView({ type: 'dms', name: 'Direct Messages' }); setShowVoiceStage(false); }} className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg transition-colors ${activeView.type === 'dms' ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}>
+          <div onClick={() => { setActiveView({ type: 'dms', name: 'Direct Messages' }); setShowVoiceStage(false); }} className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg transition-colors ${activeView.type === 'dms' ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}>
             <MessageSquare className="w-6 h-6 mr-3 text-muted flex-shrink-0" /> Direct Messages
           </div>
         </div>
-
         <div className="flex-1 overflow-y-auto py-6 px-4 space-y-8">
-          {/* TEXT CHANNELS */}
           <div>
             <div className="flex items-center justify-between px-4 mb-3 group">
               <div className="text-sm font-semibold text-muted uppercase tracking-wider">Text Channels</div>
-              <button onClick={() => { setNewChannelType('text'); setIsCreateOpen(true); }} className="text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity">
+              <button onClick={() => { setNewChannelType('text'); setIsCreateOpen(true); }} className="p-1.5 rounded-md text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
                 <Plus className="w-5 h-5" />
               </button>
             </div>
@@ -423,13 +371,13 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                 <li key={channel.id} className="group/item relative min-w-0">
                   <div
                     onClick={() => { setActiveView({ type: 'text', name: channel.name }); setShowVoiceStage(false); }}
-                    className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg transition-colors ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
+                    className={`flex items-center pl-4 pr-2 py-3 rounded-md cursor-pointer text-lg transition-colors ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
                   >
                     <Hash className="w-6 h-6 mr-3 text-muted flex-shrink-0" />
                     <span className="truncate flex-1">{channel.name}</span>
                     <button
                       onClick={(e) => { e.stopPropagation(); handleDeleteChannel(channel); }}
-                      className="ml-2 text-muted hover:text-red-400 opacity-0 group-hover/item:opacity-100 transition-opacity flex-shrink-0"
+                      className="ml-2 p-2 rounded-md text-muted hover:text-red-400 opacity-0 group-hover/item:opacity-100 transition-opacity flex-shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -438,28 +386,24 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
               ))}
             </ul>
           </div>
-
-          {/* VOICE CHANNELS */}
           <div>
             <div className="flex items-center justify-between px-4 mb-3 group">
               <div className="text-sm font-semibold text-muted uppercase tracking-wider">Voice Channels</div>
-              <button onClick={() => { setNewChannelType('voice'); setIsCreateOpen(true); }} className="text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity">
+              <button onClick={() => { setNewChannelType('voice'); setIsCreateOpen(true); }} className="p-1.5 rounded-md text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
                 <Plus className="w-5 h-5" />
               </button>
             </div>
             <ul className="space-y-2">
               {channels.filter(c => c.type === 'voice').map(channel => {
                 const isCurrentRoom = activeVoiceChannel === channel.name;
-
                 return (
                   <li key={channel.id} className="group/item min-w-0">
                     <div
                       onClick={() => handleVoiceChannelClick(channel.name)}
-                      className={`flex items-center px-4 py-3 rounded-md text-lg transition-colors cursor-pointer group ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
+                      className={`flex items-center pl-4 pr-2 py-3 rounded-md text-lg transition-colors cursor-pointer group ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
                     >
                       <Volume2 className="w-6 h-6 mr-3 flex-shrink-0" />
                       <span className="truncate flex-1">{channel.name}</span>
-
                       {isCurrentRoom && (
                         <div
                           className={`w-2 h-2 rounded-full mr-3 flex-shrink-0 ${
@@ -469,40 +413,39 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                           }`}
                         />
                       )}
-
                       <div className="flex items-center ml-2 flex-shrink-0">
                         {!isCurrentRoom && (
                           <button
                             onClick={(e) => { e.stopPropagation(); handleDeleteChannel(channel); }}
-                            className="text-muted hover:text-red-400 opacity-0 group-hover/item:opacity-100 transition-opacity mr-3"
+                            className="p-2 rounded-md text-muted hover:text-red-400 opacity-0 group-hover/item:opacity-100 transition-opacity mr-1"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
                         )}
                         {isCurrentRoom && (
                           <button
-                            onClick={(e) => { 
-                              e.stopPropagation(); 
-                              setActiveVoiceChannel(null); 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveVoiceChannel(null);
                               setShowVoiceStage(false);
                               const firstText = channels.find(c => c.type === 'text');
                               if (firstText) setActiveView({ type: 'text', name: firstText.name });
                               else setActiveView({ type: 'text', name: '' });
                             }}
-                            className="text-red-400 hover:text-red-300 transition-colors cursor-pointer"
+                            className="p-2 rounded-md text-red-400 hover:text-red-300 transition-colors cursor-pointer"
                           >
                             <PhoneOff className="w-5 h-5" />
                           </button>
                         )}
                       </div>
                     </div>
-
                     <VoicePresence
                       roomName={channel.name}
                       currentUser={user}
                       trackPresence={isCurrentRoom}
                       isMuted={isMuted}
                       isScreenSharing={isScreenSharing}
+                      isDeafened={isDeafened}
                       onWatchStream={(userId) => {
                         setActiveScreenShareId(userId);
                         setShowVoiceStage(true);
@@ -517,8 +460,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
             </ul>
           </div>
         </div>
-
-        {/* User Profile & Audio Controls */}
         <div className="h-24 bg-app flex items-center px-6 justify-between border-t border-subtle flex-shrink-0">
           <div className="flex items-center space-x-4 min-w-0">
             <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white flex-shrink-0 overflow-hidden">
@@ -532,55 +473,49 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
               {currentProfile?.display_name || username}
             </div>
           </div>
-          <div className="flex space-x-4 text-muted flex-shrink-0">
+          <div className="flex space-x-1 text-muted flex-shrink-0">
             <button
               onClick={handleMuteToggle}
-              className={`hover:text-main cursor-pointer transition-colors ${isMuted ? 'text-red-400' : ''}`}
+              className={`p-2 rounded-md hover:text-main cursor-pointer transition-colors ${isMuted ? 'text-red-400' : ''}`}
             >
               {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
             </button>
-
             <button
               onClick={handleDeafenToggle}
-              className={`hover:text-main cursor-pointer transition-colors ${isDeafened ? 'text-red-400' : ''}`}
+              className={`p-2 rounded-md hover:text-main cursor-pointer transition-colors ${isDeafened ? 'text-red-400' : ''}`}
             >
               {isDeafened ? <HeadphoneOff className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
             </button>
             {activeVoiceChannel && (
               <button
                 onClick={handleScreenShareToggle}
-                className={`hover:text-main cursor-pointer transition-colors ${isScreenSharing ? 'text-green-400' : ''}`}
+                className={`p-2 rounded-md hover:text-main cursor-pointer transition-colors ${isScreenSharing ? 'text-green-400' : ''}`}
                 title="Share Screen"
               >
                 <MonitorUp className="w-5 h-5" />
               </button>
             )}
-            <button onClick={() => setIsSettingsOpen(true)} className="hover:text-main cursor-pointer transition-colors"><Settings className="w-5 h-5" /></button>
+            <button onClick={() => setIsSettingsOpen(true)} className="p-2 rounded-md hover:text-main cursor-pointer transition-colors"><Settings className="w-5 h-5" /></button>
           </div>
         </div>
       </aside>
-
-            {/* MAIN AREA */}
       <section className="flex-1 flex flex-col relative min-w-0">
         <header className="h-20 flex items-center px-8 border-b border-subtle bg-app shadow-sm z-10 flex-shrink-0">
           {showVoiceStage ? <Volume2 className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> :
            activeView.type === 'text' ? <Hash className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> :
            activeView.type === 'dm' || activeView.type === 'dms' ? <MessageSquare className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> : null}
           <h1 className="font-semibold text-2xl text-main truncate">
-            {showVoiceStage 
-              ? activeVoiceChannel 
-              : activeView.type === 'dm' 
-                ? activeView.name.split(':').find(id => id !== user.id && allUsers.find(u => u.id === id)) 
+            {showVoiceStage
+              ? activeVoiceChannel
+              : activeView.type === 'dm'
+                ? activeView.name.split(':').find(id => id !== user.id && allUsers.find(u => u.id === id))
                   ? allUsers.find(u => u.id === activeView.name.split(':').find(id => id !== user.id))?.display_name || "Direct Message"
                   : "Direct Message"
                 : activeView.name || "No Channels"}
           </h1>
         </header>
-
         <div className="flex-1 relative flex flex-col min-h-0 overflow-hidden">
-          
-          {/* CHAT VIEW (Fades out when entering the stage) */}
-                    <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-0 pointer-events-none z-0' : 'opacity-100 z-10'}`}>
+          <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-0 pointer-events-none z-0' : 'opacity-100 z-10'}`}>
             {!activeView.name ? (
               <div className="flex-1 overflow-y-auto p-10 flex flex-col items-center justify-center text-muted">
                 <Hash className="w-20 h-20 mb-6 opacity-20" />
@@ -592,8 +527,8 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                 <h2 className="text-sm font-bold text-muted uppercase tracking-wider mb-4">All Users</h2>
                 <div className="space-y-2 max-w-2xl">
                   {allUsers.filter(u => u.id !== user.id).map((u) => (
-                    <div 
-                      key={u.id} 
+                    <div
+                      key={u.id}
                       onClick={() => handleStartDM(u)}
                       className="flex items-center space-x-4 p-4 rounded-xl hover:bg-hover cursor-pointer transition-colors"
                     >
@@ -641,7 +576,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                       const msgColor = msg.profiles?.avatar_color || "bg-accent";
                       const msgAvatar = msg.profiles?.avatar_url;
                       const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
                       return (
                         <div key={msg.id} className="flex items-start space-x-5 min-w-0">
                           <div className={`w-14 h-14 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-lg font-bold text-white overflow-hidden`}>
@@ -664,7 +598,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                     <div ref={messagesEndRef} />
                   </div>
                 )}
-
                 <div className="p-8 pt-2 flex-shrink-0">
                   <div className="bg-input flex items-center px-5 py-4 rounded-xl border border-subtle focus-within:border-muted/50 transition-colors">
                     <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={activeView.type === 'dm' ? "Message" : `Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-lg text-main placeholder-muted min-w-0"/>
@@ -674,10 +607,7 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
               </>
             )}
           </div>
-
-          {/* VOICE STAGE VIEW (Fades in over the chat) */}
           <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none z-0'}`}>
-            {/* Only show loading if we are actually trying to connect to a room */}
             {activeVoiceChannel && connectionState !== ConnectionState.Connected ? (
               <div className="flex-1 flex flex-col items-center justify-center text-muted bg-app">
                 <Loader2 className="w-10 h-10 animate-spin mb-4 text-accent" />
@@ -687,19 +617,15 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
               <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} />
             ) : null}
           </div>
-
         </div>
       </section>
-
-      {/* MODALS */}
       {isCreateOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
           <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-xl font-bold text-main">Create Channel</h2>
-              <button onClick={() => setIsCreateOpen(false)} className="text-muted hover:text-main"><X className="w-5 h-5" /></button>
+              <button onClick={() => setIsCreateOpen(false)} className="p-2 rounded-md text-muted hover:text-main"><X className="w-5 h-5" /></button>
             </div>
-            
             <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-3">Channel Type</label>
             <div className="flex space-x-4 mb-6">
               <button
@@ -715,7 +641,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
                 <Volume2 className="w-5 h-5 mr-2" /> Voice
               </button>
             </div>
-
             <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Channel Name</label>
             <input
               type="text"
@@ -726,7 +651,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
               autoFocus
               disabled={isCreating}
             />
-
             <button
               onClick={handleCreateChannel}
               disabled={isCreating}
@@ -737,7 +661,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
           </div>
         </div>
       )}
-
       {isSettingsOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
           <div className="bg-sidebar w-[800px] h-[600px] rounded-xl border border-subtle shadow-2xl flex overflow-hidden">
@@ -752,66 +675,59 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
               </button>
             </div>
             <div className="flex-1 p-10 relative flex flex-col">
-              <button onClick={() => setIsSettingsOpen(false)} className="absolute top-6 right-6 text-muted hover:text-main">Close</button>
+              <button onClick={() => setIsSettingsOpen(false)} className="absolute top-4 right-4 px-4 py-2 rounded-md text-muted hover:text-main">Close</button>
               {settingsTab === "account" ? (
                 <>
-              <h3 className="text-2xl font-semibold text-main mb-8">My Account</h3>
-              
-              <div className="flex gap-8 items-start">
-                {/* Avatar Upload Area */}
-                <div className="flex flex-col items-center gap-3">
-                  <label className="cursor-pointer relative group">
-                    <div className="w-32 h-32 rounded-full bg-accent flex items-center justify-center text-4xl font-bold text-white overflow-hidden border-4 border-sidebar shadow-lg">
-                      {settingsAvatarUrl ? (
-                        <img src={settingsAvatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                      ) : (
-                        username[0].toUpperCase()
-                      )}
+                  <h3 className="text-2xl font-semibold text-main mb-8">My Account</h3>
+                  <div className="flex gap-8 items-start">
+                    <div className="flex flex-col items-center gap-3">
+                      <label className="cursor-pointer relative group">
+                        <div className="w-32 h-32 rounded-full bg-accent flex items-center justify-center text-4xl font-bold text-white overflow-hidden border-4 border-sidebar shadow-lg">
+                          {settingsAvatarUrl ? (
+                            <img src={settingsAvatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                          ) : (
+                            username[0].toUpperCase()
+                          )}
+                        </div>
+                        <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                          <span className="text-white text-sm font-medium text-center px-2">Change<br/>Avatar</span>
+                        </div>
+                        <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} disabled={isUploading} />
+                      </label>
+                      {isUploading && <span className="text-xs text-accent animate-pulse">Uploading...</span>}
                     </div>
-                    <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <span className="text-white text-sm font-medium text-center px-2">Change<br/>Avatar</span>
+                    <div className="flex-1 space-y-6 max-w-md">
+                      <div>
+                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Display Name</label>
+                        <input
+                          type="text"
+                          value={settingsDisplayName}
+                          onChange={(e) => setSettingsDisplayName(e.target.value)}
+                          className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors"
+                          placeholder={username}
+                        />
+                        <p className="text-xs text-muted mt-2">This is how you will appear in chat.</p>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Username</label>
+                        <input
+                          type="text"
+                          value={username}
+                          disabled
+                          className="w-full bg-sidebar text-muted px-4 py-3 rounded-lg border border-subtle opacity-70 cursor-not-allowed"
+                        />
+                        <p className="text-xs text-muted mt-2">Usernames cannot be changed.</p>
+                      </div>
                     </div>
-                    <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} disabled={isUploading} />
-                  </label>
-                  {isUploading && <span className="text-xs text-accent animate-pulse">Uploading...</span>}
-                </div>
-
-                {/* Form Fields */}
-                <div className="flex-1 space-y-6 max-w-md">
-                  <div>
-                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Display Name</label>
-                    <input 
-                      type="text" 
-                      value={settingsDisplayName}
-                      onChange={(e) => setSettingsDisplayName(e.target.value)}
-                      className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors"
-                      placeholder={username}
-                    />
-                    <p className="text-xs text-muted mt-2">This is how you will appear in chat.</p>
                   </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Username</label>
-                    <input 
-                      type="text" 
-                      value={username}
-                      disabled
-                      className="w-full bg-sidebar text-muted px-4 py-3 rounded-lg border border-subtle opacity-70 cursor-not-allowed"
-                    />
-                    <p className="text-xs text-muted mt-2">Usernames cannot be changed.</p>
+                  <div className="mt-auto flex justify-end">
+                    <button
+                      onClick={handleSaveProfile}
+                      className="bg-accent hover:bg-blue-500 text-white font-semibold py-2.5 px-8 rounded-lg transition-colors"
+                    >
+                      Save Changes
+                    </button>
                   </div>
-                </div>
-              </div>
-
-              {/* Save Button */}
-              <div className="mt-auto flex justify-end">
-                <button 
-                  onClick={handleSaveProfile}
-                  className="bg-accent hover:bg-blue-500 text-white font-semibold py-2.5 px-8 rounded-lg transition-colors"
-                >
-                  Save Changes
-                </button>
-              </div>
                 </>
               ) : (
                 <div className="space-y-6 max-w-md">
@@ -836,18 +752,16 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
           </div>
         </div>
       )}
-
-        {isSourcePickerOpen && (
+      {isSourcePickerOpen && (
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center backdrop-blur-sm">
           <div className="bg-sidebar w-[800px] max-h-[80vh] rounded-xl border border-subtle shadow-2xl p-6 flex flex-col">
             <div className="flex justify-between items-center mb-6 shrink-0">
               <h2 className="text-xl font-bold text-main">Select a Screen or Window</h2>
-              <button onClick={() => setIsSourcePickerOpen(false)} className="text-muted hover:text-main"><X className="w-5 h-5" /></button>
+              <button onClick={() => setIsSourcePickerOpen(false)} className="p-2 rounded-md text-muted hover:text-main"><X className="w-5 h-5" /></button>
             </div>
-            
             <div className="flex-1 overflow-y-auto grid grid-cols-2 gap-4 pr-2">
               {screenSources.map(source => (
-                <div 
+                <div
                   key={source.id}
                   onClick={() => startScreenShare(source.id)}
                   className="cursor-pointer group flex flex-col gap-2"
@@ -862,7 +776,6 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
           </div>
         </div>
       )}
-
       {confirmAction && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
           <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
@@ -873,8 +786,8 @@ const localParticipantRef = useRef<LocalParticipant | null>(null);
             <p className="text-muted mb-8">{confirmAction.desc}</p>
             <div className="flex justify-end space-x-4">
               <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-md text-main hover:bg-hover transition-colors font-medium">Cancel</button>
-              <button 
-                onClick={confirmAction.onConfirm} 
+              <button
+                onClick={confirmAction.onConfirm}
                 className={`px-5 py-2 rounded-md text-white transition-colors font-medium ${confirmAction.isDanger !== false ? 'bg-red-500 hover:bg-red-600' : 'bg-accent hover:bg-blue-500'}`}
               >
                 {confirmAction.confirmText || "Delete"}

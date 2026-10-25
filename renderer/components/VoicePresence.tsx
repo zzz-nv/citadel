@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { MicOff } from "lucide-react";
+import { MicOff, HeadphoneOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 type PresenceMeta = {
@@ -11,6 +11,7 @@ type PresenceMeta = {
   username: string;
   isMuted: boolean;
   isScreenSharing: boolean;
+  isDeafened: boolean;
 };
 
 type MuteBroadcast = {
@@ -18,6 +19,7 @@ type MuteBroadcast = {
   username?: string;
   isMuted?: boolean;
   isScreenSharing?: boolean;
+  isDeafened?: boolean;
 };
 
 type VoiceUser = {
@@ -25,21 +27,17 @@ type VoiceUser = {
   username: string;
   isMuted: boolean;
   isScreenSharing: boolean;
+  isDeafened: boolean;
   isLocal?: boolean;
 };
 
-// Presence is only used for the roster (who is in the room). It is NOT used for
-// mute changes: Supabase allows at most 5 presence updates per client per 30s
-// (track + untrack both count) and closes the channel with
-// "ClientPresenceRateLimitReached" beyond that. When the channel closes, the
-// server drops this client's presence, so everyone else sees them disappear
-// while their LiveKit audio keeps working. Mute changes go over Broadcast.
 export function VoicePresence({
   roomName,
   currentUser,
   trackPresence,
   isMuted,
   isScreenSharing,
+  isDeafened,
   onWatchStream,
 }: {
   roomName: string;
@@ -47,11 +45,13 @@ export function VoicePresence({
   trackPresence: boolean;
   isMuted: boolean;
   isScreenSharing: boolean;
+  isDeafened: boolean;
   onWatchStream: (userId: string) => void;
 }) {
   const [remoteUsers, setRemoteUsers] = useState<PresenceMeta[]>([]);
   const [muteOverrides, setMuteOverrides] = useState<Record<string, boolean>>({});
   const [shareOverrides, setShareOverrides] = useState<Record<string, boolean>>({});
+  const [deafenOverrides, setDeafenOverrides] = useState<Record<string, boolean>>({});
   const [hoveredUser, setHoveredUser] = useState<{ user: VoiceUser; rect: DOMRect } | null>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const channelRef = useRef<RealtimeChannel | null>(null);
@@ -65,11 +65,11 @@ export function VoicePresence({
   const isScreenSharingRef = useRef(isScreenSharing);
   isScreenSharingRef.current = isScreenSharing;
 
-  // True only while this instance has an actual presence entry in this channel.
+  const isDeafenedRef = useRef(isDeafened);
+  isDeafenedRef.current = isDeafened;
+
   const wasTrackingRef = useRef(false);
-  // Last mute value we broadcast, so we never send duplicates.
   const lastBroadcastMuteRef = useRef<boolean | null>(null);
-  // Presence keys seen on the previous sync, to detect newly arrived peers.
   const knownPresenceKeysRef = useRef<Set<string>>(new Set());
 
   const username: string = currentUser.user_metadata?.username || "User";
@@ -87,14 +87,20 @@ export function VoicePresence({
       config: { presence: { key: currentUserId } },
     });
 
-    const broadcastMute = (muted: boolean, sharing: boolean) => {
+    const broadcastMute = (muted: boolean, sharing: boolean, deafened: boolean) => {
       if (channel.state !== "joined") return;
       lastBroadcastMuteRef.current = muted;
       channel
         .send({
           type: "broadcast",
           event: "mute",
-          payload: { user_id: currentUserId, username, isMuted: muted, isScreenSharing: sharing },
+          payload: {
+            user_id: currentUserId,
+            username,
+            isMuted: muted,
+            isScreenSharing: sharing,
+            isDeafened: deafened,
+          },
         })
         .catch(console.error);
     };
@@ -109,27 +115,26 @@ export function VoicePresence({
 
       setRemoteUsers(Object.values(state).flat());
 
-      // Someone new showed up: replay our mute state, because mute changes
-      // travel by broadcast and the newcomer missed the earlier ones.
       if (newKeys.length > 0 && wasTrackingRef.current) {
-        broadcastMute(isMutedRef.current, isScreenSharingRef.current);
+        broadcastMute(isMutedRef.current, isScreenSharingRef.current, isDeafenedRef.current);
       }
     });
 
-    // Mute state updates. Broadcast is fire-and-forget and not rate limited the
-    // way presence is, so this is safe to call on every toggle.
     channel.on("broadcast", { event: "mute" }, (message) => {
       if (cancelled) return;
       const payload = message.payload as MuteBroadcast | undefined;
       if (!payload?.user_id || typeof payload.isMuted !== "boolean") return;
       if (payload.user_id === currentUserId) return;
 
-      const { user_id, isMuted: muted, isScreenSharing: sharing } = payload;
+      const { user_id, isMuted: muted, isScreenSharing: sharing, isDeafened: deafened } = payload;
       setMuteOverrides((prev) =>
         prev[user_id] === muted ? prev : { ...prev, [user_id]: muted },
       );
       setShareOverrides((prev) =>
         prev[user_id] === sharing ? prev : { ...prev, [user_id]: !!sharing },
+      );
+      setDeafenOverrides((prev) =>
+        prev[user_id] === deafened ? prev : { ...prev, [user_id]: !!deafened },
       );
     });
 
@@ -137,8 +142,6 @@ export function VoicePresence({
       if (cancelled) return;
 
       if (status === "SUBSCRIBED" && trackPresenceRef.current) {
-        // Exactly one presence write per join. The payload carries the mute
-        // state as it was at join time; later changes use broadcast.
         wasTrackingRef.current = true;
         lastBroadcastMuteRef.current = isMutedRef.current;
         channel
@@ -147,6 +150,7 @@ export function VoicePresence({
             username,
             isMuted: isMutedRef.current,
             isScreenSharing: isScreenSharingRef.current,
+            isDeafened: isDeafenedRef.current,
           })
           .catch(console.error);
       }
@@ -167,15 +171,11 @@ export function VoicePresence({
       wasTrackingRef.current = false;
       lastBroadcastMuteRef.current = null;
       knownPresenceKeysRef.current = new Set();
-      
-      // Immediately remove the channel
       supabase.removeChannel(channel);
       channelRef.current = null;
     };
   }, [roomName, currentUserId, username]);
 
-  // Join / leave only: one track() when entering the room, one untrack() when
-  // leaving. Never called for mute changes (that is what tripped the limit).
   useEffect(() => {
     const channel = channelRef.current;
     if (!channel) return;
@@ -190,7 +190,6 @@ export function VoicePresence({
     }
 
     if (wasTrackingRef.current) return;
-    // Not joined yet: the subscribe callback will do the initial track().
     if (channel.state !== "joined") return;
 
     wasTrackingRef.current = true;
@@ -200,16 +199,16 @@ export function VoicePresence({
         user_id: currentUserId,
         username,
         isMuted: isMutedRef.current,
+        isScreenSharing: isScreenSharingRef.current,
+        isDeafened: isDeafenedRef.current,
       })
       .catch(console.error);
   }, [trackPresence, currentUserId, username]);
 
-  // Mute changes for the room we are actually in.
   useEffect(() => {
     const channel = channelRef.current;
     if (!channel || !trackPresence || !wasTrackingRef.current) return;
-    
-    // We always send if either mute or share changed to keep them synced
+
     const timeout = setTimeout(() => {
       if (channel.state !== "joined") return;
       lastBroadcastMuteRef.current = isMuted;
@@ -217,15 +216,21 @@ export function VoicePresence({
         .send({
           type: "broadcast",
           event: "mute",
-          payload: { user_id: currentUserId, username, isMuted, isScreenSharing },
+          payload: {
+            user_id: currentUserId,
+            username,
+            isMuted,
+            isScreenSharing,
+            isDeafened,
+          },
         })
         .catch(console.error);
     }, 120);
 
     return () => clearTimeout(timeout);
-  }, [isMuted, isScreenSharing, trackPresence, currentUserId, username]);
+  }, [isMuted, isScreenSharing, isDeafened, trackPresence, currentUserId, username]);
 
-    const allUsers = useMemo<VoiceUser[]>(() => {
+  const allUsers = useMemo<VoiceUser[]>(() => {
     const users: VoiceUser[] = remoteUsers
       .filter((u) => u.user_id !== currentUserId)
       .map((u) => ({
@@ -233,6 +238,7 @@ export function VoicePresence({
         username: u.username,
         isMuted: muteOverrides[u.user_id] ?? u.isMuted,
         isScreenSharing: shareOverrides[u.user_id] ?? u.isScreenSharing,
+        isDeafened: deafenOverrides[u.user_id] ?? u.isDeafened,
       }));
 
     if (trackPresence) {
@@ -241,12 +247,24 @@ export function VoicePresence({
         username,
         isMuted,
         isScreenSharing,
+        isDeafened,
         isLocal: true,
       });
     }
 
     return users;
-  }, [remoteUsers, muteOverrides, shareOverrides, trackPresence, isMuted, isScreenSharing, currentUserId, username]);
+  }, [
+    remoteUsers,
+    muteOverrides,
+    shareOverrides,
+    deafenOverrides,
+    trackPresence,
+    isMuted,
+    isScreenSharing,
+    isDeafened,
+    currentUserId,
+    username,
+  ]);
 
   const handleLiveEnter = (user: VoiceUser, e: React.MouseEvent<HTMLSpanElement>) => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
@@ -277,7 +295,7 @@ export function VoicePresence({
               {(u.username || "?")[0].toUpperCase()}
             </div>
             <span className="truncate flex-1">{u.username}</span>
-            
+
             <div className="flex items-center gap-2 ml-auto flex-shrink-0">
               {u.isScreenSharing && (
                 <span
@@ -289,9 +307,11 @@ export function VoicePresence({
                 </span>
               )}
 
-              {u.isMuted && (
+              {u.isDeafened ? (
+                <HeadphoneOff className="w-4 h-4 text-red-400 flex-shrink-0" />
+              ) : u.isMuted ? (
                 <MicOff className="w-4 h-4 text-red-400 flex-shrink-0" />
-              )}
+              ) : null}
             </div>
           </li>
         ))}
