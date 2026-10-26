@@ -1,11 +1,21 @@
 "use client";
 
-import { useTracks, VideoTrack, isTrackReference } from "@livekit/components-react";
+import { useTracks, VideoTrack, isTrackReference, useIsSpeaking, TrackReferenceOrPlaceholder } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import { MonitorUp, Loader2, Maximize2, Minimize2, PictureInPicture } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 
-export function VoiceStage({ channelName, activeScreenShareId }: { channelName: string, activeScreenShareId: string | null }) {
+export function VoiceStage({ 
+  channelName, 
+  activeScreenShareId, 
+  voiceAnimation,
+  globalUsers
+}: { 
+  channelName: string; 
+  activeScreenShareId: string | null; 
+  voiceAnimation: string;
+  globalUsers: any[];
+}) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -139,27 +149,14 @@ export function VoiceStage({ channelName, activeScreenShareId }: { channelName: 
         </div>
 
         {/* Bottom Row: Voice Participants */}
-        <div className="h-28 mt-4 flex gap-4 overflow-x-auto">
+        <div className="h-32 mt-4 flex gap-4 overflow-x-auto pt-2 px-2">
           {participantTracks.map((trackRef) => (
-            <div 
+            <ParticipantTile 
               key={trackRef.participant.sid} 
-              className="min-w-[160px] bg-sidebar rounded-xl border border-subtle flex flex-col items-center justify-center p-2 relative overflow-hidden"
-            >
-              <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white mb-2 z-10">
-                 {(trackRef.participant.name || "U")[0].toUpperCase()}
-              </div>
-              <span className="text-sm text-main font-medium truncate w-full text-center z-10">
-                {trackRef.participant.name || "User"}
-              </span>
-              {isTrackReference(trackRef) && (
-                <div className="absolute inset-0 opacity-0 hover:opacity-100 transition-opacity bg-black z-20">
-                   <VideoTrack 
-                     trackRef={trackRef} 
-                     className="w-full h-full object-cover [&::-webkit-media-controls]:hidden" 
-                   />
-                </div>
-              )}
-            </div>
+              trackRef={trackRef} 
+              voiceAnimation={voiceAnimation} 
+              globalUsers={globalUsers}
+            />
           ))}
         </div>
       </div>
@@ -186,5 +183,51 @@ export function VoiceStage({ channelName, activeScreenShareId }: { channelName: 
         </div>
       )}
     </>
+  );
+}
+
+function ParticipantTile({ trackRef, voiceAnimation, globalUsers }: { trackRef: TrackReferenceOrPlaceholder, voiceAnimation: string, globalUsers: any[] }) {
+  const isSpeaking = useIsSpeaking(trackRef.participant);
+  
+  const profile = globalUsers?.find(u => u.username === trackRef.participant.identity || u.user_id === trackRef.participant.identity);
+  
+  const avatarUrl = profile?.avatar_url;
+  const displayName = profile?.display_name || trackRef.participant.name || trackRef.participant.identity || "User";
+  const avatarColor = profile?.avatar_color || 'bg-accent';
+
+  const showRing = isSpeaking && voiceAnimation === "ring";
+
+  return (
+    <div className="min-w-[160px] bg-sidebar rounded-xl border border-subtle flex flex-col items-center justify-center p-3 relative">
+      
+      {/* Avatar Container */}
+      <div 
+        className={`w-14 h-14 rounded-full mb-2 relative transition-all duration-100 ease-out flex items-center justify-center text-xl font-bold text-white ${avatarColor} ${
+          showRing ? 'ring-4 ring-green-500 ring-offset-2 ring-offset-sidebar scale-110' : 'ring-0 scale-100'
+        }`}
+      >
+        
+        {/* 1. The Letter (Always rendered underneath) */}
+        <span className="z-0">{displayName[0].toUpperCase()}</span>
+
+        {/* 2. The Image (Absolute, covers the letter, dominant) */}
+        {avatarUrl && (
+          <img 
+            src={avatarUrl} 
+            alt="Avatar" 
+            className="absolute inset-0 w-full h-full object-cover rounded-full z-10 bg-sidebar" 
+            onError={(e) => { 
+              // If the image link is broken, hide it so the letter shows
+              e.currentTarget.style.display = 'none'; 
+            }} 
+          />
+        )}
+        
+      </div>
+
+      <span className="text-sm text-main font-medium truncate w-full text-center">
+        {displayName}
+      </span>
+    </div>
   );
 }

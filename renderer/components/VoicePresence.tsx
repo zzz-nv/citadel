@@ -4,7 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { MicOff, HeadphoneOff } from "lucide-react";
+import { useParticipants, useTrackVolume } from "@livekit/components-react";
+import { Track } from "livekit-client";
 import { supabase } from "@/lib/supabase";
+import { useAudioVolume } from "@/components/AudioVolumeContext";
 
 type PresenceMeta = {
   user_id: string;
@@ -39,6 +42,8 @@ export function VoicePresence({
   isScreenSharing,
   isDeafened,
   onWatchStream,
+  globalUsers,
+  voiceAnimation,
 }: {
   roomName: string;
   currentUser: any;
@@ -47,6 +52,8 @@ export function VoicePresence({
   isScreenSharing: boolean;
   isDeafened: boolean;
   onWatchStream: (userId: string) => void;
+  globalUsers: any[];
+  voiceAnimation: string;
 }) {
   const [remoteUsers, setRemoteUsers] = useState<PresenceMeta[]>([]);
   const [muteOverrides, setMuteOverrides] = useState<Record<string, boolean>>({});
@@ -286,35 +293,41 @@ export function VoicePresence({
   return (
     <>
       <ul className="ml-10 mt-2 space-y-3">
-        {allUsers.map((u) => (
-          <li
-            key={u.user_id}
-            className="flex items-center text-base text-main min-w-0 relative group"
-          >
-            <div className="w-8 h-8 rounded-full bg-accent mr-3 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-              {(u.username || "?")[0].toUpperCase()}
-            </div>
-            <span className="truncate flex-1">{u.username}</span>
+        {allUsers.map((u) => {
+          const profile = globalUsers?.find(g => g.user_id === u.user_id);
+          const avatarUrl = profile?.avatar_url;
+          const displayName = profile?.display_name || u.username;
 
-            <div className="flex items-center gap-2 ml-auto flex-shrink-0">
-              {u.isScreenSharing && (
-                <span
-                  onMouseEnter={(e) => handleLiveEnter(u, e)}
-                  onMouseLeave={handleLiveLeave}
-                  className="bg-red-500 hover:bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded uppercase cursor-pointer transition-colors"
-                >
-                  Live
-                </span>
-              )}
+          // ROUTE LOCAL USER TO OUR NEW CUSTOM ANALYSER
+          if (u.isLocal) {
+            return (
+              <LocalSpeakingRow
+                key={u.user_id}
+                u={u}
+                avatarUrl={avatarUrl}
+                displayName={displayName}
+                voiceAnimation={voiceAnimation}
+                localIsDeafened={isDeafened}
+                onLiveEnter={handleLiveEnter}
+                onLiveLeave={handleLiveLeave}
+              />
+            );
+          }
 
-              {u.isDeafened ? (
-                <HeadphoneOff className="w-4 h-4 text-red-400 flex-shrink-0" />
-              ) : u.isMuted ? (
-                <MicOff className="w-4 h-4 text-red-400 flex-shrink-0" />
-              ) : null}
-            </div>
-          </li>
-        ))}
+          // ROUTE REMOTE USERS TO THE STANDARD VOLUME HOOK
+          return (
+            <SidebarUserRow
+              key={u.user_id}
+              u={u}
+              avatarUrl={avatarUrl}
+              displayName={displayName}
+              voiceAnimation={voiceAnimation}
+              localIsDeafened={isDeafened}
+              onLiveEnter={handleLiveEnter}
+              onLiveLeave={handleLiveLeave}
+            />
+          );
+        })}
       </ul>
 
       {hoveredUser && typeof document !== "undefined" && createPortal(
@@ -333,7 +346,7 @@ export function VoicePresence({
           </p>
           <button
             onClick={() => onWatchStream(hoveredUser.user.username)}
-            className="w-full bg-accent hover:bg-blue-500 text-white text-xs font-semibold py-1.5 rounded transition-colors"
+            className="w-full bg-accent hover:opacity-90 text-white text-xs font-semibold py-1.5 rounded transition-all duration-75"
           >
             Watch Stream
           </button>
@@ -341,5 +354,181 @@ export function VoicePresence({
         document.body
       )}
     </>
+  );
+}
+
+// --- COMPONENTS ---
+
+function SidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave }: any) {
+  const participants = useParticipants();
+  const lkParticipant = participants.find(p => p.identity === u.username || p.identity === u.user_id);
+
+  if (!lkParticipant) {
+    return (
+      <SidebarUserRowUI 
+        u={u} avatarUrl={avatarUrl} displayName={displayName} showRing={false} 
+        onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
+      />
+    );
+  }
+
+  return (
+    <SpeakingSidebarUserRow 
+      u={u} avatarUrl={avatarUrl} displayName={displayName} voiceAnimation={voiceAnimation} 
+      localIsDeafened={localIsDeafened}
+      participant={lkParticipant} onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
+    />
+  );
+}
+
+function SpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, participant, onLiveEnter, onLiveLeave }: any) {
+  const isLocal = !!u.isLocal;
+  const isUserDeafened = !!u.isDeafened;
+  const isUserMuted = !!u.isMuted;
+  const isLocalDeaf = !!localIsDeafened;
+
+  const micTrack = participant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
+  const isMicMuted = !!(micTrack ? micTrack.isMuted : false);
+  
+  const volume = useTrackVolume(micTrack);
+  
+  const [isActive, setIsActive] = useState(false);
+  const silenceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    const isCurrentlyMuted = isLocalDeaf || isUserDeafened || isUserMuted || isMicMuted;
+
+    if (isCurrentlyMuted) {
+      setIsActive(false);
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+        silenceTimeoutRef.current = null;
+      }
+      return;
+    }
+
+    
+    if (volume > 0.15) {
+      setIsActive(true);
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+        silenceTimeoutRef.current = null;
+      }
+    } else {
+      if (isActive && !silenceTimeoutRef.current) {
+        silenceTimeoutRef.current = setTimeout(() => {
+          setIsActive(false);
+          silenceTimeoutRef.current = null;
+        }, 250); 
+      }
+    }
+  }, [volume, isLocalDeaf, isUserDeafened, isUserMuted, isMicMuted, micTrack, isActive]);
+
+  useEffect(() => {
+    return () => {
+      if (silenceTimeoutRef.current) clearTimeout(silenceTimeoutRef.current);
+    };
+  }, []);
+
+  const showRing = isActive && voiceAnimation === "ring";
+  
+  return (
+    <SidebarUserRowUI 
+      u={u} avatarUrl={avatarUrl} displayName={displayName} showRing={showRing} 
+      onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
+    />
+  );
+}
+
+
+function LocalSpeakingRow({ u, avatarUrl, displayName, voiceAnimation, onLiveEnter, onLiveLeave, localIsDeafened }: any) {
+  const volume = useAudioVolume(); 
+  const isMuted = localIsDeafened || u.isDeafened || u.isMuted;
+  
+  const [isActive, setIsActive] = useState(false);
+  const silenceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    if (isMuted) {
+      setIsActive(false);
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+        silenceTimeoutRef.current = null;
+      }
+      return;
+    }
+
+    if (volume > 0.08) {
+      setIsActive(true);
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+        silenceTimeoutRef.current = null;
+      }
+    } else {
+      if (isActive && !silenceTimeoutRef.current) {
+        silenceTimeoutRef.current = setTimeout(() => {
+          setIsActive(false);
+          silenceTimeoutRef.current = null;
+        }, 250); 
+      }
+    }
+  }, [volume, isMuted, isActive]);
+
+  useEffect(() => {
+    return () => {
+      if (silenceTimeoutRef.current) clearTimeout(silenceTimeoutRef.current);
+    };
+  }, []);
+
+  const showRing = isActive && voiceAnimation === "ring";
+  
+  return (
+    <SidebarUserRowUI 
+      u={u} avatarUrl={avatarUrl} displayName={displayName} showRing={showRing} 
+      onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
+    />
+  );
+}
+
+function SidebarUserRowUI({ u, avatarUrl, displayName, showRing, onLiveEnter, onLiveLeave }: any) {
+  return (
+    <li className="flex items-center text-base text-main min-w-0 relative group">
+      
+      <div 
+        className={`w-8 h-8 rounded-full bg-accent mr-3 flex items-center justify-center text-xs font-bold text-white flex-shrink-0 relative ring-2 ${
+        showRing ? 'ring-green-500' : 'ring-transparent'
+        }`}
+      >
+        <span className="z-0">{displayName[0].toUpperCase()}</span>
+        {avatarUrl && (
+          <img 
+            src={avatarUrl} 
+            alt="Avatar" 
+            style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover', borderRadius: '9999px', zIndex: 10 }} 
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        )}
+      </div>
+      
+      <span className="truncate flex-1">{displayName}</span>
+
+      <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+        {u.isScreenSharing && (
+          <span
+            onMouseEnter={(e) => onLiveEnter(u, e)}
+            onMouseLeave={onLiveLeave}
+            className="bg-red-500 hover:bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded uppercase cursor-pointer transition-colors"
+          >
+            Live
+          </span>
+        )}
+
+        {u.isDeafened ? (
+          <HeadphoneOff className="w-4 h-4 text-red-400 flex-shrink-0" />
+        ) : u.isMuted ? (
+          <MicOff className="w-4 h-4 text-red-400 flex-shrink-0" />
+        ) : null}
+      </div>
+    </li>
   );
 }

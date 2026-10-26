@@ -22,11 +22,30 @@ import { useRoomMessages, clearRoomCache } from "@/hooks/useRoomMessages";
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
 
+//list of searchable settings
+const SETTINGS_INDEX = [
+  { name: "Display Name", tab: "account", keywords: "nickname profile name" },
+  { name: "Username", tab: "account", keywords: "handle id" },
+  { name: "Avatar", tab: "account", keywords: "picture image profile" },
+  { name: "Theme (Light/Dark)", tab: "appearance", keywords: "dark light mode system" },
+  { name: "Accent Color", tab: "appearance", keywords: "color blue red purple orange theme" },
+  { name: "Input Device", tab: "voice", keywords: "microphone mic audio" },
+  { name: "Output Device", tab: "voice", keywords: "speaker headphones audio" },
+  { name: "Notifications", tab: "notifications", keywords: "ping sounds alerts" },
+];
+
 export function ChatUI({ user }: { user: any }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   
+  const [voiceAnimation, setVoiceAnimation] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('citadel_voice_animation') || 'ring';
+    }
+    return 'ring';
+  });
+
   const [accentColor, setAccentColor] = useState(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('citadel_accent') || '#4f8cff';
@@ -102,6 +121,10 @@ export function ChatUI({ user }: { user: any }) {
     document.documentElement.style.setProperty('--accent', accentColor);
     localStorage.setItem('citadel_accent', accentColor);
   }, [accentColor]);
+
+  useEffect(() => {
+    localStorage.setItem('citadel_voice_animation', voiceAnimation);
+  }, [voiceAnimation]);
 
   useEffect(() => {
     const fetchChannels = async () => {
@@ -531,6 +554,8 @@ export function ChatUI({ user }: { user: any }) {
                       isMuted={isMuted}
                       isScreenSharing={isScreenSharing}
                       isDeafened={isDeafened}
+                      globalUsers={globalUsers}
+                      voiceAnimation={voiceAnimation}
                       onWatchStream={(userId) => {
                         setActiveScreenShareId(userId);
                         setShowVoiceStage(true);
@@ -742,7 +767,7 @@ export function ChatUI({ user }: { user: any }) {
                 <p className="text-lg">Connecting to voice...</p>
               </div>
             ) : activeVoiceChannel ? (
-              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} />
+              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} />
             ) : null}
           </div>
                 </div>
@@ -836,7 +861,7 @@ export function ChatUI({ user }: { user: any }) {
             <button
               onClick={handleCreateChannel}
               disabled={isCreating}
-              className="w-full bg-accent hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg  flex items-center justify-center"
+              className="w-full bg-accent hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition-all duration-75 flex items-center justify-center"
             >
               {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Create Channel"}
             </button>
@@ -862,27 +887,55 @@ export function ChatUI({ user }: { user: any }) {
                 />
               </div>
 
-              {/* Flat List of Settings */}
+                {/* Left Sidebar - Tabs OR Search Results */}
               <div className="flex-1 overflow-y-auto space-y-1">
-                <button onClick={() => setSettingsTab("account")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "account" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
-                  <User className="w-5 h-5" /> My Account
-                </button>
-                
-                <button onClick={() => setSettingsTab("appearance")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "appearance" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
-                  <Palette className="w-5 h-5" /> Appearance
-                </button>
-
-                <button onClick={() => setSettingsTab("voice")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "voice" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
-                  <Mic className="w-5 h-5" /> Voice & Video
-                </button>
-
-                <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
-                  <Bell className="w-5 h-5" /> Notifications
-                </button>
-
-                <button onClick={() => setSettingsTab("about")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "about" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
-                  <Info className="w-5 h-5" /> About
-                </button>
+                {settingsSearch.trim() === "" ? (
+                  // DEFAULT TABS (No Search)
+                  <>
+                    <button onClick={() => setSettingsTab("account")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "account" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                      <User className="w-5 h-5" /> My Account
+                    </button>
+                    <button onClick={() => setSettingsTab("appearance")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "appearance" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                      <Palette className="w-5 h-5" /> Appearance
+                    </button>
+                    <button onClick={() => setSettingsTab("voice")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "voice" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                      <Mic className="w-5 h-5" /> Voice & Video
+                    </button>
+                    <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                      <Bell className="w-5 h-5" /> Notifications
+                    </button>
+                    <button onClick={() => setSettingsTab("about")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "about" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                      <Info className="w-5 h-5" /> About
+                    </button>
+                  </>
+                ) : (
+                  // SEARCH RESULTS
+                  <>
+                    {SETTINGS_INDEX.filter(s => 
+                      s.name.toLowerCase().includes(settingsSearch.toLowerCase()) || 
+                      s.keywords.toLowerCase().includes(settingsSearch.toLowerCase())
+                    ).map((result, i) => (
+                      <button 
+                        key={i}
+                        onClick={() => {
+                          setSettingsTab(result.tab as any);
+                          setSettingsSearch(""); // Clear search to show the tab
+                        }} 
+                        className="w-full flex flex-col items-start px-3 py-2 rounded-md hover:bg-hover text-main text-sm text-left"
+                      >
+                        <span className="font-medium">{result.name}</span>
+                        <span className="text-xs text-muted capitalize">{result.tab}</span>
+                      </button>
+                    ))}
+                    
+                    {SETTINGS_INDEX.filter(s => 
+                      s.name.toLowerCase().includes(settingsSearch.toLowerCase()) || 
+                      s.keywords.toLowerCase().includes(settingsSearch.toLowerCase())
+                    ).length === 0 && (
+                      <div className="text-center text-muted text-sm py-4">No results found</div>
+                    )}
+                  </>
+                )}
               </div>
 
               {/* Logout Area */}
@@ -938,7 +991,7 @@ export function ChatUI({ user }: { user: any }) {
                       </div>
                     </div>
                     <div className="flex justify-end">
-                      <button onClick={handleSaveProfile} className="bg-accent hover:bg-blue-500 text-white font-semibold py-2.5 px-8 rounded-lg ">Save Changes</button>
+                                            <button onClick={handleSaveProfile} className="bg-accent hover:opacity-90 text-white font-semibold py-2.5 px-8 rounded-lg transition-all duration-75">Save Changes</button>
                     </div>
                   </>
                 )}
@@ -998,6 +1051,33 @@ export function ChatUI({ user }: { user: any }) {
                               )}
                             </button>
                           ))}
+                        </div>
+                      </div>
+
+                      {/* VOICE ANIMATIONS SECTION */}
+                      <div>
+                        <h4 className="text-lg font-medium text-main mb-4">Speaking indicator animation</h4>
+                        <div className="flex gap-4">
+                          
+                          <button
+                            onClick={() => setVoiceAnimation("ring")}
+                            className={`flex flex-col items-center gap-3 p-4 rounded-xl border-2 transition-all duration-75 ${
+                              voiceAnimation === "ring" 
+                                ? "border-accent bg-accent/10" 
+                                : "border-subtle bg-input hover:border-muted"
+                            }`}
+                          >
+                            {/* Visual Preview of the Ring */}
+                            <div 
+                              className={`w-12 h-12 rounded-full bg-accent flex items-center justify-center text-white font-bold text-lg transition-all duration-75 ${
+                                voiceAnimation === "ring" ? 'ring-[3px] ring-green-500 ring-offset-2 ring-offset-input scale-105' : ''
+                              }`}
+                            >
+                              U
+                            </div>
+                            <span className="text-sm font-medium text-main">Discord Ring</span>
+                          </button>
+
                         </div>
                       </div>
                     </div>
@@ -1079,9 +1159,9 @@ export function ChatUI({ user }: { user: any }) {
             <p className="text-muted mb-8">{confirmAction.desc}</p>
             <div className="flex justify-end space-x-4">
               <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-md text-main hover:bg-hover  font-medium">Cancel</button>
-              <button
+            <button
                 onClick={confirmAction.onConfirm}
-                className={`px-5 py-2 rounded-md text-white  font-medium ${confirmAction.isDanger !== false ? 'bg-red-500 hover:bg-red-600' : 'bg-accent hover:bg-blue-500'}`}
+                className={`px-5 py-2 rounded-md text-white transition-all duration-75 font-medium ${confirmAction.isDanger !== false ? 'bg-red-500 hover:opacity-90' : 'bg-accent hover:opacity-90'}`}
               >
                 {confirmAction.confirmText || "Delete"}
               </button>

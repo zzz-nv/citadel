@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import dynamic from "next/dynamic"; 
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -8,9 +9,13 @@ import {
   useConnectionState,
   useRoomContext,
 } from "@livekit/components-react";
-import { ConnectionState, LocalParticipant, RoomEvent } from "livekit-client";
+import { ConnectionState, LocalParticipant, RoomEvent, Track } from "livekit-client";
+
+// Dynamically load the Krisp component ONLY on the client
 import "@livekit/components-styles";
 import { supabase } from "@/lib/supabase";
+
+import { AudioVolumeProvider } from "./AudioVolumeContext";
 
 export function VoiceRoom({
   roomName,
@@ -71,20 +76,31 @@ export function VoiceRoom({
         token={token || ""}
         serverUrl={serverUrl}
         connect={!!token}
-        audio={true}
+        audio={!isMuted}
         video={false}
+        options={{
+          audioCaptureDefaults: {
+            autoGainControl: true,
+            noiseSuppression: true,
+            echoCancellation: true,
+          }
+        }}
       >
-        <RoomAudioRenderer />
-        <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
-        <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
-        <DeafenController isDeafened={isDeafened} />
-        <OutputDeviceController selectedOutputId={selectedOutputId} />
-        
-        {children}
+        <AudioVolumeProvider>
+          <RoomAudioRenderer />
+          <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
+          <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
+          <DeafenController isDeafened={isDeafened} />
+          <OutputDeviceController selectedOutputId={selectedOutputId} />
+          
+          {children}
+        </AudioVolumeProvider>
       </LiveKitRoom>
     </>
   );
 }
+
+
 
 function DeafenController({ isDeafened }: { isDeafened: boolean }) {
   const room = useRoomContext();
@@ -120,30 +136,13 @@ function OutputDeviceController({ selectedOutputId }: { selectedOutputId: string
   const room = useRoomContext();
 
   useEffect(() => {
-    if (!room || !selectedOutputId) return;
+    // If there is no specific device selected, do nothing.
+    if (!room || !selectedOutputId || selectedOutputId === "") return;
 
-    const applySinkId = () => {
-      document.querySelectorAll("audio").forEach(async (el: any) => {
-        if (typeof el.setSinkId === "function") {
-          try {
-            await el.setSinkId(selectedOutputId);
-          } catch (e) {
-            console.warn("setSinkId failed", e);
-          }
-        }
-      });
-    };
-
-    room.switchActiveDevice("audiooutput", selectedOutputId).catch(() => {});
-    applySinkId();
-
-    room.on(RoomEvent.TrackSubscribed, applySinkId);
-    room.on(RoomEvent.ParticipantConnected, applySinkId);
-
-    return () => {
-      room.off(RoomEvent.TrackSubscribed, applySinkId);
-      room.off(RoomEvent.ParticipantConnected, applySinkId);
-    };
+    // Use LiveKit's internal method. It handles all <audio> elements natively.
+    room.switchActiveDevice("audiooutput", selectedOutputId).catch((err) => {
+     
+    });
   }, [room, selectedOutputId]);
 
   return null;
