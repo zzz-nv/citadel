@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
   MessageSquare, PhoneOff, Send, ChevronLeft, Trash2, AlertTriangle,
-  LogOut, Plus, X, Loader2, MonitorUp, Image as ImageIcon
+  LogOut, Plus, X, Loader2, MonitorUp, Image as ImageIcon,
+  User, Palette, Bell, Info, Search
 } from 'lucide-react';
 import { ConnectionState } from "livekit-client";
 import { LocalParticipant } from "livekit-client";
@@ -22,6 +24,15 @@ type Channel = { id: string; name: string; type: 'text' | 'voice' };
 
 export function ChatUI({ user }: { user: any }) {
   const router = useRouter();
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  
+  const [accentColor, setAccentColor] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('citadel_accent') || '#4f8cff';
+    }
+    return '#4f8cff';
+  });
 
   const [channels, setChannels] = useState<Channel[]>([]);
   const [activeView, setActiveView] = useState({ type: 'text', name: '' });
@@ -50,7 +61,8 @@ export function ChatUI({ user }: { user: any }) {
   const localParticipantRef = useRef<LocalParticipant | null>(null);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"account" | "voice">("account");
+  const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "voice" | "notifications" | "about">("account");
+  const [settingsSearch, setSettingsSearch] = useState("");
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
 
   const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
@@ -79,6 +91,17 @@ export function ChatUI({ user }: { user: any }) {
 
   const [currentProfile, setCurrentProfile] = useState<any>(null);
   const [allUsers, setAllUsers] = useState<any[]>([]);
+
+  // Handle Theme mounting to avoid hydration mismatch
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Apply Accent Color
+  useEffect(() => {
+    document.documentElement.style.setProperty('--accent', accentColor);
+    localStorage.setItem('citadel_accent', accentColor);
+  }, [accentColor]);
 
   useEffect(() => {
     const fetchChannels = async () => {
@@ -416,7 +439,7 @@ export function ChatUI({ user }: { user: any }) {
           Citadel
         </div>
         <div className="px-4 pt-6 pb-4 border-b border-subtle flex-shrink-0">
-          <div onClick={() => { setActiveView({ type: 'dms', name: 'Direct Messages' }); setShowVoiceStage(false); }} className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg transition-colors ${activeView.type === 'dms' ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}>
+          <div onClick={() => { setActiveView({ type: 'dms', name: 'Direct Messages' }); setShowVoiceStage(false); }} className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg  ${activeView.type === 'dms' ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}>
             <MessageSquare className="w-6 h-6 mr-3 text-muted flex-shrink-0" /> Direct Messages
           </div>
         </div>
@@ -433,7 +456,7 @@ export function ChatUI({ user }: { user: any }) {
                 <li key={channel.id} className="group/item relative min-w-0">
                   <div
                     onClick={() => { setActiveView({ type: 'text', name: channel.name }); setShowVoiceStage(false); }}
-                    className={`flex items-center pl-4 pr-2 py-3 rounded-md cursor-pointer text-lg transition-colors ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
+                    className={`flex items-center pl-4 pr-2 py-3 rounded-md cursor-pointer text-lg  ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
                   >
                     <Hash className="w-6 h-6 mr-3 text-muted flex-shrink-0" />
                     <span className="truncate flex-1">{channel.name}</span>
@@ -462,7 +485,7 @@ export function ChatUI({ user }: { user: any }) {
                   <li key={channel.id} className="group/item min-w-0">
                     <div
                       onClick={() => handleVoiceChannelClick(channel.name)}
-                      className={`flex items-center pl-4 pr-2 py-3 rounded-md text-lg transition-colors cursor-pointer group ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
+                      className={`flex items-center pl-4 pr-2 py-3 rounded-md text-lg  cursor-pointer group ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
                     >
                       <Volume2 className="w-6 h-6 mr-3 flex-shrink-0" />
                       <span className="truncate flex-1">{channel.name}</span>
@@ -494,7 +517,7 @@ export function ChatUI({ user }: { user: any }) {
                               if (firstText) setActiveView({ type: 'text', name: firstText.name });
                               else setActiveView({ type: 'text', name: '' });
                             }}
-                            className="p-2 rounded-md text-red-400 hover:text-red-300 transition-colors cursor-pointer"
+                            className="p-2 rounded-md text-red-400 hover:text-red-300  cursor-pointer"
                           >
                             <PhoneOff className="w-5 h-5" />
                           </button>
@@ -538,26 +561,26 @@ export function ChatUI({ user }: { user: any }) {
           <div className="flex space-x-1 text-muted flex-shrink-0">
             <button
               onClick={handleMuteToggle}
-              className={`p-2 rounded-md hover:text-main cursor-pointer transition-colors ${isMuted ? 'text-red-400' : ''}`}
+              className={`p-2 rounded-md hover:text-main cursor-pointer  ${isMuted ? 'text-red-400' : ''}`}
             >
               {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
             </button>
             <button
               onClick={handleDeafenToggle}
-              className={`p-2 rounded-md hover:text-main cursor-pointer transition-colors ${isDeafened ? 'text-red-400' : ''}`}
+              className={`p-2 rounded-md hover:text-main cursor-pointer  ${isDeafened ? 'text-red-400' : ''}`}
             >
               {isDeafened ? <HeadphoneOff className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
             </button>
             {activeVoiceChannel && (
               <button
                 onClick={handleScreenShareToggle}
-                className={`p-2 rounded-md hover:text-main cursor-pointer transition-colors ${isScreenSharing ? 'text-green-400' : ''}`}
+                className={`p-2 rounded-md hover:text-main cursor-pointer  ${isScreenSharing ? 'text-green-400' : ''}`}
                 title="Share Screen"
               >
                 <MonitorUp className="w-5 h-5" />
               </button>
             )}
-            <button onClick={() => setIsSettingsOpen(true)} className="p-2 rounded-md hover:text-main cursor-pointer transition-colors"><Settings className="w-5 h-5" /></button>
+            <button onClick={() => setIsSettingsOpen(true)} className="p-2 rounded-md hover:text-main cursor-pointer "><Settings className="w-5 h-5" /></button>
           </div>
         </div>
       </aside>
@@ -592,7 +615,7 @@ export function ChatUI({ user }: { user: any }) {
                     <div
                       key={u.id}
                       onClick={() => handleStartDM(u)}
-                      className="flex items-center space-x-4 p-4 rounded-xl hover:bg-hover cursor-pointer transition-colors"
+                      className="flex items-center space-x-4 p-4 rounded-xl hover:bg-hover cursor-pointer "
                     >
                       <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white overflow-hidden flex-shrink-0">
                         {u.avatar_url ? (
@@ -687,12 +710,12 @@ export function ChatUI({ user }: { user: any }) {
                     </div>
                   )}
 
-                  <div className="bg-input flex items-center px-5 py-4 rounded-xl border border-subtle focus-within:border-muted/50 transition-colors">
+                  <div className="bg-input flex items-center px-5 py-4 rounded-xl border border-subtle focus-within:border-muted/50 ">
                     
                     <button 
                       onClick={() => fileInputRef.current?.click()} 
                       disabled={isUploadingImage}
-                      className="text-muted hover:text-accent transition-colors mr-3 flex-shrink-0 cursor-pointer disabled:opacity-50"
+                      className="text-muted hover:text-accent  mr-3 flex-shrink-0 cursor-pointer disabled:opacity-50"
                       title="Upload Image"
                     >
                       {isUploadingImage ? <Loader2 className="w-6 h-6 animate-spin text-accent" /> : <ImageIcon className="w-6 h-6" />}
@@ -706,7 +729,7 @@ export function ChatUI({ user }: { user: any }) {
                     />
 
                     <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={activeView.type === 'dm' ? "Message" : `Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-lg text-main placeholder-muted min-w-0"/>
-                    <button onClick={handleSendMessage} className="text-muted hover:text-accent transition-colors ml-4 flex-shrink-0"><Send className="w-6 h-6" /></button>
+                    <button onClick={handleSendMessage} className="text-muted hover:text-accent  ml-4 flex-shrink-0"><Send className="w-6 h-6" /></button>
                   </div>
                 </div>
               </>
@@ -737,7 +760,7 @@ export function ChatUI({ user }: { user: any }) {
             {globalUsers.map((u) => (
               <li
                 key={u.user_id}
-                className={`flex items-center gap-3 px-4 py-3 rounded-md transition-colors ${u.status === 'offline' ? 'opacity-50' : 'hover:bg-hover'}`}
+                className={`flex items-center gap-3 px-4 py-3 rounded-md  ${u.status === 'offline' ? 'opacity-50' : 'hover:bg-hover'}`}
               >
                 <div className="relative flex-shrink-0">
                   <div className={`w-11 h-11 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold text-white ${u.avatar_color}`}>
@@ -789,13 +812,13 @@ export function ChatUI({ user }: { user: any }) {
             <div className="flex space-x-4 mb-6">
               <button
                 onClick={() => setNewChannelType('text')}
-                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border transition-colors ${newChannelType === 'text' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
+                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border  ${newChannelType === 'text' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
               >
                 <Hash className="w-5 h-5 mr-2" /> Text
               </button>
               <button
                 onClick={() => setNewChannelType('voice')}
-                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border transition-colors ${newChannelType === 'voice' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
+                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border  ${newChannelType === 'voice' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
               >
                 <Volume2 className="w-5 h-5 mr-2" /> Voice
               </button>
@@ -805,7 +828,7 @@ export function ChatUI({ user }: { user: any }) {
               type="text"
               value={newChannelName}
               onChange={(e) => setNewChannelName(e.target.value)}
-              className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors mb-6"
+              className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent  mb-6"
               placeholder={newChannelType === 'text' ? "new-channel" : "New Voice Room"}
               autoFocus
               disabled={isCreating}
@@ -813,101 +836,212 @@ export function ChatUI({ user }: { user: any }) {
             <button
               onClick={handleCreateChannel}
               disabled={isCreating}
-              className="w-full bg-accent hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition-colors flex items-center justify-center"
+              className="w-full bg-accent hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg  flex items-center justify-center"
             >
               {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Create Channel"}
             </button>
           </div>
         </div>
       )}
-      {isSettingsOpen && (
+                  {isSettingsOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
-          <div className="bg-sidebar w-[800px] h-[600px] rounded-xl border border-subtle shadow-2xl flex overflow-hidden">
-            <div className="w-64 bg-app p-6 flex flex-col border-r border-subtle">
-              <h2 className="text-xl font-bold text-main mb-6">Settings</h2>
-              <ul className="space-y-2 text-muted">
-                <li onClick={() => setSettingsTab("account")} className={`px-3 py-2 rounded-md cursor-pointer transition-colors ${settingsTab === "account" ? "bg-hover text-main" : "hover:bg-hover hover:text-main"}`}>My Account</li>
-                <li onClick={() => setSettingsTab("voice")} className={`px-3 py-2 rounded-md cursor-pointer transition-colors ${settingsTab === "voice" ? "bg-hover text-main" : "hover:bg-hover hover:text-main"}`}>Voice & Video</li>
-              </ul>
-              <button onClick={handleLogout} className="mt-auto flex items-center text-sm text-red-400 hover:text-red-300 transition-colors">
-                <LogOut className="w-4 h-4 mr-2" /> Log Out
+          <div className="bg-sidebar w-[900px] h-[650px] rounded-xl border border-subtle shadow-2xl flex overflow-hidden">
+            
+            {/* Settings Left Sidebar */}
+            <div className="w-72 bg-app flex flex-col border-r border-subtle flex-shrink-0 pt-10 pb-4 px-4">
+              
+              {/* Clean Search Bar */}
+              <div className="relative flex items-center mb-8 px-2">
+                <Search className="w-5 h-5 text-muted absolute left-2" />
+                <input 
+                  type="text" 
+                  placeholder="Search..." 
+                  value={settingsSearch}
+                  onChange={(e) => setSettingsSearch(e.target.value)}
+                  className="w-full bg-transparent text-main pl-8 py-2 border-b border-subtle focus:outline-none focus:border-accent  text-base font-medium placeholder-muted"
+                />
+              </div>
+
+              {/* Flat List of Settings */}
+              <div className="flex-1 overflow-y-auto space-y-1">
+                <button onClick={() => setSettingsTab("account")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "account" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                  <User className="w-5 h-5" /> My Account
+                </button>
+                
+                <button onClick={() => setSettingsTab("appearance")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "appearance" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                  <Palette className="w-5 h-5" /> Appearance
+                </button>
+
+                <button onClick={() => setSettingsTab("voice")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "voice" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                  <Mic className="w-5 h-5" /> Voice & Video
+                </button>
+
+                <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                  <Bell className="w-5 h-5" /> Notifications
+                </button>
+
+                <button onClick={() => setSettingsTab("about")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md  text-base font-medium ${settingsTab === "about" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                  <Info className="w-5 h-5" /> About
+                </button>
+              </div>
+
+              {/* Logout Area */}
+              <div className="pt-4 mt-auto">
+                {/* Removed hover background so it matches the other buttons perfectly */}
+                <button onClick={handleLogout} className="flex items-center text-base font-medium text-red-400 hover:text-red-300  w-full px-3 py-3 rounded-md">
+                  <LogOut className="w-5 h-5 mr-3" /> Log Out
+                </button>
+              </div>
+            </div>
+
+            {/* Settings Right Content Area */}
+            <div className="flex-1 relative flex flex-col bg-sidebar">
+              {/* Standard Close Button */}
+              <button 
+                onClick={() => { setIsSettingsOpen(false); setSettingsSearch(""); }} 
+                className="absolute top-8 right-8 text-base font-medium text-muted hover:text-main  z-10"
+              >
+                Close
               </button>
-            </div>
-            <div className="flex-1 p-10 relative flex flex-col">
-              <button onClick={() => setIsSettingsOpen(false)} className="absolute top-4 right-4 px-4 py-2 rounded-md text-muted hover:text-main">Close</button>
-              {settingsTab === "account" ? (
-                <>
-                  <h3 className="text-2xl font-semibold text-main mb-8">My Account</h3>
-                  <div className="flex gap-8 items-start">
-                    <div className="flex flex-col items-center gap-3">
-                      <label className="cursor-pointer relative group">
-                        <div className="w-32 h-32 rounded-full bg-accent flex items-center justify-center text-4xl font-bold text-white overflow-hidden border-4 border-sidebar shadow-lg">
-                          {settingsAvatarUrl ? (
-                            <img src={settingsAvatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                          ) : (
-                            username[0].toUpperCase()
-                          )}
-                        </div>
-                        <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <span className="text-white text-sm font-medium text-center px-2">Change<br/>Avatar</span>
-                        </div>
-                        <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} disabled={isUploading} />
-                      </label>
-                      {isUploading && <span className="text-xs text-accent animate-pulse">Uploading...</span>}
-                    </div>
-                    <div className="flex-1 space-y-6 max-w-md">
-                      <div>
-                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Display Name</label>
-                        <input
-                          type="text"
-                          value={settingsDisplayName}
-                          onChange={(e) => setSettingsDisplayName(e.target.value)}
-                          className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors"
-                          placeholder={username}
-                        />
-                        <p className="text-xs text-muted mt-2">This is how you will appear in chat.</p>
+              
+              <div className="flex-1 overflow-y-auto p-10 pr-16">
+                
+                {settingsTab === "account" && (
+                  <>
+                    <h3 className="text-2xl font-semibold text-main mb-8">My Account</h3>
+                    <div className="flex gap-8 items-start mb-10">
+                      <div className="flex flex-col items-center gap-3">
+                        <label className="cursor-pointer relative group">
+                          <div className="w-32 h-32 rounded-full bg-accent flex items-center justify-center text-4xl font-bold text-white overflow-hidden border-4 border-sidebar shadow-lg">
+                            {settingsAvatarUrl ? (
+                              <img src={settingsAvatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                            ) : (
+                              username[0].toUpperCase()
+                            )}
+                          </div>
+                          <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <span className="text-white text-sm font-medium text-center px-2">Change<br/>Avatar</span>
+                          </div>
+                          <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} disabled={isUploading} />
+                        </label>
+                        {isUploading && <span className="text-xs text-accent animate-pulse">Uploading...</span>}
                       </div>
-                      <div>
-                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Username</label>
-                        <input
-                          type="text"
-                          value={username}
-                          disabled
-                          className="w-full bg-sidebar text-muted px-4 py-3 rounded-lg border border-subtle opacity-70 cursor-not-allowed"
-                        />
-                        <p className="text-xs text-muted mt-2">Usernames cannot be changed.</p>
+                      <div className="flex-1 space-y-6 max-w-md">
+                        <div>
+                          <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Display Name</label>
+                          <input type="text" value={settingsDisplayName} onChange={(e) => setSettingsDisplayName(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent " placeholder={username} />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Username</label>
+                          <input type="text" value={username} disabled className="w-full bg-sidebar text-muted px-4 py-3 rounded-lg border border-subtle opacity-70 cursor-not-allowed" />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="mt-auto flex justify-end">
-                    <button
-                      onClick={handleSaveProfile}
-                      className="bg-accent hover:bg-blue-500 text-white font-semibold py-2.5 px-8 rounded-lg transition-colors"
-                    >
-                      Save Changes
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="space-y-6 max-w-md">
-                  <div>
-                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
-                    <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)}
-                      className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors">
-                      {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
-                    <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)}
-                      className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent transition-colors">
-                      <option value="">Default Speaker</option>
-                      {audioOutputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Speakers"}</option>)}
-                    </select>
-                  </div>
-                </div>
-              )}
+                    <div className="flex justify-end">
+                      <button onClick={handleSaveProfile} className="bg-accent hover:bg-blue-500 text-white font-semibold py-2.5 px-8 rounded-lg ">Save Changes</button>
+                    </div>
+                  </>
+                )}
+
+                {settingsTab === "appearance" && (
+                  <>
+                    <h3 className="text-2xl font-semibold text-main mb-8">Appearance</h3>
+                    
+                    <div className="space-y-10 max-w-lg">
+                      {/* THEME SECTION */}
+                      <div>
+                        <h4 className="text-lg font-medium text-main mb-4">Theme</h4>
+                        {mounted && (
+                          <div className="flex bg-input p-1 rounded-lg border border-subtle">
+                            <button 
+                              onClick={() => setTheme('dark')}
+                              className={`flex-1 py-2 text-sm font-medium rounded-md ${theme === 'dark' ? 'bg-sidebar text-main shadow-sm' : 'text-muted hover:text-main'}`}
+                            >
+                              Dark
+                            </button>
+                            <button 
+                              onClick={() => setTheme('light')}
+                              className={`flex-1 py-2 text-sm font-medium rounded-md ${theme === 'light' ? 'bg-sidebar text-main shadow-sm' : 'text-muted hover:text-main'}`}
+                            >
+                              Light
+                            </button>
+                            <button 
+                              onClick={() => setTheme('system')}
+                              className={`flex-1 py-2 text-sm font-medium rounded-md ${theme === 'system' ? 'bg-sidebar text-main shadow-sm' : 'text-muted hover:text-main'}`}
+                            >
+                              System
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* ACCENT COLOR SECTION */}
+                      <div>
+                        <h4 className="text-lg font-medium text-main mb-4">Accent Color</h4>
+                        <div className="flex gap-4">
+                          {[
+                            { name: 'Blue', value: '#4f8cff' },
+                            { name: 'Purple', value: '#9b5de5' },
+                            { name: 'Red', value: '#ef4444' },
+                            { name: 'Green', value: '#22c55e' },
+                            { name: 'Orange', value: '#f97316' },
+                          ].map((color) => (
+                            <button
+                              key={color.name}
+                              onClick={() => setAccentColor(color.value)}
+                              className={`w-12 h-12 rounded-full cursor-pointer flex items-center justify-center border-2 ${accentColor === color.value ? 'border-main' : 'border-transparent'}`}
+                              style={{ backgroundColor: color.value }}
+                              title={color.name}
+                            >
+                              {accentColor === color.value && (
+                                <div className="w-2.5 h-2.5 rounded-full bg-white shadow-sm" />
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {settingsTab === "voice" && (
+                  <>
+                    <h3 className="text-2xl font-semibold text-main mb-8">Voice & Video</h3>
+                    <div className="space-y-6 max-w-md">
+                      <div>
+                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
+                        <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent">
+                          {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
+                        <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent">
+                          <option value="">Default Speaker</option>
+                          {audioOutputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Speakers"}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {settingsTab === "notifications" && (
+                  <>
+                    <h3 className="text-2xl font-semibold text-main mb-8">Notifications</h3>
+                    <div className="text-muted">Ping sounds and toggles will go here.</div>
+                  </>
+                )}
+
+                {settingsTab === "about" && (
+                  <>
+                    <h3 className="text-2xl font-semibold text-main mb-8">About</h3>
+                    <div className="text-muted">Citadel Version 1.0<br/>Built with Next.js, LiveKit, and Supabase.</div>
+                  </>
+                )}
+
+              </div>
             </div>
+            
           </div>
         </div>
       )}
@@ -925,7 +1059,7 @@ export function ChatUI({ user }: { user: any }) {
                   onClick={() => startScreenShare(source.id)}
                   className="cursor-pointer group flex flex-col gap-2"
                 >
-                  <div className="rounded-lg overflow-hidden border-2 border-transparent group-hover:border-accent transition-colors bg-black aspect-video flex items-center justify-center">
+                  <div className="rounded-lg overflow-hidden border-2 border-transparent group-hover:border-accent  bg-black aspect-video flex items-center justify-center">
                     <img src={source.thumbnail} alt={source.name} className="w-full h-full object-contain" />
                   </div>
                   <span className="text-sm text-main truncate">{source.name}</span>
@@ -944,10 +1078,10 @@ export function ChatUI({ user }: { user: any }) {
             </div>
             <p className="text-muted mb-8">{confirmAction.desc}</p>
             <div className="flex justify-end space-x-4">
-              <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-md text-main hover:bg-hover transition-colors font-medium">Cancel</button>
+              <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-md text-main hover:bg-hover  font-medium">Cancel</button>
               <button
                 onClick={confirmAction.onConfirm}
-                className={`px-5 py-2 rounded-md text-white transition-colors font-medium ${confirmAction.isDanger !== false ? 'bg-red-500 hover:bg-red-600' : 'bg-accent hover:bg-blue-500'}`}
+                className={`px-5 py-2 rounded-md text-white  font-medium ${confirmAction.isDanger !== false ? 'bg-red-500 hover:bg-red-600' : 'bg-accent hover:bg-blue-500'}`}
               >
                 {confirmAction.confirmText || "Delete"}
               </button>

@@ -10,22 +10,24 @@
     --bg-hover: rgba(255, 255, 255, 0.05);
     --text-main: #ededed;
     --text-muted: #8a8a8a;
-    --border-subtle: rgba(255, 255, 255, 0.05);
+    --border-subtle: rgba(255, 255, 255, 0.08);
     --accent: #4f8cff;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.1);
+    --scrollbar-hover: rgba(255, 255, 255, 0.2);
   }
 
-  /* You can use this later when you build the light mode toggle */
   .light {
     --bg-app: #ffffff;
     --bg-sidebar: #f2f3f5;
-    --bg-input: #e3e5e8;
-    --bg-hover: rgba(0, 0, 0, 0.05);
+    --bg-input: #ebedef;
+    --bg-hover: rgba(0, 0, 0, 0.06);
     --text-main: #060607;
     --text-muted: #5c5e66;
-    --border-subtle: rgba(0, 0, 0, 0.1);
+    --border-subtle: #e3e5e8;
+    --scrollbar-thumb: rgba(0, 0, 0, 0.15);
+    --scrollbar-hover: rgba(0, 0, 0, 0.25);
   }
 }
-
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
@@ -36,9 +38,9 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--scrollbar-thumb);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--scrollbar-hover);
 }
