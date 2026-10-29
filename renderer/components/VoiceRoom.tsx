@@ -8,14 +8,13 @@ import {
   useLocalParticipant,
   useConnectionState,
   useRoomContext,
+  useTracks
 } from "@livekit/components-react";
-import { ConnectionState, LocalParticipant, RoomEvent, Track } from "livekit-client";
+import { ConnectionState, LocalAudioTrack, LocalParticipant, RoomEvent, Track } from "livekit-client";
 
-// Dynamically load the Krisp component ONLY on the client
+
 import "@livekit/components-styles";
 import { supabase } from "@/lib/supabase";
-
-import { AudioVolumeProvider } from "./AudioVolumeContext";
 
 export function VoiceRoom({
   roomName,
@@ -86,15 +85,14 @@ export function VoiceRoom({
           }
         }}
       >
-        <AudioVolumeProvider>
-          <RoomAudioRenderer />
-          <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
-          <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
-          <DeafenController isDeafened={isDeafened} />
-          <OutputDeviceController selectedOutputId={selectedOutputId} />
-          
-          {children}
-        </AudioVolumeProvider>
+        <RoomAudioRenderer />
+        <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
+        <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
+        <DeafenController isDeafened={isDeafened} />
+        <OutputDeviceController selectedOutputId={selectedOutputId} />
+        <KrispController />
+
+        {children}
       </LiveKitRoom>
     </>
   );
@@ -144,6 +142,77 @@ function OutputDeviceController({ selectedOutputId }: { selectedOutputId: string
      
     });
   }, [room, selectedOutputId]);
+
+  return null;
+}
+
+function KrispController() {
+  const room = useRoomContext();
+
+  useEffect(() => {
+    if (!room) return;
+
+    let attachedTrack: LocalAudioTrack | null = null;
+    let audioContext: AudioContext | null = null;
+    let cancelled = false;
+    let retryTimeout: NodeJS.Timeout | null = null;
+
+    const attach = async () => {
+      if (cancelled) return;
+
+      const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track as
+        | LocalAudioTrack
+        | undefined;
+
+      if (!track) return;
+      if (track === attachedTrack) return;
+
+      try {
+        if (!audioContext || audioContext.state === "closed") {
+          audioContext = new AudioContext();
+        }
+        if (audioContext.state === "suspended") {
+          await audioContext.resume();
+        }
+
+        await (track as any).setAudioContext(audioContext);
+
+        const { KrispNoiseFilter } = await import("@livekit/krisp-noise-filter");
+        if (cancelled) return;
+
+        const processor = KrispNoiseFilter();
+        await track.setProcessor(processor);
+
+        attachedTrack = track;
+        console.log("[krisp] processor attached to", track.sid);
+      } catch (err) {
+        console.error("[krisp] attach failed, retrying in 200ms", err);
+        if (!cancelled) {
+          if (retryTimeout) clearTimeout(retryTimeout);
+          retryTimeout = setTimeout(attach, 200);
+        }
+      }
+    };
+
+    room.on(RoomEvent.LocalTrackPublished, attach);
+    room.on(RoomEvent.Connected, attach);
+
+    attach();
+
+    return () => {
+      cancelled = true;
+      if (retryTimeout) clearTimeout(retryTimeout);
+      room.off(RoomEvent.LocalTrackPublished, attach);
+      room.off(RoomEvent.Connected, attach);
+
+      if (attachedTrack) {
+        attachedTrack.stopProcessor().catch(() => {});
+      }
+      if (audioContext && audioContext.state !== "closed") {
+        audioContext.close().catch(() => {});
+      }
+    };
+  }, [room]);
 
   return null;
 }

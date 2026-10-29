@@ -1,18 +1,16 @@
-# Build outputs
-app/background.js
-app/preload.js
-
-# Lockfiles
-package-lock.json
-pnpm-lock.yaml
-yarn.lock
-
 # Dependencies and build folders
 node_modules/
 .next/
 dist/
+app/
 application_build/
 
-# Repomix output
+# Electron testing profiles
+temp-user-*
+
+# Lockfiles and Repomix output
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
 project-context.txt
 repomix-output.xml

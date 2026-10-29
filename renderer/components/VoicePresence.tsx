@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { MicOff, HeadphoneOff } from "lucide-react";
-import { useParticipants, useTrackVolume } from "@livekit/components-react";
-import { Track } from "livekit-client";
+import { useParticipants, useLocalParticipant  } from "@livekit/components-react";
+import { LocalAudioTrack, Track } from "livekit-client";
 import { supabase } from "@/lib/supabase";
-import { useAudioVolume } from "@/components/AudioVolumeContext";
+import { useMediaStreamVolume } from "@/hooks/useMediaStreamVolume";
 
 type PresenceMeta = {
   user_id: string;
@@ -302,23 +302,6 @@ export function VoicePresence({
           const avatarUrl = profile?.avatar_url;
           const displayName = profile?.display_name || u.username;
 
-          // ROUTE LOCAL USER TO OUR NEW CUSTOM ANALYSER
-          if (u.isLocal) {
-            return (
-              <LocalSpeakingRow
-                key={u.user_id}
-                u={u}
-                avatarUrl={avatarUrl}
-                displayName={displayName}
-                voiceAnimation={voiceAnimation}
-                localIsDeafened={isDeafened}
-                onLiveEnter={handleLiveEnter}
-                onLiveLeave={handleLiveLeave}
-              />
-            );
-          }
-
-          // ROUTE REMOTE USERS TO THE STANDARD VOLUME HOOK
           return (
             <SidebarUserRow
               key={u.user_id}
@@ -363,132 +346,73 @@ export function VoicePresence({
 
 // --- COMPONENTS ---
 
-function SidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave }: any) {
+function SidebarUserRow(props: any) {
+  return props.u.isLocal ? (
+    <LocalSpeakingSidebarUserRow {...props} />
+  ) : (
+    <RemoteSpeakingSidebarUserRow {...props} />
+  );
+}
+
+function LocalSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave }: any) {
+  const { localParticipant } = useLocalParticipant();
+  const [processedTrack, setProcessedTrack] = useState<MediaStreamTrack | null>(null);
+
+  // Continuous poll: never stops, so a stale track from a previous room
+  // is always replaced once the new room's Krisp processor attaches.
+  useEffect(() => {
+    if (!localParticipant) return;
+    let cancelled = false;
+    const poll = () => {
+      if (cancelled) return;
+      const micTrack = localParticipant.getTrackPublication(Track.Source.Microphone)?.track as LocalAudioTrack | undefined;
+      const processed = micTrack?.getProcessor()?.processedTrack ?? null;
+      setProcessedTrack(prev => (prev === processed ? prev : processed));
+      setTimeout(poll, 150);
+    };
+    poll();
+    return () => { cancelled = true; };
+  }, [localParticipant]);
+
+  const volume = useMediaStreamVolume(processedTrack);
+  const isMuted = !!localIsDeafened || !!u.isDeafened || !!u.isMuted;
+  const isSpeaking = !isMuted && volume > 0.04;
+
+  return (
+    <SidebarUserRowUI
+      u={u}
+      avatarUrl={avatarUrl}
+      displayName={displayName}
+      isSpeaking={isSpeaking}
+      voiceAnimation={voiceAnimation}
+      onLiveEnter={onLiveEnter}
+      onLiveLeave={onLiveLeave}
+    />
+  );
+}
+
+function RemoteSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave }: any) {
   const participants = useParticipants();
-  const lkParticipant = participants.find(p => p.identity === u.username || p.identity === u.user_id);
-
-  if (!lkParticipant) {
-    return (
-      <SidebarUserRowUI 
-        u={u} avatarUrl={avatarUrl} displayName={displayName} showRing={false} 
-        onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
-      />
-    );
-  }
-
-  return (
-    <SpeakingSidebarUserRow 
-      u={u} avatarUrl={avatarUrl} displayName={displayName} voiceAnimation={voiceAnimation} 
-      localIsDeafened={localIsDeafened}
-      participant={lkParticipant} onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
-    />
+  const participant = participants.find(
+    (p) => p.identity === u.username || p.identity === u.user_id
   );
-}
 
-function SpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, participant, onLiveEnter, onLiveLeave }: any) {
-  const isUserDeafened = !!u.isDeafened;
-  const isUserMuted = !!u.isMuted;
-  const isLocalDeaf = !!localIsDeafened;
+  const streamTrack =
+    participant?.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack ?? null;
+  const volume = useMediaStreamVolume(streamTrack);
 
-  const micTrack = participant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
-  const isMicMuted = !!(micTrack ? micTrack.isMuted : false);
-  
-  // useTrackVolume is instant for remote users because their track is already Krisp-filtered!
-  const volume = useTrackVolume(micTrack);
-  
-  const [isActive, setIsActive] = useState(false);
-  const silenceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    const isCurrentlyMuted = isLocalDeaf || isUserDeafened || isUserMuted || isMicMuted;
-
-    if (isCurrentlyMuted) {
-      setIsActive(false);
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-        silenceTimeoutRef.current = null;
-      }
-      return;
-    }
-
-    // Threshold of 0.1 for clean audio
-    if (volume > 0.1) {
-      setIsActive(true);
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-        silenceTimeoutRef.current = null;
-      }
-    } else {
-      if (isActive && !silenceTimeoutRef.current) {
-       
-        silenceTimeoutRef.current = setTimeout(() => {
-          setIsActive(false);
-          silenceTimeoutRef.current = null;
-        }, 100); 
-      }
-    }
-  }, [volume, isLocalDeaf, isUserDeafened, isUserMuted, isMicMuted, isActive]);
-
-  useEffect(() => {
-    return () => {
-      if (silenceTimeoutRef.current) clearTimeout(silenceTimeoutRef.current);
-    };
-  }, []);
+  const isMuted = !!localIsDeafened || !!u.isDeafened || !!u.isMuted;
+  const isSpeaking = !!participant && !isMuted && volume > 0.04;
 
   return (
-    <SidebarUserRowUI 
-      u={u} avatarUrl={avatarUrl} displayName={displayName} 
-      isSpeaking={isActive} voiceAnimation={voiceAnimation}
-      onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
-    />
-  );
-}
-
-
-function LocalSpeakingRow({ u, avatarUrl, displayName, voiceAnimation, onLiveEnter, onLiveLeave, localIsDeafened }: any) {
-  const volume = useAudioVolume(); 
-  const isMuted = localIsDeafened || u.isDeafened || u.isMuted;
-  
-  const [isActive, setIsActive] = useState(false);
-  const silenceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  useEffect(() => {
-    if (isMuted) {
-      setIsActive(false);
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-        silenceTimeoutRef.current = null;
-      }
-      return;
-    }
-
-    if (volume > 0.08) {
-      setIsActive(true);
-      if (silenceTimeoutRef.current) {
-        clearTimeout(silenceTimeoutRef.current);
-        silenceTimeoutRef.current = null;
-      }
-    } else {
-      if (isActive && !silenceTimeoutRef.current) {
-        silenceTimeoutRef.current = setTimeout(() => {
-          setIsActive(false);
-          silenceTimeoutRef.current = null;
-        }, 250); 
-      }
-    }
-  }, [volume, isMuted, isActive]);
-
-  useEffect(() => {
-    return () => {
-      if (silenceTimeoutRef.current) clearTimeout(silenceTimeoutRef.current);
-    };
-  }, []);
-
-  return (
-    <SidebarUserRowUI 
-      u={u} avatarUrl={avatarUrl} displayName={displayName} 
-      isSpeaking={isActive} voiceAnimation={voiceAnimation}
-      onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
+    <SidebarUserRowUI
+      u={u}
+      avatarUrl={avatarUrl}
+      displayName={displayName}
+      isSpeaking={isSpeaking}
+      voiceAnimation={voiceAnimation}
+      onLiveEnter={onLiveEnter}
+      onLiveLeave={onLiveLeave}
     />
   );
 }
