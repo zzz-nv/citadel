@@ -259,7 +259,11 @@ export function VoicePresence({
       });
     }
 
-    return users;
+    
+    
+    const uniqueUsers = new Map();
+    users.forEach(u => uniqueUsers.set(u.user_id, u));
+    return Array.from(uniqueUsers.values());
   }, [
     remoteUsers,
     muteOverrides,
@@ -382,7 +386,6 @@ function SidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeaf
 }
 
 function SpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, participant, onLiveEnter, onLiveLeave }: any) {
-  const isLocal = !!u.isLocal;
   const isUserDeafened = !!u.isDeafened;
   const isUserMuted = !!u.isMuted;
   const isLocalDeaf = !!localIsDeafened;
@@ -390,6 +393,7 @@ function SpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, loc
   const micTrack = participant.getTrackPublication(Track.Source.Microphone)?.audioTrack;
   const isMicMuted = !!(micTrack ? micTrack.isMuted : false);
   
+  // useTrackVolume is instant for remote users because their track is already Krisp-filtered!
   const volume = useTrackVolume(micTrack);
   
   const [isActive, setIsActive] = useState(false);
@@ -407,8 +411,8 @@ function SpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, loc
       return;
     }
 
-    
-    if (volume > 0.15) {
+    // Threshold of 0.1 for clean audio
+    if (volume > 0.1) {
       setIsActive(true);
       if (silenceTimeoutRef.current) {
         clearTimeout(silenceTimeoutRef.current);
@@ -416,13 +420,14 @@ function SpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, loc
       }
     } else {
       if (isActive && !silenceTimeoutRef.current) {
+       
         silenceTimeoutRef.current = setTimeout(() => {
           setIsActive(false);
           silenceTimeoutRef.current = null;
-        }, 250); 
+        }, 100); 
       }
     }
-  }, [volume, isLocalDeaf, isUserDeafened, isUserMuted, isMicMuted, micTrack, isActive]);
+  }, [volume, isLocalDeaf, isUserDeafened, isUserMuted, isMicMuted, isActive]);
 
   useEffect(() => {
     return () => {
@@ -430,11 +435,10 @@ function SpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, loc
     };
   }, []);
 
-  const showRing = isActive && voiceAnimation === "ring";
-  
   return (
     <SidebarUserRowUI 
-      u={u} avatarUrl={avatarUrl} displayName={displayName} showRing={showRing} 
+      u={u} avatarUrl={avatarUrl} displayName={displayName} 
+      isSpeaking={isActive} voiceAnimation={voiceAnimation}
       onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
     />
   );
@@ -480,17 +484,35 @@ function LocalSpeakingRow({ u, avatarUrl, displayName, voiceAnimation, onLiveEnt
     };
   }, []);
 
-  const showRing = isActive && voiceAnimation === "ring";
-  
   return (
     <SidebarUserRowUI 
-      u={u} avatarUrl={avatarUrl} displayName={displayName} showRing={showRing} 
+      u={u} avatarUrl={avatarUrl} displayName={displayName} 
+      isSpeaking={isActive} voiceAnimation={voiceAnimation}
       onLiveEnter={onLiveEnter} onLiveLeave={onLiveLeave} 
     />
   );
 }
 
-function SidebarUserRowUI({ u, avatarUrl, displayName, showRing, onLiveEnter, onLiveLeave }: any) {
+function SidebarUserRowUI({ u, avatarUrl, displayName, isSpeaking, voiceAnimation, onLiveEnter, onLiveLeave }: any) {
+  // 1. Ring Logic
+  const showRing = isSpeaking && voiceAnimation === "ring";
+  
+  // 2. Name Text Logic
+  let nameContent: React.ReactNode = displayName;
+  // We lock the width to flex-1 and handle text truncation safely
+  let nameClasses = "transition-all duration-75 origin-left inline-block ";
+  
+  if (isSpeaking) {
+    if (voiceAnimation === "wave") {
+      nameContent = <span className="animate-wave">{displayName}</span>;
+    } else if (voiceAnimation === "glow") {
+      nameClasses += "text-glow-green font-bold";
+    } else if (voiceAnimation === "grow") {
+      // scale-110 makes it pop, but because the parent has overflow-hidden, it won't push the layout
+      nameClasses += "scale-110 font-bold";
+    }
+  }
+
   return (
     <li className="flex items-center text-base text-main min-w-0 relative group">
       
@@ -510,7 +532,10 @@ function SidebarUserRowUI({ u, avatarUrl, displayName, showRing, onLiveEnter, on
         )}
       </div>
       
-      <span className="truncate flex-1">{displayName}</span>
+      {/* OVERFLOW HIDDEN ON THE WRAPPER PREVENTS GROW FROM PUSHING ICONS */}
+      <div className="flex-1 min-w-0 overflow-hidden py-1">
+        <span className={`${nameClasses} truncate w-full`}>{nameContent}</span>
+      </div>
 
       <div className="flex items-center gap-2 ml-auto flex-shrink-0">
         {u.isScreenSharing && (

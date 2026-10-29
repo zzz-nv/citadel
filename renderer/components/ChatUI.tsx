@@ -68,7 +68,12 @@ export function ChatUI({ user }: { user: any }) {
     }
     return null;
   });
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('citadel_muted') === 'true';
+    }
+    return false;
+  });
   const [isDeafened, setIsDeafened] = useState(false);
   const [muteStateBeforeDeafen, setMuteStateBeforeDeafen] = useState(false);
   const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.Disconnected);
@@ -344,6 +349,7 @@ export function ChatUI({ user }: { user: any }) {
   const handleMuteToggle = () => {
     const newMuted = !isMuted;
     setIsMuted(newMuted);
+    localStorage.setItem('citadel_muted', String(newMuted)); 
     if (isDeafened) setIsDeafened(false);
     if (localParticipantRef.current) {
       localParticipantRef.current.setMicrophoneEnabled(!newMuted).catch(console.error);
@@ -1057,25 +1063,54 @@ export function ChatUI({ user }: { user: any }) {
                       {/* VOICE ANIMATIONS SECTION */}
                       <div>
                         <h4 className="text-lg font-medium text-main mb-4">Speaking indicator animation</h4>
-                        <div className="flex gap-4">
+                        <div className="flex flex-wrap gap-4">
                           
                           <button
                             onClick={() => setVoiceAnimation("ring")}
                             className={`flex flex-col items-center gap-3 p-4 rounded-xl border-2 transition-all duration-75 ${
-                              voiceAnimation === "ring" 
-                                ? "border-accent bg-accent/10" 
-                                : "border-subtle bg-input hover:border-muted"
+                              voiceAnimation === "ring" ? "border-accent bg-accent/10" : "border-subtle bg-input hover:border-muted"
                             }`}
                           >
-                            {/* Visual Preview of the Ring */}
-                            <div 
-                              className={`w-12 h-12 rounded-full bg-accent flex items-center justify-center text-white font-bold text-lg transition-all duration-75 ${
-                                voiceAnimation === "ring" ? 'ring-[3px] ring-green-500 ring-offset-2 ring-offset-input scale-105' : ''
-                              }`}
-                            >
+                            <div className={`w-12 h-12 rounded-full bg-accent flex items-center justify-center text-white font-bold text-lg transition-all duration-75 ${voiceAnimation === "ring" ? 'ring-[3px] ring-green-500 ring-offset-2 ring-offset-input scale-105' : ''}`}>
                               U
                             </div>
-                            <span className="text-sm font-medium text-main">Discord Ring</span>
+                            <span className="text-sm font-medium text-main">Ring</span>
+                          </button>
+
+                          <button
+                            onClick={() => setVoiceAnimation("wave")}
+                            className={`flex flex-col items-center gap-3 p-4 rounded-xl border-2 transition-all duration-75 ${
+                              voiceAnimation === "wave" ? "border-accent bg-accent/10" : "border-subtle bg-input hover:border-muted"
+                            }`}
+                          >
+                            <div className="w-12 h-12 flex items-center justify-center text-white font-bold text-lg">
+                              <span className={voiceAnimation === "wave" ? "animate-wave" : ""}>U</span>
+                            </div>
+                            <span className="text-sm font-medium text-main">Wave</span>
+                          </button>
+
+                          <button
+                            onClick={() => setVoiceAnimation("glow")}
+                            className={`flex flex-col items-center gap-3 p-4 rounded-xl border-2 transition-all duration-75 ${
+                              voiceAnimation === "glow" ? "border-accent bg-accent/10" : "border-subtle bg-input hover:border-muted"
+                            }`}
+                          >
+                            <div className={`w-12 h-12 flex items-center justify-center font-bold text-lg ${voiceAnimation === "glow" ? "animate-glow" : "text-white"}`}>
+                              U
+                            </div>
+                            <span className="text-sm font-medium text-main">Glow</span>
+                          </button>
+
+                          <button
+                            onClick={() => setVoiceAnimation("grow")}
+                            className={`flex flex-col items-center gap-3 p-4 rounded-xl border-2 transition-all duration-75 ${
+                              voiceAnimation === "grow" ? "border-accent bg-accent/10" : "border-subtle bg-input hover:border-muted"
+                            }`}
+                          >
+                            <div className={`w-12 h-12 flex items-center justify-center text-white font-bold text-lg transition-all duration-150 ${voiceAnimation === "grow" ? "scale-125 text-accent" : ""}`}>
+                              U
+                            </div>
+                            <span className="text-sm font-medium text-main">Grow</span>
                           </button>
 
                         </div>

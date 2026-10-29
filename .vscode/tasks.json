@@ -2,11 +2,20 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Start Citadel",
+      "label": "Start App 1 (Main)",
       "type": "shell",
       "command": "npm run electron:dev",
-      "group": { "kind": "build", "isDefault": true },
-      "presentation": { "reveal": "always", "panel": "dedicated" }
+      "problemMatcher": [],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Start App 2 (Second)",
+      "type": "shell",
+      "command": "npm run electron:dev:second",
+      "problemMatcher": []
     }
   ]
 }

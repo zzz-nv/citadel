@@ -36,6 +36,7 @@
     "next:start": "serve application_build -p 80",
     "next:test": "echo \"Error: no test specified\" && exit 1",
     "electron:dev": "nextron --electron-options=--no-sandbox",
+     "electron:dev:second": "electron . 8888 --user-data-dir=\"./temp-user-2\" --no-sandbox", 
     "electron:postinstall": "electron-builder install-app-deps",
     "electron:build": "nextron build",
     "electron:build-current": "nextron build",

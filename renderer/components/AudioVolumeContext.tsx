@@ -36,6 +36,10 @@ export function AudioVolumeProvider({ children }: { children: ReactNode }) {
         const processor = KrispNoiseFilter();
 
         audioContext = new AudioContext();
+        // Force the browser to wake up the audio context
+        if (audioContext.state === "suspended") {
+          await audioContext.resume();
+        }
         await track.setAudioContext(audioContext);
         
         await track.setProcessor(processor);
