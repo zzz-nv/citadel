@@ -88,6 +88,8 @@ export function ChatUI({ user }: { user: any }) {
   const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "voice" | "notifications" | "about">("account");
   const [settingsSearch, setSettingsSearch] = useState("");
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
+  const [profilePopout, setProfilePopout] = useState<{ user: any; left: number; top: number; direction: 'left' | 'right'; zone: 'chat' | 'sidebar' } | null>(null);
+  const [channelMenu, setChannelMenu] = useState<{ channel: Channel; x: number; y: number } | null>(null);
 
   const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
@@ -110,6 +112,8 @@ export function ChatUI({ user }: { user: any }) {
   const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const profilePopoutRef = useRef<HTMLDivElement>(null);
+  const channelMenuRef = useRef<HTMLDivElement>(null);
 
   const username = user?.user_metadata?.username || "User";
 
@@ -120,6 +124,32 @@ export function ChatUI({ user }: { user: any }) {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!profilePopout) return;
+    const handler = (e: MouseEvent) => {
+      if (profilePopoutRef.current && !profilePopoutRef.current.contains(e.target as Node)) {
+        setProfilePopout(null);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [profilePopout]);
+
+  useEffect(() => {
+    if (!channelMenu) return;
+    const close = (e: MouseEvent) => {
+      if (channelMenuRef.current?.contains(e.target as Node)) return;
+      setChannelMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setChannelMenu(null); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [channelMenu]);
 
   // Apply Accent Color
   useEffect(() => {
@@ -453,6 +483,21 @@ export function ChatUI({ user }: { user: any }) {
     setShowVoiceStage(false);
   };
 
+  const openProfile = (u: any, e: React.MouseEvent, zone: 'chat' | 'sidebar') => {
+    if (profilePopout && profilePopout.user.id === u.id && profilePopout.zone === zone) {
+      setProfilePopout(null);
+      return;
+    }
+
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const width = 280;
+    const height = 230;
+    const placeLeft = rect.right + width + 16 > window.innerWidth;
+    const left = placeLeft ? rect.left - width - 16 : rect.right + 16;
+    const top = Math.min(rect.top, window.innerHeight - height - 16);
+    setProfilePopout({ user: u, left, top, direction: placeLeft ? 'left' : 'right', zone });
+  };
+
   const isActive = (type: string, name: string) => activeView.type === type && activeView.name === name;
 
   const handleLogout = async () => {
@@ -482,19 +527,17 @@ export function ChatUI({ user }: { user: any }) {
             </div>
             <ul className="space-y-2">
               {channels.filter(c => c.type === 'text').map(channel => (
-                <li key={channel.id} className="group/item relative min-w-0">
+                <li key={channel.id} className="min-w-0">
                   <div
                     onClick={() => { setActiveView({ type: 'text', name: channel.name }); setShowVoiceStage(false); }}
-                    className={`flex items-center pl-4 pr-2 py-3 rounded-md cursor-pointer text-lg  ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setChannelMenu({ channel, x: e.clientX, y: e.clientY });
+                    }}
+                    className={`flex items-center pl-4 pr-4 py-3 rounded-md cursor-pointer text-lg  ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
                   >
                     <Hash className="w-6 h-6 mr-3 text-muted flex-shrink-0" />
                     <span className="truncate flex-1">{channel.name}</span>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleDeleteChannel(channel); }}
-                      className="ml-2 p-2 rounded-md text-muted hover:text-red-400 opacity-0 group-hover/item:opacity-100 transition-opacity flex-shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
                 </li>
               ))}
@@ -511,47 +554,42 @@ export function ChatUI({ user }: { user: any }) {
               {channels.filter(c => c.type === 'voice').map(channel => {
                 const isCurrentRoom = activeVoiceChannel === channel.name;
                 return (
-                  <li key={channel.id} className="group/item min-w-0">
+                  <li key={channel.id} className="min-w-0">
                     <div
                       onClick={() => handleVoiceChannelClick(channel.name)}
-                      className={`flex items-center pl-4 pr-2 py-3 rounded-md text-lg  cursor-pointer group ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
+                      onContextMenu={(e) => {
+                        if (isCurrentRoom) return;
+                        e.preventDefault();
+                        setChannelMenu({ channel, x: e.clientX, y: e.clientY });
+                      }}
+                      className={`flex items-center pl-4 pr-4 py-3 rounded-md text-lg  cursor-pointer ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
                     >
                       <Volume2 className="w-6 h-6 mr-3 flex-shrink-0" />
                       <span className="truncate flex-1">{channel.name}</span>
                       {isCurrentRoom && (
                         <div
-                          className={`w-2 h-2 rounded-full mr-3 flex-shrink-0 ${
+                          className={`w-2 h-2 rounded-full mr-1 flex-shrink-0 ${
                             connectionState === ConnectionState.Connected
                               ? 'bg-green-500'
                               : 'bg-orange-500 animate-pulse'
                           }`}
                         />
                       )}
-                      <div className="flex items-center ml-2 flex-shrink-0">
-                        {!isCurrentRoom && (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleDeleteChannel(channel); }}
-                            className="p-2 rounded-md text-muted hover:text-red-400 opacity-0 group-hover/item:opacity-100 transition-opacity mr-1"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                        {isCurrentRoom && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveVoiceChannel(null);
-                              setShowVoiceStage(false);
-                              const firstText = channels.find(c => c.type === 'text');
-                              if (firstText) setActiveView({ type: 'text', name: firstText.name });
-                              else setActiveView({ type: 'text', name: '' });
-                            }}
-                            className="p-2 rounded-md text-red-400 hover:text-red-300  cursor-pointer"
-                          >
-                            <PhoneOff className="w-5 h-5" />
-                          </button>
-                        )}
-                      </div>
+                      {isCurrentRoom && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveVoiceChannel(null);
+                            setShowVoiceStage(false);
+                            const firstText = channels.find(c => c.type === 'text');
+                            if (firstText) setActiveView({ type: 'text', name: firstText.name });
+                            else setActiveView({ type: 'text', name: '' });
+                          }}
+                          className="p-2 rounded-md text-red-400 hover:text-red-300  cursor-pointer ml-2 flex-shrink-0"
+                        >
+                          <PhoneOff className="w-5 h-5" />
+                        </button>
+                      )}
                     </div>
                     <VoicePresence
                       roomName={channel.name}
@@ -694,7 +732,18 @@ export function ChatUI({ user }: { user: any }) {
                       const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
                       return (
                         <div key={msg.id} className="flex items-start space-x-5 min-w-0">
-                          <div className={`w-14 h-14 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-lg font-bold text-white overflow-hidden`}>
+                          <div 
+                            onMouseDown={(e) => {
+                              e.stopPropagation();
+                              openProfile({
+                                id: msg.user_id,
+                                username: msg.profiles?.username || 'User',
+                                display_name: msg.profiles?.display_name || null,
+                                avatar_url: msg.profiles?.avatar_url || null,
+                                avatar_color: msg.profiles?.avatar_color || 'bg-accent',
+                              }, e, 'chat');
+                            }}
+                            className={`w-14 h-14 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-lg font-bold text-white overflow-hidden cursor-pointer hover:opacity-90 transition-opacity`}>
                             {msgAvatar ? (
                               <img src={msgAvatar} alt="Avatar" className="w-full h-full object-cover" />
                             ) : (
@@ -703,7 +752,19 @@ export function ChatUI({ user }: { user: any }) {
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-baseline space-x-3">
-                              <span className="font-semibold text-lg text-main">{msgUsername}</span>
+                              <span 
+                                onMouseDown={(e) => {
+                                  e.stopPropagation();
+                                  openProfile({
+                                    id: msg.user_id,
+                                    username: msg.profiles?.username || 'User',
+                                    display_name: msg.profiles?.display_name || null,
+                                    avatar_url: msg.profiles?.avatar_url || null,
+                                    avatar_color: msg.profiles?.avatar_color || 'bg-accent',
+                                  }, e, 'chat');
+                                }}
+                                className="font-semibold text-lg text-main cursor-pointer hover:underline"
+                              >{msgUsername}</span>
                               <span className="text-sm text-muted flex-shrink-0">{time}</span>
                             </div>
                             
@@ -791,7 +852,17 @@ export function ChatUI({ user }: { user: any }) {
             {globalUsers.map((u) => (
               <li
                 key={u.user_id}
-                className={`flex items-center gap-3 px-4 py-3 rounded-md  ${u.status === 'offline' ? 'opacity-50' : 'hover:bg-hover'}`}
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                  openProfile({
+                    id: u.user_id,
+                    username: u.username,
+                    display_name: u.display_name,
+                    avatar_url: u.avatar_url,
+                    avatar_color: u.avatar_color,
+                  }, e, 'sidebar');
+                }}
+                className={`flex items-center gap-3 px-4 py-3 rounded-md cursor-pointer hover:bg-hover ${u.status === 'offline' ? 'opacity-50' : ''}`}
               >
                 <div className="relative flex-shrink-0">
                   <div className={`w-11 h-11 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold text-white ${u.avatar_color}`}>
@@ -875,8 +946,8 @@ export function ChatUI({ user }: { user: any }) {
         </div>
       )}
                   {isSettingsOpen && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
-          <div className="bg-sidebar w-[900px] h-[650px] rounded-xl border border-subtle shadow-2xl flex overflow-hidden">
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm animate-in fade-in-0 duration-50">
+          <div className="bg-sidebar w-[900px] h-[650px] rounded-xl border border-subtle shadow-2xl flex overflow-hidden animate-in fade-in-0 duration-50">
             
             {/* Settings Left Sidebar */}
             <div className="w-72 bg-app flex flex-col border-r border-subtle flex-shrink-0 pt-10 pb-4 px-4">
@@ -898,19 +969,19 @@ export function ChatUI({ user }: { user: any }) {
                 {settingsSearch.trim() === "" ? (
                   // DEFAULT TABS (No Search)
                   <>
-                    <button onClick={() => setSettingsTab("account")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "account" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                     <button onClick={() => setSettingsTab("account")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "account" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                       <User className="w-5 h-5" /> My Account
                     </button>
-                    <button onClick={() => setSettingsTab("appearance")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "appearance" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                     <button onClick={() => setSettingsTab("appearance")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "appearance" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                       <Palette className="w-5 h-5" /> Appearance
                     </button>
-                    <button onClick={() => setSettingsTab("voice")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "voice" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                     <button onClick={() => setSettingsTab("voice")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "voice" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                       <Mic className="w-5 h-5" /> Voice & Video
                     </button>
-                    <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                     <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                       <Bell className="w-5 h-5" /> Notifications
                     </button>
-                    <button onClick={() => setSettingsTab("about")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md transition-colors duration-75 text-base font-medium ${settingsTab === "about" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                     <button onClick={() => setSettingsTab("about")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "about" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                       <Info className="w-5 h-5" /> About
                     </button>
                   </>
@@ -958,7 +1029,7 @@ export function ChatUI({ user }: { user: any }) {
               {/* Standard Close Button */}
               <button 
                 onClick={() => { setIsSettingsOpen(false); setSettingsSearch(""); }} 
-                className="absolute top-8 right-8 text-base font-medium text-muted hover:text-main  z-10"
+                className="absolute top-4 right-4 text-base font-medium text-muted hover:text-main px-4 py-3 z-10"
               >
                 Close
               </button>
@@ -1184,6 +1255,64 @@ export function ChatUI({ user }: { user: any }) {
           </div>
         </div>
       )}
+      {profilePopout && (
+          <div
+          key={profilePopout.zone}
+          ref={profilePopoutRef}
+          style={{ left: profilePopout.left, top: profilePopout.top }}
+          className={`fixed z-50 bg-sidebar w-[280px] rounded-xl border border-subtle shadow-2xl p-5 transition-[left,top] duration-200 ease-out animate-in duration-300 ease-out ${profilePopout.direction === 'right' ? 'slide-in-from-right-2' : 'slide-in-from-left-2'}`}
+        >
+          <div className={`w-16 h-16 rounded-full ${profilePopout.user.avatar_color || 'bg-accent'} flex items-center justify-center text-xl font-bold text-white overflow-hidden mb-3 relative`}>
+            {(profilePopout.user.display_name || profilePopout.user.username || '?')[0].toUpperCase()}
+            {profilePopout.user.avatar_url && (
+              <img 
+                src={profilePopout.user.avatar_url} 
+                alt="Avatar" 
+                className="absolute inset-0 w-full h-full object-cover"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            )}
+          </div>
+          <div className="text-lg font-bold text-main truncate">
+            {profilePopout.user.display_name || profilePopout.user.username}
+          </div>
+          <div className="text-sm text-muted truncate">@{profilePopout.user.username}</div>
+          {profilePopout.user.id !== user.id && (
+            <button
+              onClick={() => {
+                handleStartDM({ id: profilePopout.user.id });
+                setProfilePopout(null);
+              }}
+              className="w-full mt-4 bg-accent hover:opacity-90 text-white font-semibold py-2 rounded-lg transition-all duration-75 flex items-center justify-center gap-2 text-sm"
+            >
+              <MessageSquare className="w-4 h-4" /> Send Message
+            </button>
+          )}
+        </div>
+      )}
+
+      {channelMenu && (
+        <div
+          ref={channelMenuRef}
+          style={{
+            left: Math.min(channelMenu.x, window.innerWidth - 200),
+            top: Math.min(channelMenu.y + 4, window.innerHeight - 80),
+          }}
+          className="fixed z-[60] bg-sidebar border border-subtle rounded-lg shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100"
+        >
+          <button
+            onClick={() => {
+              const ch = channelMenu.channel;
+              setChannelMenu(null);
+              handleDeleteChannel(ch);
+            }}
+            className="w-full text-left px-3 py-2.5 text-sm text-red-400 hover:bg-hover flex items-center gap-2 whitespace-nowrap"
+          >
+            <Trash2 className="w-4 h-4" /> Delete Channel
+          </button>
+        </div>
+      )}
+
       {confirmAction && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
           <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
