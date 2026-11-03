@@ -32,6 +32,7 @@ export function useRoomMessages(roomId: string, user: any) {
   useEffect(() => {
     if (!roomId) {
       setMessages([]);
+      setLoading(false);
       return;
     }
 
@@ -150,5 +151,12 @@ export function useRoomMessages(roomId: string, user: any) {
     });
   };
 
-  return { messages, loading, sendMessage };
+  const cachedMessages = roomId ? messageCache[roomId] : undefined;
+  const isCached = cachedMessages !== undefined;
+  
+ 
+  const isLoading = roomId ? (!isCached || loading) : false;
+  const displayMessages = isCached ? cachedMessages : messages;
+
+  return { messages: displayMessages, loading: isLoading, sendMessage };
 }

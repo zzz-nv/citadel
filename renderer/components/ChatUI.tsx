@@ -7,7 +7,7 @@ import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
   MessageSquare, PhoneOff, Send, ChevronLeft, Trash2, AlertTriangle,
   LogOut, Plus, X, Loader2, MonitorUp, Image as ImageIcon,
-  User, Palette, Bell, Info, Search
+  User, Palette, Bell, Info, Search, Phone
 } from 'lucide-react';
 import { ConnectionState } from "livekit-client";
 import { LocalParticipant } from "livekit-client";
@@ -22,7 +22,6 @@ import { useRoomMessages, clearRoomCache } from "@/hooks/useRoomMessages";
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
 
-//list of searchable settings
 const SETTINGS_INDEX = [
   { name: "Display Name", tab: "account", keywords: "nickname profile name" },
   { name: "Username", tab: "account", keywords: "handle id" },
@@ -88,6 +87,7 @@ export function ChatUI({ user }: { user: any }) {
   const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "voice" | "notifications" | "about">("account");
   const [settingsSearch, setSettingsSearch] = useState("");
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
+  
   const [profilePopout, setProfilePopout] = useState<{ user: any; left: number; top: number; direction: 'left' | 'right'; zone: 'chat' | 'sidebar' } | null>(null);
   const [channelMenu, setChannelMenu] = useState<{ channel: Channel; x: number; y: number } | null>(null);
 
@@ -104,8 +104,16 @@ export function ChatUI({ user }: { user: any }) {
     (activeView.type === 'text' || activeView.type === 'dm') ? activeView.name : '',
     user
   );
-
+  
+  const [currentProfile, setCurrentProfile] = useState<any>(null);
+  const [allUsers, setAllUsers] = useState<any[]>([]);
   const { users: globalUsers } = useGlobalPresence(user, activeVoiceChannel);
+
+  const isDmMode = activeView.type === 'dms' || activeView.type === 'dm';
+  
+  const dmTargetId = activeView.type === 'dm' ? activeView.name.split(':').find(id => id !== 'dm' && id !== user.id) : null;
+  const dmTarget = dmTargetId ? allUsers.find(u => u.id === dmTargetId) : null;
+  const dmStatus = dmTargetId ? globalUsers.find(u => u.user_id === dmTargetId)?.status || 'offline' : 'offline';
 
   const [inputText, setInputText] = useState("");
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -117,10 +125,6 @@ export function ChatUI({ user }: { user: any }) {
 
   const username = user?.user_metadata?.username || "User";
 
-  const [currentProfile, setCurrentProfile] = useState<any>(null);
-  const [allUsers, setAllUsers] = useState<any[]>([]);
-
-  // Handle Theme mounting to avoid hydration mismatch
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -151,7 +155,6 @@ export function ChatUI({ user }: { user: any }) {
     };
   }, [channelMenu]);
 
-  // Apply Accent Color
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', accentColor);
     localStorage.setItem('citadel_accent', accentColor);
@@ -296,7 +299,6 @@ export function ChatUI({ user }: { user: any }) {
       title: `Delete #${channel.name}`,
       desc: `Are you sure you want to delete this ${channel.type} channel? This cannot be undone.`,
       onConfirm: async () => {
-        // 1. Find and delete all images associated with this channel
         const { data: msgs } = await supabase
           .from('messages')
           .select('attachment_url')
@@ -314,10 +316,7 @@ export function ChatUI({ user }: { user: any }) {
           }
         }
 
-        // 2. Delete the channel (DB trigger will delete the message rows)
         await supabase.from('channels').delete().eq('id', channel.id);
-        
-        // 3. Clear the local memory cache so old messages don't flash
         clearRoomCache(channel.name);
 
         setChannels(prev => prev.filter(c => c.id !== channel.id));
@@ -490,8 +489,8 @@ export function ChatUI({ user }: { user: any }) {
     }
 
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const width = 280;
-    const height = 230;
+    const width = 300;
+    const height = 240;
     const placeLeft = rect.right + width + 16 > window.innerWidth;
     const left = placeLeft ? rect.left - width - 16 : rect.right + 16;
     const top = Math.min(rect.top, window.innerHeight - height - 16);
@@ -508,114 +507,149 @@ export function ChatUI({ user }: { user: any }) {
 
   const mainUI = (
     <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative">
-      <aside className="w-80 bg-sidebar flex flex-col border-r border-subtle flex-shrink-0">
-        <div className="h-20 flex items-center px-8 border-b border-subtle font-bold text-2xl tracking-wide text-main flex-shrink-0">
+      
+      {/* LEFT SIDEBAR */}
+            <aside className={`bg-sidebar flex flex-col border-r border-subtle flex-shrink-0 transition-[width] duration-300 ${isDmMode ? 'w-72' : 'w-[340px]'}`}>
+        <div className="h-20 flex items-center px-6 border-b border-subtle font-bold text-2xl tracking-wide text-main flex-shrink-0">
           Citadel
         </div>
-        <div className="px-4 pt-6 pb-4 border-b border-subtle flex-shrink-0">
-          <div onClick={() => { setActiveView({ type: 'dms', name: 'Direct Messages' }); setShowVoiceStage(false); }} className={`flex items-center px-4 py-3 rounded-md cursor-pointer text-lg  ${activeView.type === 'dms' ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}>
-            <MessageSquare className="w-6 h-6 mr-3 text-muted flex-shrink-0" /> Direct Messages
-          </div>
-        </div>
-        <div className="flex-1 overflow-y-auto py-6 px-4 space-y-8">
-          <div>
-            <div className="flex items-center justify-between px-4 mb-3 group">
-              <div className="text-sm font-semibold text-muted uppercase tracking-wider">Text Channels</div>
-              <button onClick={() => { setNewChannelType('text'); setIsCreateOpen(true); }} className="p-1.5 rounded-md text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
-                <Plus className="w-5 h-5" />
-              </button>
+
+        {isDmMode ? (
+          <div className="flex-1 overflow-y-auto py-6 px-3 space-y-6 w-full">
+            <div className="w-full">
+              <div className="flex items-center justify-between px-4 mb-3 w-full">
+                <div className="text-sm font-bold text-muted uppercase tracking-wider">Direct Messages</div>
+              </div>
+              <ul className="space-y-1 w-full">
+                {allUsers.filter(u => u.id !== user.id).map((u) => {
+                  const isActiveDM = activeView.type === 'dm' && activeView.name.includes(u.id);
+                  const userStatus = globalUsers.find(g => g.user_id === u.id)?.status || 'offline';
+                  return (
+                    <li key={u.id} className="w-full">
+                      <div 
+                        onClick={() => handleStartDM(u)}
+                        className={`flex items-center gap-4 w-full px-3 py-3 rounded-md cursor-pointer ${isActiveDM ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
+                      >
+                        <div className="relative flex-shrink-0">
+                          
+                          <div className={`w-20 h-12 rounded-full overflow-hidden flex items-center justify-center text-base font-bold text-white ${u.avatar_color || 'bg-accent'}`}>
+                            {u.avatar_url ? <img src={u.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : (u.display_name || u.username || '?')[0].toUpperCase()}
+                          </div>
+                          <div className={`absolute bottom-0 right-0 w-4 h-4 rounded-full border-[3px] border-sidebar ${
+                            userStatus === 'online' ? 'bg-green-500' : userStatus === 'away' ? 'bg-yellow-500' : 'bg-gray-500'
+                          }`} />
+                        </div>
+                        
+                        <div className="truncate flex-1 font-medium text-lg tracking-wide text-main">{u.display_name || u.username}</div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <ul className="space-y-2">
-              {channels.filter(c => c.type === 'text').map(channel => (
-                <li key={channel.id} className="min-w-0">
-                  <div
-                    onClick={() => { setActiveView({ type: 'text', name: channel.name }); setShowVoiceStage(false); }}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setChannelMenu({ channel, x: e.clientX, y: e.clientY });
-                    }}
-                    className={`flex items-center pl-4 pr-4 py-3 rounded-md cursor-pointer text-lg  ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
-                  >
-                    <Hash className="w-6 h-6 mr-3 text-muted flex-shrink-0" />
-                    <span className="truncate flex-1">{channel.name}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
           </div>
-          <div>
-            <div className="flex items-center justify-between px-4 mb-3 group">
-              <div className="text-sm font-semibold text-muted uppercase tracking-wider">Voice Channels</div>
-              <button onClick={() => { setNewChannelType('voice'); setIsCreateOpen(true); }} className="p-1.5 rounded-md text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
-                <Plus className="w-5 h-5" />
-              </button>
-            </div>
-            <ul className="space-y-2">
-              {channels.filter(c => c.type === 'voice').map(channel => {
-                const isCurrentRoom = activeVoiceChannel === channel.name;
-                return (
+        ) : (
+          <div className="flex-1 overflow-y-auto py-8 px-4 space-y-10">
+            <div>
+              <div className="flex items-center justify-between px-4 mb-3 group">
+                <div className="text-sm font-bold text-muted uppercase tracking-wider">Text Channels</div>
+                <button onClick={() => { setNewChannelType('text'); setIsCreateOpen(true); }} className="p-1.5 rounded-md text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
+                  <Plus className="w-5 h-5" />
+                </button>
+              </div>
+              <ul className="space-y-0.5">
+                {channels.filter(c => c.type === 'text').map(channel => (
                   <li key={channel.id} className="min-w-0">
                     <div
-                      onClick={() => handleVoiceChannelClick(channel.name)}
+                      onClick={() => { setActiveView({ type: 'text', name: channel.name }); setShowVoiceStage(false); }}
                       onContextMenu={(e) => {
-                        if (isCurrentRoom) return;
                         e.preventDefault();
                         setChannelMenu({ channel, x: e.clientX, y: e.clientY });
                       }}
-                      className={`flex items-center pl-4 pr-4 py-3 rounded-md text-lg  cursor-pointer ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
+                      className={`flex items-center px-4 py-3.5 rounded-md cursor-pointer text-lg ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
                     >
-                      <Volume2 className="w-6 h-6 mr-3 flex-shrink-0" />
+                      <Hash className="w-6 h-6 mr-4 text-muted flex-shrink-0" />
                       <span className="truncate flex-1">{channel.name}</span>
-                      {isCurrentRoom && (
-                        <div
-                          className={`w-2 h-2 rounded-full mr-1 flex-shrink-0 ${
-                            connectionState === ConnectionState.Connected
-                              ? 'bg-green-500'
-                              : 'bg-orange-500 animate-pulse'
-                          }`}
-                        />
-                      )}
-                      {isCurrentRoom && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setActiveVoiceChannel(null);
-                            setShowVoiceStage(false);
-                            const firstText = channels.find(c => c.type === 'text');
-                            if (firstText) setActiveView({ type: 'text', name: firstText.name });
-                            else setActiveView({ type: 'text', name: '' });
-                          }}
-                          className="p-2 rounded-md text-red-400 hover:text-red-300  cursor-pointer ml-2 flex-shrink-0"
-                        >
-                          <PhoneOff className="w-5 h-5" />
-                        </button>
-                      )}
                     </div>
-                    <VoicePresence
-                      roomName={channel.name}
-                      currentUser={user}
-                      trackPresence={isCurrentRoom}
-                      isMuted={isMuted}
-                      isScreenSharing={isScreenSharing}
-                      isDeafened={isDeafened}
-                      globalUsers={globalUsers}
-                      voiceAnimation={voiceAnimation}
-                      onWatchStream={(userId) => {
-                        setActiveScreenShareId(userId);
-                        setShowVoiceStage(true);
-                        if (activeVoiceChannel !== channel.name) {
-                          setActiveVoiceChannel(channel.name);
-                        }
-                      }}
-                    />
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <div className="flex items-center justify-between px-4 mb-3 group">
+                <div className="text-sm font-bold text-muted uppercase tracking-wider">Voice Channels</div>
+                <button onClick={() => { setNewChannelType('voice'); setIsCreateOpen(true); }} className="p-1.5 rounded-md text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
+                  <Plus className="w-5 h-5" />
+                </button>
+              </div>
+              <ul className="space-y-0.5">
+                {channels.filter(c => c.type === 'voice').map(channel => {
+                  const isCurrentRoom = activeVoiceChannel === channel.name;
+                  return (
+                    <li key={channel.id} className="min-w-0">
+                      <div
+                        onClick={() => handleVoiceChannelClick(channel.name)}
+                        onContextMenu={(e) => {
+                          if (isCurrentRoom) return;
+                          e.preventDefault();
+                          setChannelMenu({ channel, x: e.clientX, y: e.clientY });
+                        }}
+                        className={`flex items-center px-4 py-3.5 rounded-md text-lg cursor-pointer ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
+                      >
+                        <Volume2 className="w-6 h-6 mr-4 flex-shrink-0" />
+                        <span className="truncate flex-1">{channel.name}</span>
+                        {isCurrentRoom && (
+                          <div
+                            className={`w-2.5 h-2.5 rounded-full mr-2 flex-shrink-0 ${
+                              connectionState === ConnectionState.Connected
+                                ? 'bg-green-500'
+                                : 'bg-orange-500 animate-pulse'
+                            }`}
+                          />
+                        )}
+                        {isCurrentRoom && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActiveVoiceChannel(null);
+                              setShowVoiceStage(false);
+                              const firstText = channels.find(c => c.type === 'text');
+                              if (firstText) setActiveView({ type: 'text', name: firstText.name });
+                              else setActiveView({ type: 'text', name: '' });
+                            }}
+                            className="p-1.5 rounded-md text-red-400 hover:text-red-300 cursor-pointer ml-1 flex-shrink-0"
+                          >
+                            <PhoneOff className="w-5 h-5" />
+                          </button>
+                        )}
+                      </div>
+                      <VoicePresence
+                        roomName={channel.name}
+                        currentUser={user}
+                        trackPresence={isCurrentRoom}
+                        isMuted={isMuted}
+                        isScreenSharing={isScreenSharing}
+                        isDeafened={isDeafened}
+                        globalUsers={globalUsers}
+                        voiceAnimation={voiceAnimation}
+                        onWatchStream={(userId) => {
+                          setActiveScreenShareId(userId);
+                          setShowVoiceStage(true);
+                          if (activeVoiceChannel !== channel.name) {
+                            setActiveVoiceChannel(channel.name);
+                          }
+                        }}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
-        </div>
-        <div className="h-24 bg-app flex items-center px-6 justify-between border-t border-subtle flex-shrink-0">
-          <div className="flex items-center space-x-4 min-w-0">
+        )}
+
+        <div className="h-24 bg-app flex items-center px-5 justify-between border-t border-subtle flex-shrink-0">
+          <div className="flex items-center space-x-3 min-w-0 pr-2">
             <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white flex-shrink-0 overflow-hidden">
               {currentProfile?.avatar_url ? (
                 <img src={currentProfile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
@@ -623,94 +657,120 @@ export function ChatUI({ user }: { user: any }) {
                 username[0].toUpperCase()
               )}
             </div>
-            <div className="text-lg font-medium truncate">
+            <div className="text-[17px] font-medium truncate">
               {currentProfile?.display_name || username}
             </div>
           </div>
           <div className="flex space-x-1 text-muted flex-shrink-0">
             <button
               onClick={handleMuteToggle}
-              className={`p-2 rounded-md hover:text-main cursor-pointer  ${isMuted ? 'text-red-400' : ''}`}
+              className={`p-2 rounded-md hover:text-main cursor-pointer ${isMuted ? 'text-red-400' : ''}`}
             >
               {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
             </button>
             <button
               onClick={handleDeafenToggle}
-              className={`p-2 rounded-md hover:text-main cursor-pointer  ${isDeafened ? 'text-red-400' : ''}`}
+              className={`p-2 rounded-md hover:text-main cursor-pointer ${isDeafened ? 'text-red-400' : ''}`}
             >
               {isDeafened ? <HeadphoneOff className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
             </button>
             {activeVoiceChannel && (
               <button
                 onClick={handleScreenShareToggle}
-                className={`p-2 rounded-md hover:text-main cursor-pointer  ${isScreenSharing ? 'text-green-400' : ''}`}
+                className={`p-2 rounded-md hover:text-main cursor-pointer ${isScreenSharing ? 'text-green-400' : ''}`}
                 title="Share Screen"
               >
                 <MonitorUp className="w-5 h-5" />
               </button>
             )}
-            <button onClick={() => setIsSettingsOpen(true)} className="p-2 rounded-md hover:text-main cursor-pointer "><Settings className="w-5 h-5" /></button>
+            <button onClick={() => setIsSettingsOpen(true)} className="p-2 rounded-md hover:text-main cursor-pointer"><Settings className="w-5 h-5" /></button>
           </div>
         </div>
       </aside>
+
+      {/* MAIN CONTENT AREA */}
       <section className="flex-1 flex flex-col relative min-w-0">
-        <header className="h-20 flex items-center px-8 border-b border-subtle bg-app shadow-sm z-10 flex-shrink-0">
-          {showVoiceStage ? <Volume2 className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> :
-           activeView.type === 'text' ? <Hash className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> :
-           activeView.type === 'dm' || activeView.type === 'dms' ? <MessageSquare className="w-7 h-7 text-muted mr-4 flex-shrink-0" /> : null}
-          <h1 className="font-semibold text-2xl text-main truncate">
-            {showVoiceStage
-              ? activeVoiceChannel
-              : activeView.type === 'dm'
-                ? activeView.name.split(':').find(id => id !== user.id && allUsers.find(u => u.id === id))
-                  ? allUsers.find(u => u.id === activeView.name.split(':').find(id => id !== user.id))?.display_name || "Direct Message"
-                  : "Direct Message"
-                : activeView.name || "No Channels"}
-          </h1>
+        <header className="h-20 flex items-center justify-between px-6 border-b border-subtle bg-app shadow-sm z-10 flex-shrink-0">
+          <div className="flex items-center min-w-0">
+            
+            {/* THE FLOATING PILL */}
+            <div className="flex items-center bg-sidebar border border-subtle rounded-full p-1 relative shadow-sm mr-6 flex-shrink-0">
+              <div 
+                className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-input rounded-full transition-transform duration-200 ease-out`}
+                style={{ transform: isDmMode ? 'translateX(100%)' : 'translateX(0)' }}
+              />
+              
+              <button
+                onClick={() => {
+                  const firstText = channels.find(c => c.type === 'text');
+                  if (firstText) setActiveView({ type: 'text', name: firstText.name });
+                  else setActiveView({ type: 'text', name: '' });
+                  setShowVoiceStage(false);
+                }}
+                className={`relative z-10 flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${!isDmMode ? 'text-main' : 'text-muted hover:text-main'}`}
+              >
+                <Hash className="w-4 h-4" /> Server
+              </button>
+              
+              <button
+                onClick={() => {
+                  setActiveView({ type: 'dms', name: 'Direct Messages' });
+                  setShowVoiceStage(false);
+                }}
+                className={`relative z-10 flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${isDmMode ? 'text-main' : 'text-muted hover:text-main'}`}
+              >
+                <MessageSquare className="w-4 h-4" /> DMs
+              </button>
+            </div>
+
+            {activeView.type === 'dm' && dmTarget ? (
+              <div className="flex items-center gap-3">
+                <div className="relative flex-shrink-0">
+                  <div className={`w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold text-white ${dmTarget.avatar_color || 'bg-accent'}`}>
+                    {dmTarget.avatar_url ? <img src={dmTarget.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : (dmTarget.display_name || dmTarget.username || '?')[0].toUpperCase()}
+                  </div>
+                  <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-app ${
+                    dmStatus === 'online' ? 'bg-green-500' : dmStatus === 'away' ? 'bg-yellow-500' : 'bg-gray-500'
+                  }`} />
+                </div>
+                <h1 className="font-semibold text-2xl text-main truncate">
+                  {dmTarget.display_name || dmTarget.username}
+                </h1>
+              </div>
+            ) : (
+              <h1 className="font-semibold text-2xl text-main truncate">
+                {showVoiceStage ? activeVoiceChannel : activeView.name || "No Channels"}
+              </h1>
+            )}
+          </div>
+
+          {activeView.type === 'dm' && dmTarget && (
+            <button className="p-2 rounded-md text-muted hover:text-main hover:bg-hover active:scale-95 transition-all" title="Start Voice Call">
+              <Phone className="w-6 h-6" />
+            </button>
+          )}
         </header>
+
         <div className="flex-1 relative flex flex-col min-h-0 overflow-hidden">
           <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-0 pointer-events-none z-0' : 'opacity-100 z-10'}`}>
             {!activeView.name ? (
               <div className="flex-1 overflow-y-auto p-10 flex flex-col items-center justify-center text-muted">
-                <Hash className="w-20 h-20 mb-6 opacity-20" />
+                <Hash className="w-20 h-20 mb-4 opacity-20" />
                 <p className="text-2xl text-main font-medium mb-2">No channels yet</p>
-                <p>Create a text channel in the sidebar to start chatting.</p>
+                <p className="text-base">Create a text channel in the sidebar to start chatting.</p>
               </div>
             ) : activeView.type === 'dms' ? (
-              <div className="flex-1 overflow-y-auto p-8">
-                <h2 className="text-sm font-bold text-muted uppercase tracking-wider mb-4">All Users</h2>
-                <div className="space-y-2 max-w-2xl">
-                  {allUsers.filter(u => u.id !== user.id).map((u) => (
-                    <div
-                      key={u.id}
-                      onClick={() => handleStartDM(u)}
-                      className="flex items-center space-x-4 p-4 rounded-xl hover:bg-hover cursor-pointer "
-                    >
-                      <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white overflow-hidden flex-shrink-0">
-                        {u.avatar_url ? (
-                          <img src={u.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
-                        ) : (
-                          (u.display_name || u.username || "U")[0].toUpperCase()
-                        )}
-                      </div>
-                      <div>
-                        <div className="text-lg font-medium text-main">{u.display_name || u.username}</div>
-                        <div className="text-sm text-muted">@{u.username}</div>
-                      </div>
-                    </div>
-                  ))}
-                  {allUsers.filter(u => u.id !== user.id).length === 0 && (
-                    <p className="text-muted text-lg">No other users found.</p>
-                  )}
-                </div>
+              <div className="flex-1 flex flex-col items-center justify-center text-muted">
+                <MessageSquare className="w-16 h-16 mb-4 opacity-20" />
+                <p className="text-lg">Select a conversation to start messaging.</p>
               </div>
             ) : (
               <>
                 {loading ? (
-                  <div className="flex-1 p-8 space-y-8 animate-pulse">
+                  <div className="flex-1 p-6 space-y-6 animate-pulse">
                     {[1, 2, 3].map((i) => (
-                      <div key={i} className="flex items-start space-x-5 min-w-0">
-                        <div className="w-14 h-14 rounded-full bg-hover flex-shrink-0" />
+                      <div key={i} className="flex items-start space-x-4 min-w-0">
+                        <div className="w-12 h-12 rounded-full bg-hover flex-shrink-0" />
                         <div className="flex-1 space-y-3 py-1">
                           <div className="h-4 bg-hover rounded w-1/4" />
                           <div className="h-4 bg-hover rounded w-3/4" />
@@ -724,14 +784,14 @@ export function ChatUI({ user }: { user: any }) {
                     <p className="text-xl">Welcome to the beginning of # {activeView.name}</p>
                   </div>
                 ) : (
-                  <div className="flex-1 overflow-y-auto p-8 space-y-8">
+                  <div className="flex-1 overflow-y-auto p-6 space-y-4">
                     {messages.map((msg) => {
                       const msgUsername = msg.profiles?.display_name || msg.profiles?.username || "User";
                       const msgColor = msg.profiles?.avatar_color || "bg-accent";
                       const msgAvatar = msg.profiles?.avatar_url;
                       const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
                       return (
-                        <div key={msg.id} className="flex items-start space-x-5 min-w-0">
+                        <div key={msg.id} className="flex items-start space-x-4 min-w-0">
                           <div 
                             onMouseDown={(e) => {
                               e.stopPropagation();
@@ -743,7 +803,7 @@ export function ChatUI({ user }: { user: any }) {
                                 avatar_color: msg.profiles?.avatar_color || 'bg-accent',
                               }, e, 'chat');
                             }}
-                            className={`w-14 h-14 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-lg font-bold text-white overflow-hidden cursor-pointer hover:opacity-90 transition-opacity`}>
+                            className={`w-12 h-12 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-base font-bold text-white overflow-hidden cursor-pointer hover:opacity-90 transition-opacity`}>
                             {msgAvatar ? (
                               <img src={msgAvatar} alt="Avatar" className="w-full h-full object-cover" />
                             ) : (
@@ -751,7 +811,7 @@ export function ChatUI({ user }: { user: any }) {
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline space-x-3">
+                            <div className="flex items-baseline space-x-2">
                               <span 
                                 onMouseDown={(e) => {
                                   e.stopPropagation();
@@ -763,21 +823,21 @@ export function ChatUI({ user }: { user: any }) {
                                     avatar_color: msg.profiles?.avatar_color || 'bg-accent',
                                   }, e, 'chat');
                                 }}
-                                className="font-semibold text-lg text-main cursor-pointer hover:underline"
+                                className="font-semibold text-[17px] text-main cursor-pointer hover:underline"
                               >{msgUsername}</span>
-                              <span className="text-sm text-muted flex-shrink-0">{time}</span>
+                              <span className="text-xs text-muted flex-shrink-0">{time}</span>
                             </div>
                             
                             {msg.content && (
-                              <p className="text-main/90 mt-2 text-lg leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                              <p className="text-main/90 mt-1 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
                             )}
 
                             {msg.attachment_url && msg.attachment_type === 'image' && (
-                              <div className="mt-3">
+                              <div className="mt-2">
                                 <img 
                                   src={msg.attachment_url} 
                                   alt="Attachment" 
-                                  className="max-w-[400px] max-h-[300px] rounded-lg border border-subtle object-contain" 
+                                  className="max-w-[450px] max-h-[350px] rounded-lg border border-subtle object-contain" 
                                 />
                               </div>
                             )}
@@ -788,26 +848,26 @@ export function ChatUI({ user }: { user: any }) {
                     <div ref={messagesEndRef} />
                   </div>
                 )}
-                <div className="p-8 pt-2 flex-shrink-0">
+                <div className="p-6 pt-2 flex-shrink-0">
                   
                   {pendingImageUrl && (
                     <div className="mb-3 relative inline-block">
                       <img src={pendingImageUrl} alt="Preview" className="h-24 rounded-lg border border-subtle object-contain" />
                       <button 
                         onClick={() => { setPendingImageUrl(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
-                        className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1"
+                        className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1.5 shadow-md"
                       >
-                        <X className="w-3 h-3" />
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   )}
 
-                  <div className="bg-input flex items-center px-5 py-4 rounded-xl border border-subtle focus-within:border-muted/50 ">
+                  <div className="bg-input flex items-center px-4 py-3.5 rounded-xl border border-subtle focus-within:border-muted/50 ">
                     
                     <button 
                       onClick={() => fileInputRef.current?.click()} 
                       disabled={isUploadingImage}
-                      className="text-muted hover:text-accent  mr-3 flex-shrink-0 cursor-pointer disabled:opacity-50"
+                      className="text-muted hover:text-accent mr-3 flex-shrink-0 cursor-pointer disabled:opacity-50"
                       title="Upload Image"
                     >
                       {isUploadingImage ? <Loader2 className="w-6 h-6 animate-spin text-accent" /> : <ImageIcon className="w-6 h-6" />}
@@ -820,8 +880,9 @@ export function ChatUI({ user }: { user: any }) {
                       onChange={handleImageUpload} 
                     />
 
-                    <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={activeView.type === 'dm' ? "Message" : `Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-lg text-main placeholder-muted min-w-0"/>
-                    <button onClick={handleSendMessage} className="text-muted hover:text-accent  ml-4 flex-shrink-0"><Send className="w-6 h-6" /></button>
+                    <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={activeView.type === 'dm' ? "Message" : `Message #${activeView.name}`} className="flex-1 bg-transparent border-none outline-none text-[17px] text-main placeholder-muted min-w-0"/>
+                    
+                    <button onClick={handleSendMessage} className="text-muted hover:text-accent ml-3 flex-shrink-0"><Send className="w-6 h-6" /></button>
                   </div>
                 </div>
               </>
@@ -837,14 +898,12 @@ export function ChatUI({ user }: { user: any }) {
               <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} />
             ) : null}
           </div>
-                </div>
+        </div>
       </section>
-
-
 
       {/* RIGHT SIDEBAR: MEMBERS */}
       <aside className="w-72 bg-app flex flex-col border-l border-subtle flex-shrink-0">
-        <div className="h-20 flex items-center px-6 border-b border-subtle font-semibold text-sm uppercase tracking-wider text-muted flex-shrink-0">
+        <div className="h-20 flex items-center px-6 border-b border-subtle font-bold text-sm uppercase tracking-wider text-muted flex-shrink-0">
           Members — {globalUsers.length}
         </div>
         <div className="flex-1 overflow-y-auto py-4 px-2">
@@ -862,31 +921,31 @@ export function ChatUI({ user }: { user: any }) {
                     avatar_color: u.avatar_color,
                   }, e, 'sidebar');
                 }}
-                className={`flex items-center gap-3 px-4 py-3 rounded-md cursor-pointer hover:bg-hover ${u.status === 'offline' ? 'opacity-50' : ''}`}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-md cursor-pointer hover:bg-hover ${u.status === 'offline' ? 'opacity-50' : ''}`}
               >
                 <div className="relative flex-shrink-0">
-                  <div className={`w-11 h-11 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold text-white ${u.avatar_color}`}>
+                  <div className={`w-12 h-12 rounded-full overflow-hidden flex items-center justify-center text-base font-bold text-white ${u.avatar_color}`}>
                     {u.avatar_url ? (
                       <img src={u.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
                     ) : (
                       (u.display_name || u.username || "?")[0].toUpperCase()
                     )}
                   </div>
-                  <div className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-app ${
+                  <div className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-[3px] border-app ${
                     u.status === 'online' ? 'bg-green-500' :
                     u.status === 'away' ? 'bg-yellow-500' :
                     'bg-gray-500'
                   }`} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-base text-main">
+                  <div className="truncate text-[17px] text-main font-medium">
                     {u.display_name || u.username}
                     {u.isLocal && <span className="text-muted ml-1 text-sm">(you)</span>}
                   </div>
                   {u.voiceChannel && (
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <Volume2 className="w-3.5 h-3.5 text-green-400 flex-shrink-0" />
-                      <span className="text-xs text-green-400 truncate">{u.voiceChannel}</span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <Volume2 className="w-4 h-4 text-green-400 flex-shrink-0" />
+                      <span className="text-sm text-green-400 truncate">{u.voiceChannel}</span>
                     </div>
                   )}
                 </div>
@@ -896,31 +955,24 @@ export function ChatUI({ user }: { user: any }) {
         </div>
       </aside>
 
-     
-
-
-
-
-
-
       {isCreateOpen && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
-          <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
+          <div className="bg-sidebar w-[420px] rounded-xl border border-subtle shadow-2xl p-8">
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold text-main">Create Channel</h2>
-              <button onClick={() => setIsCreateOpen(false)} className="p-2 rounded-md text-muted hover:text-main"><X className="w-5 h-5" /></button>
+              <h2 className="text-2xl font-bold text-main">Create Channel</h2>
+              <button onClick={() => setIsCreateOpen(false)} className="p-2 rounded-md text-muted hover:text-main"><X className="w-6 h-6" /></button>
             </div>
             <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-3">Channel Type</label>
             <div className="flex space-x-4 mb-6">
               <button
                 onClick={() => setNewChannelType('text')}
-                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border  ${newChannelType === 'text' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
+                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border ${newChannelType === 'text' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
               >
                 <Hash className="w-5 h-5 mr-2" /> Text
               </button>
               <button
                 onClick={() => setNewChannelType('voice')}
-                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border  ${newChannelType === 'voice' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
+                className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border ${newChannelType === 'voice' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
               >
                 <Volume2 className="w-5 h-5 mr-2" /> Voice
               </button>
@@ -930,7 +982,7 @@ export function ChatUI({ user }: { user: any }) {
               type="text"
               value={newChannelName}
               onChange={(e) => setNewChannelName(e.target.value)}
-              className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent  mb-6"
+              className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent mb-6 text-base"
               placeholder={newChannelType === 'text' ? "new-channel" : "New Voice Room"}
               autoFocus
               disabled={isCreating}
@@ -945,14 +997,14 @@ export function ChatUI({ user }: { user: any }) {
           </div>
         </div>
       )}
-                  {isSettingsOpen && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm animate-in fade-in-0 duration-50">
-          <div className="bg-sidebar w-[900px] h-[650px] rounded-xl border border-subtle shadow-2xl flex overflow-hidden animate-in fade-in-0 duration-50">
+
+      {isSettingsOpen && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm animate-in fade-in-0 duration-100">
+          <div className="bg-sidebar w-[950px] h-[650px] rounded-xl border border-subtle shadow-2xl flex overflow-hidden animate-in fade-in-0 duration-100">
             
             {/* Settings Left Sidebar */}
             <div className="w-72 bg-app flex flex-col border-r border-subtle flex-shrink-0 pt-10 pb-4 px-4">
               
-              {/* Clean Search Bar */}
               <div className="relative flex items-center mb-8 px-2">
                 <Search className="w-5 h-5 text-muted absolute left-2" />
                 <input 
@@ -960,14 +1012,12 @@ export function ChatUI({ user }: { user: any }) {
                   placeholder="Search..." 
                   value={settingsSearch}
                   onChange={(e) => setSettingsSearch(e.target.value)}
-                  className="w-full bg-transparent text-main pl-8 py-2 border-b border-subtle focus:outline-none focus:border-accent  text-base font-medium placeholder-muted"
+                  className="w-full bg-transparent text-main pl-8 py-2 border-b border-subtle focus:outline-none focus:border-accent text-base font-medium placeholder-muted"
                 />
               </div>
 
-                {/* Left Sidebar - Tabs OR Search Results */}
               <div className="flex-1 overflow-y-auto space-y-1">
                 {settingsSearch.trim() === "" ? (
-                  // DEFAULT TABS (No Search)
                   <>
                      <button onClick={() => setSettingsTab("account")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "account" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                       <User className="w-5 h-5" /> My Account
@@ -986,7 +1036,6 @@ export function ChatUI({ user }: { user: any }) {
                     </button>
                   </>
                 ) : (
-                  // SEARCH RESULTS
                   <>
                     {SETTINGS_INDEX.filter(s => 
                       s.name.toLowerCase().includes(settingsSearch.toLowerCase()) || 
@@ -996,9 +1045,9 @@ export function ChatUI({ user }: { user: any }) {
                         key={i}
                         onClick={() => {
                           setSettingsTab(result.tab as any);
-                          setSettingsSearch(""); // Clear search to show the tab
+                          setSettingsSearch("");
                         }} 
-                        className="w-full flex flex-col items-start px-3 py-2 rounded-md hover:bg-hover text-main text-sm text-left"
+                        className="w-full flex flex-col items-start px-3 py-2.5 rounded-md hover:bg-hover text-main text-sm text-left"
                       >
                         <span className="font-medium">{result.name}</span>
                         <span className="text-xs text-muted capitalize">{result.tab}</span>
@@ -1015,10 +1064,8 @@ export function ChatUI({ user }: { user: any }) {
                 )}
               </div>
 
-              {/* Logout Area */}
               <div className="pt-4 mt-auto">
-                {/* Removed hover background so it matches the other buttons perfectly */}
-                <button onClick={handleLogout} className="flex items-center text-base font-medium text-red-400 hover:text-red-300  w-full px-3 py-3 rounded-md">
+                <button onClick={handleLogout} className="flex items-center text-base font-medium text-red-400 hover:text-red-300 w-full px-3 py-3 rounded-md">
                   <LogOut className="w-5 h-5 mr-3" /> Log Out
                 </button>
               </div>
@@ -1026,7 +1073,6 @@ export function ChatUI({ user }: { user: any }) {
 
             {/* Settings Right Content Area */}
             <div className="flex-1 relative flex flex-col bg-sidebar">
-              {/* Standard Close Button */}
               <button 
                 onClick={() => { setIsSettingsOpen(false); setSettingsSearch(""); }} 
                 className="absolute top-4 right-4 text-base font-medium text-muted hover:text-main px-4 py-3 z-10"
@@ -1059,16 +1105,16 @@ export function ChatUI({ user }: { user: any }) {
                       <div className="flex-1 space-y-6 max-w-md">
                         <div>
                           <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Display Name</label>
-                          <input type="text" value={settingsDisplayName} onChange={(e) => setSettingsDisplayName(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent " placeholder={username} />
+                          <input type="text" value={settingsDisplayName} onChange={(e) => setSettingsDisplayName(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base" placeholder={username} />
                         </div>
                         <div>
                           <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Username</label>
-                          <input type="text" value={username} disabled className="w-full bg-sidebar text-muted px-4 py-3 rounded-lg border border-subtle opacity-70 cursor-not-allowed" />
+                          <input type="text" value={username} disabled className="w-full bg-sidebar text-muted px-4 py-3 rounded-lg border border-subtle opacity-70 cursor-not-allowed text-base" />
                         </div>
                       </div>
                     </div>
                     <div className="flex justify-end">
-                                            <button onClick={handleSaveProfile} className="bg-accent hover:opacity-90 text-white font-semibold py-2.5 px-8 rounded-lg transition-all duration-75">Save Changes</button>
+                      <button onClick={handleSaveProfile} className="bg-accent hover:opacity-90 text-white font-semibold py-2.5 px-8 rounded-lg transition-all duration-75">Save Changes</button>
                     </div>
                   </>
                 )}
@@ -1078,7 +1124,6 @@ export function ChatUI({ user }: { user: any }) {
                     <h3 className="text-2xl font-semibold text-main mb-8">Appearance</h3>
                     
                     <div className="space-y-10 max-w-lg">
-                      {/* THEME SECTION */}
                       <div>
                         <h4 className="text-lg font-medium text-main mb-4">Theme</h4>
                         {mounted && (
@@ -1105,7 +1150,6 @@ export function ChatUI({ user }: { user: any }) {
                         )}
                       </div>
 
-                      {/* ACCENT COLOR SECTION */}
                       <div>
                         <h4 className="text-lg font-medium text-main mb-4">Accent Color</h4>
                         <div className="flex gap-4">
@@ -1131,7 +1175,6 @@ export function ChatUI({ user }: { user: any }) {
                         </div>
                       </div>
 
-                      {/* VOICE ANIMATIONS SECTION */}
                       <div>
                         <h4 className="text-lg font-medium text-main mb-4">Speaking indicator animation</h4>
                         <div className="flex flex-wrap gap-4">
@@ -1196,13 +1239,13 @@ export function ChatUI({ user }: { user: any }) {
                     <div className="space-y-6 max-w-md">
                       <div>
                         <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
-                        <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent">
+                        <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
                           {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
                         </select>
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
-                        <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent">
+                        <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
                           <option value="">Default Speaker</option>
                           {audioOutputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Speakers"}</option>)}
                         </select>
@@ -1214,14 +1257,14 @@ export function ChatUI({ user }: { user: any }) {
                 {settingsTab === "notifications" && (
                   <>
                     <h3 className="text-2xl font-semibold text-main mb-8">Notifications</h3>
-                    <div className="text-muted">Ping sounds and toggles will go here.</div>
+                    <div className="text-muted text-base">Ping sounds and toggles will go here.</div>
                   </>
                 )}
 
                 {settingsTab === "about" && (
                   <>
                     <h3 className="text-2xl font-semibold text-main mb-8">About</h3>
-                    <div className="text-muted">Citadel Version 1.0<br/>Built with Next.js, LiveKit, and Supabase.</div>
+                    <div className="text-muted text-base leading-relaxed">Citadel Version 1.0<br/>Built with Next.js, LiveKit, and Supabase.</div>
                   </>
                 )}
 
@@ -1231,9 +1274,10 @@ export function ChatUI({ user }: { user: any }) {
           </div>
         </div>
       )}
+
       {isSourcePickerOpen && (
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center backdrop-blur-sm">
-          <div className="bg-sidebar w-[800px] max-h-[80vh] rounded-xl border border-subtle shadow-2xl p-6 flex flex-col">
+          <div className="bg-sidebar w-[850px] max-h-[80vh] rounded-xl border border-subtle shadow-2xl p-6 flex flex-col">
             <div className="flex justify-between items-center mb-6 shrink-0">
               <h2 className="text-xl font-bold text-main">Select a Screen or Window</h2>
               <button onClick={() => setIsSourcePickerOpen(false)} className="p-2 rounded-md text-muted hover:text-main"><X className="w-5 h-5" /></button>
@@ -1245,7 +1289,7 @@ export function ChatUI({ user }: { user: any }) {
                   onClick={() => startScreenShare(source.id)}
                   className="cursor-pointer group flex flex-col gap-2"
                 >
-                  <div className="rounded-lg overflow-hidden border-2 border-transparent group-hover:border-accent  bg-black aspect-video flex items-center justify-center">
+                  <div className="rounded-lg overflow-hidden border-2 border-transparent group-hover:border-accent bg-black aspect-video flex items-center justify-center">
                     <img src={source.thumbnail} alt={source.name} className="w-full h-full object-contain" />
                   </div>
                   <span className="text-sm text-main truncate">{source.name}</span>
@@ -1255,23 +1299,31 @@ export function ChatUI({ user }: { user: any }) {
           </div>
         </div>
       )}
+
       {profilePopout && (
           <div
           key={profilePopout.zone}
           ref={profilePopoutRef}
           style={{ left: profilePopout.left, top: profilePopout.top }}
-          className={`fixed z-50 bg-sidebar w-[280px] rounded-xl border border-subtle shadow-2xl p-5 transition-[left,top] duration-200 ease-out animate-in duration-300 ease-out ${profilePopout.direction === 'right' ? 'slide-in-from-right-2' : 'slide-in-from-left-2'}`}
+          className={`fixed z-50 bg-sidebar w-[300px] rounded-xl border border-subtle shadow-2xl p-5 transition-[left,top] duration-200 ease-out animate-in duration-300 ease-out ${profilePopout.direction === 'right' ? 'slide-in-from-right-2' : 'slide-in-from-left-2'}`}
         >
-          <div className={`w-16 h-16 rounded-full ${profilePopout.user.avatar_color || 'bg-accent'} flex items-center justify-center text-xl font-bold text-white overflow-hidden mb-3 relative`}>
+          <div className={`w-16 h-16 rounded-full ${profilePopout.user.avatar_color || 'bg-accent'} flex items-center justify-center text-xl font-bold text-white mb-3 relative`}>
             {(profilePopout.user.display_name || profilePopout.user.username || '?')[0].toUpperCase()}
             {profilePopout.user.avatar_url && (
               <img 
                 src={profilePopout.user.avatar_url} 
                 alt="Avatar" 
-                className="absolute inset-0 w-full h-full object-cover"
+                className="absolute inset-0 w-full h-full object-cover rounded-full"
                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
               />
             )}
+            <div className={`absolute bottom-0 right-0 w-4 h-4 rounded-full border-[3px] border-sidebar ${
+              (globalUsers.find(g => g.user_id === profilePopout.user.id)?.status || 'offline') === 'online' 
+                ? 'bg-green-500' 
+                : (globalUsers.find(g => g.user_id === profilePopout.user.id)?.status === 'away' 
+                  ? 'bg-yellow-500' 
+                  : 'bg-gray-500')
+            }`} />
           </div>
           <div className="text-lg font-bold text-main truncate">
             {profilePopout.user.display_name || profilePopout.user.username}
@@ -1320,12 +1372,12 @@ export function ChatUI({ user }: { user: any }) {
               <AlertTriangle className="w-6 h-6 mr-3" />
               <h2 className="text-xl font-bold text-main">{confirmAction.title}</h2>
             </div>
-            <p className="text-muted mb-8">{confirmAction.desc}</p>
+            <p className="text-muted mb-8 text-base">{confirmAction.desc}</p>
             <div className="flex justify-end space-x-4">
-              <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-md text-main hover:bg-hover  font-medium">Cancel</button>
-            <button
+              <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-md text-main hover:bg-hover text-base font-medium">Cancel</button>
+              <button
                 onClick={confirmAction.onConfirm}
-                className={`px-5 py-2 rounded-md text-white transition-all duration-75 font-medium ${confirmAction.isDanger !== false ? 'bg-red-500 hover:opacity-90' : 'bg-accent hover:opacity-90'}`}
+                className={`px-5 py-2 rounded-md text-white transition-all duration-75 text-base font-medium ${confirmAction.isDanger !== false ? 'bg-red-500 hover:opacity-90' : 'bg-accent hover:opacity-90'}`}
               >
                 {confirmAction.confirmText || "Delete"}
               </button>
