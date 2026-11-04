@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Loader2 } from "lucide-react";
-import { ChatUI } from "@/components/ChatUI";
+import { AppShell } from "@/components/AppShell";
 
 export default function Home() {
   const router = useRouter();
@@ -41,5 +41,5 @@ export default function Home() {
 
   if (!user) return null; // Will redirect in useEffect
 
-  return <ChatUI user={user} />;
+  return <AppShell user={user} />;
 }

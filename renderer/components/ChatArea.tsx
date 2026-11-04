@@ -1,0 +1,302 @@
+"use client";
+
+import { useState, useRef, useLayoutEffect } from "react";
+import { Hash, MessageSquare, Phone, Send, X, Loader2, Image as ImageIcon } from 'lucide-react';
+import { ConnectionState } from "livekit-client";
+import { VoiceStage } from "@/components/VoiceStage";
+import { useRoomMessages } from "@/hooks/useRoomMessages";
+import { supabase } from "@/lib/supabase";
+
+type Channel = { id: string; name: string; type: 'text' | 'voice' };
+
+type ChatAreaProps = {
+  roomName: string;
+  isDmMode: boolean;
+  isActive: boolean;
+  forceEmptyState?: boolean;
+  user: any;
+  channels: Channel[];
+  setActiveView: (view: any) => void;
+  allUsers: any[];
+  showVoiceStage: boolean;
+  setShowVoiceStage: (show: boolean) => void;
+  activeVoiceChannel: string | null;
+  activeScreenShareId: string | null;
+  connectionState: ConnectionState;
+  voiceAnimation: string;
+  globalUsers: any[];
+  openProfile: (user: any, e: React.MouseEvent, zone: 'chat' | 'sidebar') => void;
+};
+
+export function ChatArea({
+  roomName, isDmMode, isActive, forceEmptyState, user, channels, setActiveView, allUsers,
+  showVoiceStage, setShowVoiceStage, activeVoiceChannel, activeScreenShareId,
+  connectionState, voiceAnimation, globalUsers, openProfile
+}: ChatAreaProps) {
+  const { messages, loading, sendMessage } = useRoomMessages(roomName, user);
+  const [inputText, setInputText] = useState("");
+  const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const dmTargetId = isDmMode && roomName ? roomName.split(':').find(id => id !== 'dm' && id !== user.id) : null;
+  const dmTarget = dmTargetId ? allUsers.find(u => u.id === dmTargetId) : null;
+  const dmStatus = dmTargetId ? globalUsers.find(u => u.user_id === dmTargetId)?.status || 'offline' : 'offline';
+
+  useLayoutEffect(() => {
+    if (loading || !isActive) return;
+    messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+  }, [messages, roomName, loading, isActive]);
+
+  const handleSendMessage = async () => {
+    if (!inputText.trim() && !pendingImageUrl) return;
+    const textToSend = inputText;
+    const imageToSend = pendingImageUrl;
+    
+    setInputText("");
+    setPendingImageUrl(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    
+    await sendMessage(textToSend, imageToSend || undefined, imageToSend ? 'image' : undefined);
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (file.size > 10 * 1024 * 1024) {
+      alert("Image must be smaller than 10MB");
+      return;
+    }
+
+    setIsUploadingImage(true);
+    const fileExt = file.name.split('.').pop();
+    const filePath = `${user.id}-${Date.now()}.${fileExt}`;
+
+    const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(filePath, file);
+    
+    if (uploadError) {
+      console.error("Upload failed:", uploadError);
+      alert("Failed to upload image");
+      setIsUploadingImage(false);
+      return;
+    }
+
+    const { data: { publicUrl } } = supabase.storage.from('chat-attachments').getPublicUrl(filePath);
+    setPendingImageUrl(publicUrl);
+    setIsUploadingImage(false);
+  };
+
+  return (
+    <section className="flex-1 flex flex-col relative min-w-0">
+      <header className="h-20 flex items-center justify-between px-6 border-b border-subtle bg-app shadow-sm z-10 flex-shrink-0">
+        <div className="flex items-center min-w-0">
+          
+          <div className="flex items-center bg-sidebar border border-subtle rounded-full p-1 relative shadow-sm mr-6 flex-shrink-0">
+            <div 
+              className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-input rounded-full transition-transform duration-200 ease-out`}
+              style={{ transform: isDmMode ? 'translateX(100%)' : 'translateX(0)' }}
+            />
+            
+            <button
+              onClick={() => {
+                const firstText = channels.find(c => c.type === 'text');
+                if (firstText) setActiveView({ type: 'text', name: firstText.name });
+                else setActiveView({ type: 'text', name: '' });
+              }}
+              className={`relative z-10 flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${!isDmMode ? 'text-main' : 'text-muted hover:text-main'}`}
+            >
+              <Hash className="w-4 h-4" /> Server
+            </button>
+            
+            <button
+              onClick={() => {
+                setActiveView({ type: 'dms', name: 'Direct Messages' });
+              }}
+              className={`relative z-10 flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${isDmMode ? 'text-main' : 'text-muted hover:text-main'}`}
+            >
+              <MessageSquare className="w-4 h-4" /> DMs
+            </button>
+          </div>
+
+          {isDmMode && dmTarget && !forceEmptyState ? (
+            <div className="flex items-center gap-3">
+              <div className="relative flex-shrink-0">
+                <div className={`w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold text-white ${dmTarget.avatar_color || 'bg-accent'}`}>
+                  {dmTarget.avatar_url ? <img src={dmTarget.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : (dmTarget.display_name || dmTarget.username || '?')[0].toUpperCase()}
+                </div>
+                <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-app ${
+                  dmStatus === 'online' ? 'bg-green-500' : dmStatus === 'away' ? 'bg-yellow-500' : 'bg-gray-500'
+                }`} />
+              </div>
+              <h1 className="font-semibold text-2xl text-main truncate">
+                {dmTarget.display_name || dmTarget.username}
+              </h1>
+            </div>
+          ) : (
+            <h1 className="font-semibold text-2xl text-main truncate">
+              {showVoiceStage ? activeVoiceChannel : roomName || "No Channels"}
+            </h1>
+          )}
+        </div>
+
+        {isDmMode && dmTarget && !forceEmptyState && (
+          <button className="p-2 rounded-md text-muted hover:text-main hover:bg-hover active:scale-95 transition-all" title="Start Voice Call">
+            <Phone className="w-6 h-6" />
+          </button>
+        )}
+      </header>
+
+      <div className="flex-1 relative flex flex-col min-h-0 overflow-hidden">
+        <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-0 pointer-events-none z-0' : 'opacity-100 z-10'}`}>
+          {forceEmptyState ? (
+            <div className="flex-1 flex flex-col items-center justify-center text-muted">
+              <MessageSquare className="w-16 h-16 mb-4 opacity-20" />
+              <p className="text-lg">Select a conversation to start messaging.</p>
+            </div>
+          ) : !roomName ? (
+            <div className="flex-1 overflow-y-auto p-10 flex flex-col items-center justify-center text-muted">
+              <Hash className="w-20 h-20 mb-4 opacity-20" />
+              <p className="text-2xl text-main font-medium mb-2">No channels yet</p>
+              <p className="text-base">Create a text channel in the sidebar to start chatting.</p>
+            </div>
+          ) : (
+            <>
+              {loading ? (
+                <div className="flex-1 p-6 space-y-6 animate-pulse">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-start space-x-4 min-w-0">
+                      <div className="w-12 h-12 rounded-full bg-hover flex-shrink-0" />
+                      <div className="flex-1 space-y-3 py-1">
+                        <div className="h-4 bg-hover rounded w-1/4" />
+                        <div className="h-4 bg-hover rounded w-3/4" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : messages.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-muted">
+                  <Hash className="w-16 h-16 mb-4 opacity-20" />
+                  <p className="text-xl">Welcome to the beginning of # {roomName}</p>
+                </div>
+              ) : (
+                <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                  {messages.map((msg) => {
+                    const msgUsername = msg.profiles?.display_name || msg.profiles?.username || "User";
+                    const msgColor = msg.profiles?.avatar_color || "bg-accent";
+                    const msgAvatar = msg.profiles?.avatar_url;
+                    const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    return (
+                      <div key={msg.id} className="flex items-start space-x-4 min-w-0">
+                        <div 
+                          onMouseDown={(e) => {
+                            e.stopPropagation();
+                            openProfile({
+                              id: msg.user_id,
+                              username: msg.profiles?.username || 'User',
+                              display_name: msg.profiles?.display_name || null,
+                              avatar_url: msg.profiles?.avatar_url || null,
+                              avatar_color: msg.profiles?.avatar_color || 'bg-accent',
+                            }, e, 'chat');
+                          }}
+                          className={`w-12 h-12 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-base font-bold text-white overflow-hidden cursor-pointer hover:opacity-90 transition-opacity`}>
+                          {msgAvatar ? (
+                            <img src={msgAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                          ) : (
+                            msgUsername[0].toUpperCase()
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline space-x-2">
+                            <span 
+                              onMouseDown={(e) => {
+                                e.stopPropagation();
+                                openProfile({
+                                  id: msg.user_id,
+                                  username: msg.profiles?.username || 'User',
+                                  display_name: msg.profiles?.display_name || null,
+                                  avatar_url: msg.profiles?.avatar_url || null,
+                                  avatar_color: msg.profiles?.avatar_color || 'bg-accent',
+                                }, e, 'chat');
+                              }}
+                              className="font-semibold text-[17px] text-main cursor-pointer hover:underline"
+                            >{msgUsername}</span>
+                            <span className="text-xs text-muted flex-shrink-0">{time}</span>
+                          </div>
+                          
+                          {msg.content && (
+                            <p className="text-main/90 mt-1 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                          )}
+
+                          {msg.attachment_url && msg.attachment_type === 'image' && (
+                            <div className="mt-2">
+                              <img 
+                                src={msg.attachment_url} 
+                                alt="Attachment" 
+                                className="max-w-[450px] max-h-[350px] rounded-lg border border-subtle object-contain" 
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={messagesEndRef} />
+                </div>
+              )}
+              <div className="p-6 pt-2 flex-shrink-0">
+                {pendingImageUrl && (
+                  <div className="mb-3 relative inline-block">
+                    <img src={pendingImageUrl} alt="Preview" className="h-24 rounded-lg border border-subtle object-contain" />
+                    <button 
+                      onClick={() => { setPendingImageUrl(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
+                      className="absolute -top-2 -right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1.5 shadow-md"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                <div className="bg-input flex items-center px-4 py-3.5 rounded-xl border border-subtle focus-within:border-muted/50 ">
+                  <button 
+                    onClick={() => fileInputRef.current?.click()} 
+                    disabled={isUploadingImage}
+                    className="text-muted hover:text-accent mr-3 flex-shrink-0 cursor-pointer disabled:opacity-50"
+                    title="Upload Image"
+                  >
+                    {isUploadingImage ? <Loader2 className="w-6 h-6 animate-spin text-accent" /> : <ImageIcon className="w-6 h-6" />}
+                  </button>
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    className="hidden" 
+                    ref={fileInputRef} 
+                    onChange={handleImageUpload} 
+                  />
+
+                  <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={isDmMode ? "Message" : `Message #${roomName}`} className="flex-1 bg-transparent border-none outline-none text-[17px] text-main placeholder-muted min-w-0"/>
+                  
+                  <button onClick={handleSendMessage} className="text-muted hover:text-accent ml-3 flex-shrink-0"><Send className="w-6 h-6" /></button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+        
+        {isActive && (
+          <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none z-0'}`}>
+            {activeVoiceChannel && connectionState !== ConnectionState.Connected ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-muted bg-app">
+                <Loader2 className="w-10 h-10 animate-spin mb-4 text-accent" />
+                <p className="text-lg">Connecting to voice...</p>
+              </div>
+            ) : activeVoiceChannel ? (
+              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} />
+            ) : null}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
