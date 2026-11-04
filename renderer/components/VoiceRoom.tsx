@@ -85,10 +85,9 @@ export function VoiceRoom({
           }
         }}
       >
-        <RoomAudioRenderer />
+        <RoomAudioRenderer volume={isDeafened ? 0 : 1} />
         <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
         <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
-        <DeafenController isDeafened={isDeafened} />
         <OutputDeviceController selectedOutputId={selectedOutputId} />
         <KrispController />
 
@@ -100,35 +99,7 @@ export function VoiceRoom({
 
 
 
-function DeafenController({ isDeafened }: { isDeafened: boolean }) {
-  const room = useRoomContext();
 
-  useEffect(() => {
-    if (!room) return;
-
-    const updateVolume = () => {
-      room.remoteParticipants.forEach(participant => {
-        participant.audioTrackPublications.forEach(publication => {
-          if (publication.audioTrack) {
-            (publication.audioTrack as any).setVolume(isDeafened ? 0 : 1);
-          }
-        });
-      });
-    };
-
-    updateVolume();
-
-    room.on(RoomEvent.TrackSubscribed, updateVolume);
-    room.on(RoomEvent.ParticipantConnected, updateVolume);
-
-    return () => {
-      room.off(RoomEvent.TrackSubscribed, updateVolume);
-      room.off(RoomEvent.ParticipantConnected, updateVolume);
-    };
-  }, [isDeafened, room]);
-
-  return null;
-}
 
 function OutputDeviceController({ selectedOutputId }: { selectedOutputId: string }) {
   const room = useRoomContext();
