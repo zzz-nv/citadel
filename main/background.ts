@@ -8,48 +8,55 @@ const isProd = process.env.NODE_ENV === 'production'
 if (isProd) {
   serve({ directory: 'app' })
 } else {
-  app.setPath('userData', `${app.getPath('userData')} (development)`)
+  const isSecondInstance = process.argv.some((arg) => arg.includes('temp-user-2'))
+  const folderName = isSecondInstance ? 'temp-user-2' : 'temp-user-1'
+  app.setPath('userData', path.join(process.cwd(), folderName))
 }
 
-    // Fix for Windows 11 silent GPU crashes
-    app.disableHardwareAcceleration()
+// Fix for Windows 11 silent GPU crashes.
+app.disableHardwareAcceleration()
 
 ;(async () => {
   try {
     await app.whenReady()
 
-          // Fetch screen/window sources for our custom picker
-    ipcMain.handle('get-sources', async () => {
-      const sources = await desktopCapturer.getSources({ 
+      ipcMain.handle('get-sources', async () => {
+      const sources = await desktopCapturer.getSources({
         types: ['screen', 'window'],
-        thumbnailSize: { width: 320, height: 180 } 
-      });
-      return sources.map(source => ({
+        thumbnailSize: { width: 0, height: 0 },
+        fetchWindowIcons: true 
+      })
+      return sources.map((source) => ({
         id: source.id,
         name: source.name,
-        thumbnail: source.thumbnail.toDataURL()
-      }));
-    });
+       
+        icon: source.appIcon ? source.appIcon.toDataURL() : null
+      }))
+    })
 
-    // NEW: Store the source selected by the user
-    let selectedSourceId: string | null = null;
+    // Store the source selected by the user
+    let selectedSourceId: string | null = null
     ipcMain.handle('select-source', (_event, sourceId: string) => {
-      selectedSourceId = sourceId;
-    });
+      selectedSourceId = sourceId
+    })
 
     // Enable screen sharing using the selected source
     session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
-      desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
-        // Find the source the user picked, fallback to the first screen
-        const source = sources.find(s => s.id === selectedSourceId) || sources[0];
-        if (!source) {
-          callback(null);
-          return;
-        }
-        callback({ video: source });
-      }).catch(() => {
-        callback(null);
-      });
+      desktopCapturer
+        .getSources({ types: ['screen', 'window'] })
+        .then((sources) => {
+          // Find the source the user picked, fallback to the first screen
+          const source =
+            sources.find((s) => s.id === selectedSourceId) || sources[0]
+          if (!source) {
+            callback(null)
+            return
+          }
+          callback({ video: source })
+        })
+        .catch(() => {
+          callback(null)
+        })
     })
 
     const mainWindow = createWindow('main', {

@@ -19,6 +19,9 @@ next-env.d.ts
 /app
 /application_build
 dist
+.electron-cache/
+.npm-cache/
+tsconfig.tsbuildinfo
 
 # AI context
 context/
@@ -28,3 +31,4 @@ project-context.txt
 
 # Electron test profiles
 temp-user-*
+
