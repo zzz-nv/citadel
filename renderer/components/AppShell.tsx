@@ -58,11 +58,12 @@ export function AppShell({ user }: { user: any }) {
   const isDmMode = activeView.type === 'dms' || activeView.type === 'dm';
   
   const [lastServerRoom, setLastServerRoom] = useState("");
-  const [lastDmRoom, setLastDmRoom] = useState("");
+  const [lastDmRoom, setLastDmRoom] = useState("dms"); // Default to the DM list
 
   useEffect(() => {
     if (activeView.type === 'text' && activeView.name) setLastServerRoom(activeView.name);
-    if (activeView.type === 'dm' && activeView.name) setLastDmRoom(activeView.name);
+    if (activeView.type === 'dm') setLastDmRoom(activeView.name);
+    if (activeView.type === 'dms') setLastDmRoom('dms');
   }, [activeView]);
 
   const serverRoom = activeView.type === 'text' ? activeView.name : lastServerRoom;
@@ -471,7 +472,7 @@ export function AppShell({ user }: { user: any }) {
       <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative">
         
         {/* LEFT SIDEBAR */}
-        <aside className={`bg-sidebar flex flex-col border-r border-subtle flex-shrink-0 transition-[width] duration-300 ${isDmMode ? 'w-72' : 'w-[340px]'}`}>
+        <aside className="w-[340px] bg-sidebar flex flex-col border-r border-subtle flex-shrink-0">
           <div className="h-20 flex items-center px-6 border-b border-subtle font-bold text-2xl tracking-wide text-main flex-shrink-0">
             Citadel
           </div>
@@ -544,7 +545,7 @@ export function AppShell({ user }: { user: any }) {
                               if (firstText) setActiveView({ type: 'text', name: firstText.name });
                               else setActiveView({ type: 'text', name: '' });
                             }}
-                            className="p-1.5 rounded-md text-red-400 hover:text-red-300 cursor-pointer ml-1 flex-shrink-0"
+                            className="p-1.5 rounded-md text-red-400 hover:text-red-500 cursor-pointer ml-1 flex-shrink-0"
                           >
                             <PhoneOff className="w-5 h-5" />
                           </button>
@@ -606,6 +607,23 @@ export function AppShell({ user }: { user: any }) {
             </div>
           </div>
 
+          {activeVoiceChannel && !showVoiceStage && (
+            <div className="px-5 py-3 bg-sidebar border-t border-subtle flex items-center gap-2 flex-shrink-0">
+              <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
+                connectionState === ConnectionState.Connected
+                  ? 'bg-green-500'
+                  : 'bg-orange-500 animate-pulse'
+              }`} />
+              <span className={`font-bold text-sm tracking-wide ${
+                connectionState === ConnectionState.Connected
+                  ? 'text-green-500'
+                  : 'text-orange-500'
+              }`}>
+                Voice Connected
+              </span>
+            </div>
+          )}
+
           <div className="h-24 bg-app flex items-center px-5 justify-between border-t border-subtle flex-shrink-0">
             <div className="flex items-center space-x-3 min-w-0 pr-2">
               <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white flex-shrink-0 overflow-hidden">
@@ -650,44 +668,68 @@ export function AppShell({ user }: { user: any }) {
         <div className="flex-1 flex flex-col min-w-0 relative">
           
           <Activity mode={!isDmMode ? 'visible' : 'hidden'}>
-            <ChatArea
-              roomName={serverRoom}
-              isDmMode={false}
-              isActive={!isDmMode}
-              user={user}
-              channels={channels}
-              setActiveView={setActiveView}
-              allUsers={allUsers}
-              showVoiceStage={showVoiceStage}
-              setShowVoiceStage={setShowVoiceStage}
-              activeVoiceChannel={activeVoiceChannel}
-              activeScreenShareId={activeScreenShareId}
-              connectionState={connectionState}
-              voiceAnimation={voiceAnimation}
-              globalUsers={globalUsers}
-              openProfile={openProfile}
-            />
+            <div className="flex-1 flex flex-col min-h-0 w-full">
+              <ChatArea
+                roomName={serverRoom}
+                isDmMode={false}
+                isActive={!isDmMode}
+                user={user}
+                channels={channels}
+                setActiveView={setActiveView}
+                allUsers={allUsers}
+                showVoiceStage={showVoiceStage}
+                setShowVoiceStage={setShowVoiceStage}
+                activeVoiceChannel={activeVoiceChannel}
+                setActiveVoiceChannel={setActiveVoiceChannel}
+                activeScreenShareId={activeScreenShareId}
+                connectionState={connectionState}
+                voiceAnimation={voiceAnimation}
+                globalUsers={globalUsers}
+                openProfile={openProfile}
+                currentProfile={currentProfile}
+                lastServerRoom={lastServerRoom}
+                lastDmRoom={lastDmRoom}
+                isMuted={isMuted}
+                isDeafened={isDeafened}
+                isScreenSharing={isScreenSharing}
+                onMuteToggle={handleMuteToggle}
+                onDeafenToggle={handleDeafenToggle}
+                onScreenShareToggle={handleScreenShareToggle}
+              />
+            </div>
           </Activity>
 
           <Activity mode={isDmMode ? 'visible' : 'hidden'}>
-            <ChatArea
-              roomName={dmRoom}
-              isDmMode={true}
-              isActive={isDmMode}
-              forceEmptyState={activeView.type === 'dms'}
-              user={user}
-              channels={channels}
-              setActiveView={setActiveView}
-              allUsers={allUsers}
-              showVoiceStage={showVoiceStage}
-              setShowVoiceStage={setShowVoiceStage}
-              activeVoiceChannel={activeVoiceChannel}
-              activeScreenShareId={activeScreenShareId}
-              connectionState={connectionState}
-              voiceAnimation={voiceAnimation}
-              globalUsers={globalUsers}
-              openProfile={openProfile}
-            />
+            <div className="flex-1 flex flex-col min-h-0 w-full">
+              <ChatArea
+                roomName={dmRoom}
+                isDmMode={true}
+                isActive={isDmMode}
+                forceEmptyState={activeView.type === 'dms'}
+                user={user}
+                channels={channels}
+                setActiveView={setActiveView}
+                allUsers={allUsers}
+                showVoiceStage={showVoiceStage}
+                setShowVoiceStage={setShowVoiceStage}
+                activeVoiceChannel={activeVoiceChannel}
+                setActiveVoiceChannel={setActiveVoiceChannel}
+                activeScreenShareId={activeScreenShareId}
+                connectionState={connectionState}
+                voiceAnimation={voiceAnimation}
+                globalUsers={globalUsers}
+                openProfile={openProfile}
+                currentProfile={currentProfile}
+                lastServerRoom={lastServerRoom}
+                lastDmRoom={lastDmRoom}
+                isMuted={isMuted}
+                isDeafened={isDeafened}
+                isScreenSharing={isScreenSharing}
+                onMuteToggle={handleMuteToggle}
+                onDeafenToggle={handleDeafenToggle}
+                onScreenShareToggle={handleScreenShareToggle}
+              />
+            </div>
           </Activity>
 
         </div>
@@ -733,7 +775,7 @@ export function AppShell({ user }: { user: any }) {
                       {u.display_name || u.username}
                       {u.isLocal && <span className="text-muted ml-1 text-sm">(you)</span>}
                     </div>
-                    {u.voiceChannel && (
+                     {u.voiceChannel && !u.voiceChannel.startsWith('dm:') && (
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <Volume2 className="w-4 h-4 text-green-400 flex-shrink-0" />
                         <span className="text-sm text-green-400 truncate">{u.voiceChannel}</span>
@@ -856,7 +898,7 @@ export function AppShell({ user }: { user: any }) {
                 </div>
 
                 <div className="pt-4 mt-auto">
-                  <button onClick={handleLogout} className="flex items-center text-base font-medium text-red-400 hover:text-red-300 w-full px-3 py-3 rounded-md">
+                  <button onClick={handleLogout} className="flex items-center text-base font-medium text-red-400 hover:text-red-500 w-full px-3 py-3 rounded-md">
                     <LogOut className="w-5 h-5 mr-3" /> Log Out
                   </button>
                 </div>
@@ -1157,7 +1199,7 @@ export function AppShell({ user }: { user: any }) {
                 setChannelMenu(null);
                 handleDeleteChannel(ch);
               }}
-              className="w-full text-left px-3 py-2.5 text-sm text-red-400 hover:bg-hover flex items-center gap-2 whitespace-nowrap"
+              className="w-full text-left px-3 py-2.5 text-sm text-red-400 hover:text-red-500 flex items-center gap-2 whitespace-nowrap"
             >
               <Trash2 className="w-4 h-4" /> Delete Channel
             </button>
@@ -1167,7 +1209,7 @@ export function AppShell({ user }: { user: any }) {
         {confirmAction && (
           <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
             <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
-              <div className="flex items-center text-red-400 mb-4">
+              <div className="flex items-center text-red-400 hover:text-red-500 mb-4">
                 <AlertTriangle className="w-6 h-6 mr-3" />
                 <h2 className="text-xl font-bold text-main">{confirmAction.title}</h2>
               </div>

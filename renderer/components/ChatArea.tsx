@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useRef, useLayoutEffect } from "react";
-import { Hash, MessageSquare, Phone, Send, X, Loader2, Image as ImageIcon } from 'lucide-react';
+import { Hash, MessageSquare, Phone, PhoneOff, Volume2, Send, X, Loader2, Image as ImageIcon, Mic, MicOff, Headphones, HeadphoneOff, MonitorUp } from 'lucide-react';
 import { ConnectionState } from "livekit-client";
 import { VoiceStage } from "@/components/VoiceStage";
+import { PrivateStage } from "@/components/PrivateStage";
 import { useRoomMessages } from "@/hooks/useRoomMessages";
 import { supabase } from "@/lib/supabase";
 
@@ -21,17 +22,28 @@ type ChatAreaProps = {
   showVoiceStage: boolean;
   setShowVoiceStage: (show: boolean) => void;
   activeVoiceChannel: string | null;
+  setActiveVoiceChannel: (channel: string | null) => void;
   activeScreenShareId: string | null;
+  currentProfile: any;
+  lastServerRoom: string;
+  lastDmRoom: string;
   connectionState: ConnectionState;
   voiceAnimation: string;
   globalUsers: any[];
   openProfile: (user: any, e: React.MouseEvent, zone: 'chat' | 'sidebar') => void;
+  isMuted: boolean;
+  isDeafened: boolean;
+  isScreenSharing: boolean;
+  onMuteToggle: () => void;
+  onDeafenToggle: () => void;
+  onScreenShareToggle: () => void;
 };
 
 export function ChatArea({
   roomName, isDmMode, isActive, forceEmptyState, user, channels, setActiveView, allUsers,
-  showVoiceStage, setShowVoiceStage, activeVoiceChannel, activeScreenShareId,
-  connectionState, voiceAnimation, globalUsers, openProfile
+  showVoiceStage, setShowVoiceStage, activeVoiceChannel, setActiveVoiceChannel, activeScreenShareId,
+  currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
+  isMuted, isDeafened, isScreenSharing, onMuteToggle, onDeafenToggle, onScreenShareToggle
 }: ChatAreaProps) {
   const { messages, loading, sendMessage } = useRoomMessages(roomName, user);
   const [inputText, setInputText] = useState("");
@@ -101,9 +113,9 @@ export function ChatArea({
             
             <button
               onClick={() => {
-                const firstText = channels.find(c => c.type === 'text');
-                if (firstText) setActiveView({ type: 'text', name: firstText.name });
-                else setActiveView({ type: 'text', name: '' });
+                const fallback = channels.find(c => c.type === 'text')?.name || '';
+                setActiveView({ type: 'text', name: lastServerRoom || fallback });
+                setShowVoiceStage(false);
               }}
               className={`relative z-10 flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${!isDmMode ? 'text-main' : 'text-muted hover:text-main'}`}
             >
@@ -112,7 +124,12 @@ export function ChatArea({
             
             <button
               onClick={() => {
-                setActiveView({ type: 'dms', name: 'Direct Messages' });
+                if (lastDmRoom === 'dms') {
+                  setActiveView({ type: 'dms', name: 'Direct Messages' });
+                } else {
+                  setActiveView({ type: 'dm', name: lastDmRoom });
+                }
+                setShowVoiceStage(false);
               }}
               className={`relative z-10 flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${isDmMode ? 'text-main' : 'text-muted hover:text-main'}`}
             >
@@ -120,20 +137,33 @@ export function ChatArea({
             </button>
           </div>
 
-          {isDmMode && dmTarget && !forceEmptyState ? (
-            <div className="flex items-center gap-3">
-              <div className="relative flex-shrink-0">
-                <div className={`w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold text-white ${dmTarget.avatar_color || 'bg-accent'}`}>
-                  {dmTarget.avatar_url ? <img src={dmTarget.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : (dmTarget.display_name || dmTarget.username || '?')[0].toUpperCase()}
+          {isDmMode ? (
+            dmTarget && !forceEmptyState ? (
+              <div className="flex items-center gap-3">
+                <div className="relative flex-shrink-0">
+                  <div className={`w-9 h-9 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold text-white ${dmTarget.avatar_color || 'bg-accent'}`}>
+                    {dmTarget.avatar_url ? <img src={dmTarget.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : (dmTarget.display_name || dmTarget.username || '?')[0].toUpperCase()}
+                  </div>
+                  <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-app ${
+                    dmStatus === 'online' ? 'bg-green-500' : dmStatus === 'away' ? 'bg-yellow-500' : 'bg-gray-500'
+                  }`} />
                 </div>
-                <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-app ${
-                  dmStatus === 'online' ? 'bg-green-500' : dmStatus === 'away' ? 'bg-yellow-500' : 'bg-gray-500'
-                }`} />
+                <div className="flex flex-col min-w-0">
+                  <h1 className="font-semibold text-2xl text-main truncate">
+                    {dmTarget.display_name || dmTarget.username}
+                  </h1>
+                  {globalUsers.find(g => g.user_id === dmTarget.id)?.voiceChannel === roomName && (
+                    <span className="text-xs font-bold text-green-500 flex items-center gap-1">
+                      <Volume2 className="w-3 h-3" /> In Call
+                    </span>
+                  )}
+                </div>
               </div>
+            ) : (
               <h1 className="font-semibold text-2xl text-main truncate">
-                {dmTarget.display_name || dmTarget.username}
+                {forceEmptyState ? "Direct Messages" : "Loading..."}
               </h1>
-            </div>
+            )
           ) : (
             <h1 className="font-semibold text-2xl text-main truncate">
               {showVoiceStage ? activeVoiceChannel : roomName || "No Channels"}
@@ -142,14 +172,51 @@ export function ChatArea({
         </div>
 
         {isDmMode && dmTarget && !forceEmptyState && (
-          <button className="p-2 rounded-md text-muted hover:text-main hover:bg-hover active:scale-95 transition-all" title="Start Voice Call">
-            <Phone className="w-6 h-6" />
+          activeVoiceChannel !== roomName || 
+          connectionState !== ConnectionState.Connected
+        ) && (
+          <button 
+            onClick={() => {
+              if (activeVoiceChannel === roomName) {
+                setActiveVoiceChannel(null);
+                setShowVoiceStage(false);
+              } else {
+                setActiveVoiceChannel(roomName);
+                setShowVoiceStage(false); 
+              }
+            }}
+            className={`p-2 rounded-md active:scale-95 transition-all ${activeVoiceChannel === roomName ? 'text-red-400  hover:text-red-500' : 'text-muted hover:text-main '}`}
+            title={activeVoiceChannel === roomName ? "Disconnect Call" : "Start Voice Call"}
+          >
+            {activeVoiceChannel === roomName ? <PhoneOff className="w-6 h-6" /> : <Phone className="w-6 h-6" />}
           </button>
         )}
       </header>
+        
+        <div className="flex-1 flex flex-col relative min-h-0 overflow-hidden">
+        
+        {/* PRIVATE SPLIT STAGE */}
+        {isDmMode && activeVoiceChannel === roomName && !showVoiceStage && connectionState === ConnectionState.Connected && (
+          <PrivateStage
+            user={user}
+            currentProfile={currentProfile}
+            dmTarget={dmTarget}
+            voiceAnimation={voiceAnimation}
+            isMuted={isMuted}
+            isDeafened={isDeafened}
+            isScreenSharing={isScreenSharing}
+            activeScreenShareId={activeScreenShareId}
+            onMuteToggle={onMuteToggle}
+            onDeafenToggle={onDeafenToggle}
+            onScreenShareToggle={onScreenShareToggle}
+            setShowVoiceStage={setShowVoiceStage}
+            onHangUp={() => setActiveVoiceChannel(null)}
+          />
+        )}
 
-      <div className="flex-1 relative flex flex-col min-h-0 overflow-hidden">
-        <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-0 pointer-events-none z-0' : 'opacity-100 z-10'}`}>
+        {/* CHAT AREA */}
+        <div className="flex-1 relative flex flex-col min-h-0 overflow-hidden">
+          <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-0 pointer-events-none z-0' : 'opacity-100 z-10'}`}>
           {forceEmptyState ? (
             <div className="flex-1 flex flex-col items-center justify-center text-muted">
               <MessageSquare className="w-16 h-16 mb-4 opacity-20" />
@@ -282,10 +349,11 @@ export function ChatArea({
               </div>
             </>
           )}
+          </div>
         </div>
         
         {isActive && (
-          <div className={`absolute inset-0 flex flex-col transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none z-0'}`}>
+          <div className={`absolute inset-0 z-50 flex flex-col bg-app transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-100' : 'opacity-0 pointer-events-none z-0'}`}>
             {activeVoiceChannel && connectionState !== ConnectionState.Connected ? (
               <div className="flex-1 flex flex-col items-center justify-center text-muted bg-app">
                 <Loader2 className="w-10 h-10 animate-spin mb-4 text-accent" />

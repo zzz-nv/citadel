@@ -1,9 +1,10 @@
 "use client";
 
-import { useTracks, VideoTrack, isTrackReference, useIsSpeaking, TrackReferenceOrPlaceholder } from "@livekit/components-react";
-import { Track } from "livekit-client";
+import { useTracks, VideoTrack, isTrackReference, useLocalParticipant, TrackReferenceOrPlaceholder } from "@livekit/components-react";
+import { LocalAudioTrack, Track } from "livekit-client";
 import { MonitorUp, Loader2, Maximize2, Minimize2, PictureInPicture } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import { useMediaStreamVolume } from "@/hooks/useMediaStreamVolume";
 
 export function VoiceStage({ 
   channelName, 
@@ -187,46 +188,74 @@ export function VoiceStage({
 }
 
 function ParticipantTile({ trackRef, voiceAnimation, globalUsers }: { trackRef: TrackReferenceOrPlaceholder, voiceAnimation: string, globalUsers: any[] }) {
-  const isSpeaking = useIsSpeaking(trackRef.participant);
-  
+  const isLocal = trackRef.participant.isLocal;
+  const [processedTrack, setProcessedTrack] = useState<MediaStreamTrack | null>(null);
+
+  useEffect(() => {
+    if (!isLocal) return;
+    let cancelled = false;
+    const poll = () => {
+      if (cancelled) return;
+      const micTrack = trackRef.participant.getTrackPublication(Track.Source.Microphone)?.track as LocalAudioTrack | undefined;
+      const processed = micTrack?.getProcessor()?.processedTrack ?? null;
+      setProcessedTrack(prev => (prev === processed ? prev : processed));
+      setTimeout(poll, 150);
+    };
+    poll();
+    return () => { cancelled = true; };
+  }, [isLocal, trackRef.participant]);
+
+  const streamTrack = isLocal
+    ? processedTrack
+    : (trackRef.participant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack ?? null);
+
+  const volume = useMediaStreamVolume(streamTrack);
+  const isSpeaking = volume > 0.04;
+  const showRing = isSpeaking && voiceAnimation === "ring";
+
   const profile = globalUsers?.find(u => u.username === trackRef.participant.identity || u.user_id === trackRef.participant.identity);
   
   const avatarUrl = profile?.avatar_url;
   const displayName = profile?.display_name || trackRef.participant.name || trackRef.participant.identity || "User";
   const avatarColor = profile?.avatar_color || 'bg-accent';
 
-  const showRing = isSpeaking && voiceAnimation === "ring";
+  let nameContent: React.ReactNode = displayName;
+  let nameClasses = "transition-all duration-75 origin-left inline-block truncate w-full text-center ";
+  
+  if (isSpeaking) {
+    if (voiceAnimation === "wave") {
+      nameContent = <span className="animate-wave">{displayName}</span>;
+    } else if (voiceAnimation === "glow") {
+      nameClasses += "text-glow-green font-bold";
+    } else if (voiceAnimation === "grow") {
+      nameClasses += "scale-110 font-bold text-accent";
+    }
+  }
 
   return (
     <div className="min-w-[160px] bg-sidebar rounded-xl border border-subtle flex flex-col items-center justify-center p-3 relative">
       
-      {/* Avatar Container */}
       <div 
         className={`w-14 h-14 rounded-full mb-2 relative transition-all duration-100 ease-out flex items-center justify-center text-xl font-bold text-white ${avatarColor} ${
           showRing ? 'ring-4 ring-green-500 ring-offset-2 ring-offset-sidebar scale-110' : 'ring-0 scale-100'
         }`}
       >
-        
-        {/* 1. The Letter (Always rendered underneath) */}
         <span className="z-0">{displayName[0].toUpperCase()}</span>
 
-        {/* 2. The Image (Absolute, covers the letter, dominant) */}
         {avatarUrl && (
           <img 
             src={avatarUrl} 
             alt="Avatar" 
             className="absolute inset-0 w-full h-full object-cover rounded-full z-10 bg-sidebar" 
             onError={(e) => { 
-              // If the image link is broken, hide it so the letter shows
               e.currentTarget.style.display = 'none'; 
             }} 
           />
         )}
-        
       </div>
 
-      <span className="text-sm text-main font-medium truncate w-full text-center">
-        {displayName}
+      <span className={`text-sm text-main font-medium ${nameClasses}`}>
+        {nameContent}
       </span>
     </div>
   );
