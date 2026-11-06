@@ -24,6 +24,7 @@ export function VoiceRoom({
   selectedOutputId,
   onConnectionStateChange,
   onLocalParticipantChange,
+  playSound,
   children,
 }: {
   roomName: string;
@@ -33,6 +34,7 @@ export function VoiceRoom({
   selectedOutputId: string;
   onConnectionStateChange: (state: ConnectionState) => void;
   onLocalParticipantChange: (p: LocalParticipant | null) => void;
+  playSound: (sound: string) => void;
   children: React.ReactNode;
 }) {
   const [token, setToken] = useState<string | null>(null);
@@ -80,13 +82,14 @@ export function VoiceRoom({
         options={{
           audioCaptureDefaults: {
             autoGainControl: true,
-            noiseSuppression: true,
             echoCancellation: true,
+           
           }
         }}
       >
         <RoomAudioRenderer volume={isDeafened ? 0 : 1} />
         <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
+        <VoiceEventObserver playSound={playSound} />
         <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
         <OutputDeviceController selectedOutputId={selectedOutputId} />
         <KrispController />
@@ -130,6 +133,9 @@ function KrispController() {
 
     const attach = async () => {
       if (cancelled) return;
+
+      //tiny delay to let the AudioContext settle
+      await new Promise(resolve => setTimeout(resolve, 300));
 
       const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track as
         | LocalAudioTrack
@@ -197,17 +203,19 @@ function ParticipantBridge({
 }) {
   const { localParticipant } = useLocalParticipant();
   const room = useRoomContext();
+  const connectionState = useConnectionState(); 
 
   useEffect(() => {
     onParticipantChange(localParticipant);
     return () => onParticipantChange(null);
   }, [localParticipant, onParticipantChange]);
 
-  useEffect(() => {
+    useEffect(() => {
     if (!room || !selectedInputId) return;
     (async () => {
       try {
-        await (room as any).switchActiveDevice("audioinput", selectedInputId, true);
+        // Switch device and apply it to the track, but keep it muted
+        await (room as any).switchActiveDevice("audioinput", selectedInputId, false);
       } catch (e) {
         console.warn("Failed to switch input device", e);
       }
@@ -227,6 +235,27 @@ function ConnectionObserver({
   useEffect(() => {
     onConnectionStateChange(state);
   }, [state, onConnectionStateChange]);
+
+  return null;
+}
+
+function VoiceEventObserver({ playSound }: { playSound: (sound: string) => void }) {
+  const room = useRoomContext();
+
+  useEffect(() => {
+    if (!room) return;
+
+    const handleParticipantConnected = () => playSound('join');
+    const handleParticipantDisconnected = () => playSound('leave');
+
+    room.on(RoomEvent.ParticipantConnected, handleParticipantConnected);
+    room.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
+
+    return () => {
+      room.off(RoomEvent.ParticipantConnected, handleParticipantConnected);
+      room.off(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
+    };
+  }, [room, playSound]);
 
   return null;
 }

@@ -36,6 +36,18 @@ export function AppShell({ user }: { user: any }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+
+    const playSound = (soundName: string) => {
+    try {
+      const audio = new Audio(`/sounds/${soundName}.mp3`);
+      audio.volume = 0.5; 
+      audio.play().catch(() => {
+        
+      });
+    } catch (err) {
+     
+    }
+  }
   
   const [voiceAnimation, setVoiceAnimation] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -218,6 +230,21 @@ export function AppShell({ user }: { user: any }) {
 
   const profilePopoutRef = useRef<HTMLDivElement>(null);
   const channelMenuRef = useRef<HTMLDivElement>(null);
+  const prevConnectionState = useRef(connectionState);
+
+  useEffect(() => {
+    // Play join sound when transitioning to Connected
+    if (connectionState === ConnectionState.Connected && prevConnectionState.current !== ConnectionState.Connected) {
+      playSound('join');
+    }
+    // Play leave sound when transitioning away from Connected to Disconnected
+    else if (connectionState === ConnectionState.Disconnected && prevConnectionState.current === ConnectionState.Connected) {
+      playSound('leave');
+    }
+    
+    // Save the current state for the next render
+    prevConnectionState.current = connectionState;
+  }, [connectionState]);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -329,8 +356,13 @@ export function AppShell({ user }: { user: any }) {
     });
   };
 
-  const handleMuteToggle = () => {
+   const handleMuteToggle = () => {
     const newMuted = !isMuted;
+    
+    
+    if (newMuted) playSound('toggle-off');
+    else playSound('toggle-on');
+
     setIsMuted(newMuted);
     localStorage.setItem('citadel_muted', String(newMuted)); 
     if (isDeafened) setIsDeafened(false);
@@ -339,8 +371,12 @@ export function AppShell({ user }: { user: any }) {
     }
   };
 
-  const handleDeafenToggle = () => {
+   const handleDeafenToggle = () => {
     const newDeafened = !isDeafened;
+    
+    if (newDeafened) playSound('toggle-off');
+    else playSound('toggle-on');
+
     if (newDeafened) {
       setMuteStateBeforeDeafen(isMuted);
       setIsMuted(true);
@@ -468,6 +504,7 @@ export function AppShell({ user }: { user: any }) {
       selectedOutputId={selectedOutputId}
       onConnectionStateChange={setConnectionState}
       onLocalParticipantChange={(p) => { localParticipantRef.current = p; }}
+      playSound={playSound}
     >
       <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative">
         
