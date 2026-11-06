@@ -77,7 +77,7 @@ export function VoiceRoom({
         token={token || ""}
         serverUrl={serverUrl}
         connect={!!token}
-        audio={!isMuted}
+        audio={true} // Pre-warm the mic hardware on join
         video={false}
         options={{
           audioCaptureDefaults: {
@@ -88,6 +88,7 @@ export function VoiceRoom({
         }}
       >
         <RoomAudioRenderer volume={isDeafened ? 0 : 1} />
+        <MicInitializer isMuted={isMuted} />
         <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
         <VoiceEventObserver playSound={playSound} />
         <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
@@ -256,6 +257,23 @@ function VoiceEventObserver({ playSound }: { playSound: (sound: string) => void 
       room.off(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
     };
   }, [room, playSound]);
+
+  return null;
+}
+
+
+function MicInitializer({ isMuted }: { isMuted: boolean }) {
+  const connectionState = useConnectionState();
+  const { localParticipant } = useLocalParticipant();
+
+  useEffect(() => {
+    if (connectionState === ConnectionState.Connected && localParticipant) {
+      // If the user joined muted, immediately mute the pre warmed track
+      if (isMuted && localParticipant.isMicrophoneEnabled) {
+        localParticipant.setMicrophoneEnabled(false).catch(console.error);
+      }
+    }
+  }, [connectionState, localParticipant, isMuted]);
 
   return null;
 }

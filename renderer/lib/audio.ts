@@ -1,0 +1,38 @@
+let audioCtx: AudioContext | null = null;
+const buffers = new Map<string, AudioBuffer>();
+
+export const initAudio = () => {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ latencyHint: "interactive" });
+  }
+};
+
+export const preloadSound = async (name: string) => {
+  if (!audioCtx) initAudio();
+  if (buffers.has(name) || !audioCtx) return;
+
+  try {
+    const res = await fetch(`/sounds/${name}.mp3`);
+    const arrayBuffer = await res.arrayBuffer();
+    const buffer = await audioCtx.decodeAudioData(arrayBuffer);
+    buffers.set(name, buffer);
+  } catch (e) {
+    console.error(`Failed to load sound: ${name}`, e);
+  }
+};
+
+export const playSound = (name: string, volume = 0.5) => {
+  if (!audioCtx || !buffers.has(name)) return;
+  
+  // Resume context if suspended 
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const source = audioCtx.createBufferSource();
+  source.buffer = buffers.get(name)!;
+  
+  const gainNode = audioCtx.createGain();
+  gainNode.gain.value = volume;
+  
+  source.connect(gainNode).connect(audioCtx.destination);
+  source.start(0);
+};

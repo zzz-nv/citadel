@@ -18,6 +18,8 @@ import { ChatArea } from "@/components/ChatArea";
 
 import { useGlobalPresence } from "@/hooks/useGlobalPresence";
 import { clearRoomCache } from "@/hooks/useRoomMessages";
+import { initAudio, preloadSound, playSound } from "@/lib/audio"
+
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
 
@@ -37,17 +39,7 @@ export function AppShell({ user }: { user: any }) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-    const playSound = (soundName: string) => {
-    try {
-      const audio = new Audio(`/sounds/${soundName}.mp3`);
-      audio.volume = 0.5; 
-      audio.play().catch(() => {
-        
-      });
-    } catch (err) {
-     
-    }
-  }
+    
   
   const [voiceAnimation, setVoiceAnimation] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -134,6 +126,9 @@ export function AppShell({ user }: { user: any }) {
 
   useEffect(() => {
     setMounted(true);
+    // Initialize audio context and preload all UI sounds
+    initAudio();
+    ['join', 'leave', 'toggle-on', 'toggle-off'].forEach(preloadSound);
   }, []);
 
   useEffect(() => {
@@ -246,6 +241,17 @@ export function AppShell({ user }: { user: any }) {
     prevConnectionState.current = connectionState;
   }, [connectionState]);
 
+
+ 
+
+
+
+
+
+
+
+
+
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -356,9 +362,8 @@ export function AppShell({ user }: { user: any }) {
     });
   };
 
-   const handleMuteToggle = () => {
+  const handleMuteToggle = () => {
     const newMuted = !isMuted;
-    
     
     if (newMuted) playSound('toggle-off');
     else playSound('toggle-on');
@@ -366,7 +371,9 @@ export function AppShell({ user }: { user: any }) {
     setIsMuted(newMuted);
     localStorage.setItem('citadel_muted', String(newMuted)); 
     if (isDeafened) setIsDeafened(false);
-    if (localParticipantRef.current) {
+    
+    // Only talk to LiveKit if we are actually connected
+    if (localParticipantRef.current && connectionState === ConnectionState.Connected) {
       localParticipantRef.current.setMicrophoneEnabled(!newMuted).catch(console.error);
     }
   };
@@ -381,13 +388,13 @@ export function AppShell({ user }: { user: any }) {
       setMuteStateBeforeDeafen(isMuted);
       setIsMuted(true);
       setIsDeafened(true);
-      if (localParticipantRef.current) {
+      if (localParticipantRef.current && connectionState === ConnectionState.Connected) {
         localParticipantRef.current.setMicrophoneEnabled(false).catch(console.error);
       }
     } else {
       setIsMuted(muteStateBeforeDeafen);
       setIsDeafened(false);
-      if (localParticipantRef.current) {
+      if (localParticipantRef.current && connectionState === ConnectionState.Connected) {
         localParticipantRef.current.setMicrophoneEnabled(!muteStateBeforeDeafen).catch(console.error);
       }
     }
