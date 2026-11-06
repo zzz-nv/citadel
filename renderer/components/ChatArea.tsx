@@ -34,6 +34,7 @@ type ChatAreaProps = {
   isMuted: boolean;
   isDeafened: boolean;
   isScreenSharing: boolean;
+  unreadRooms: Record<string, string>;
   onMuteToggle: () => void;
   onDeafenToggle: () => void;
   onScreenShareToggle: () => void;
@@ -43,7 +44,7 @@ export function ChatArea({
   roomName, isDmMode, isActive, forceEmptyState, user, channels, setActiveView, allUsers,
   showVoiceStage, setShowVoiceStage, activeVoiceChannel, setActiveVoiceChannel, activeScreenShareId,
   currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
-  isMuted, isDeafened, isScreenSharing, onMuteToggle, onDeafenToggle, onScreenShareToggle
+  isMuted, isDeafened, isScreenSharing, unreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle
 }: ChatAreaProps) {
   const { messages, loading, sendMessage } = useRoomMessages(roomName, user);
   const [inputText, setInputText] = useState("");
@@ -51,15 +52,40 @@ export function ChatArea({
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const isAtBottomRef = useRef(true);
+  const prevRoomRef = useRef(roomName);
+  const unreadLineRef = useRef<HTMLDivElement>(null);
 
   const dmTargetId = isDmMode && roomName ? roomName.split(':').find(id => id !== 'dm' && id !== user.id) : null;
   const dmTarget = dmTargetId ? allUsers.find(u => u.id === dmTargetId) : null;
   const dmStatus = dmTargetId ? globalUsers.find(u => u.user_id === dmTargetId)?.status || 'offline' : 'offline';
 
-  useLayoutEffect(() => {
-    if (loading || !isActive) return;
-    messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
-  }, [messages, roomName, loading, isActive]);
+    useLayoutEffect(() => {
+    if (loading || !isActive || messages.length === 0) return;
+
+    // 1. If we have an unread line rendered, scroll the container manually
+    if (unreadRooms[roomName] && unreadLineRef.current && scrollContainerRef.current) {
+      const container = scrollContainerRef.current;
+      const line = unreadLineRef.current;
+      
+      const scrollTarget = line.offsetTop - (container.clientHeight / 2) + (line.clientHeight / 2);
+      container.scrollTop = Math.max(0, scrollTarget);
+      
+      isAtBottomRef.current = false;
+      prevRoomRef.current = roomName;
+      return;
+    }
+
+    // 2. Standard behavior (no unread messages)
+    if (prevRoomRef.current !== roomName) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+      prevRoomRef.current = roomName;
+      isAtBottomRef.current = true;
+    } else if (isAtBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+    }
+  }, [messages, roomName, loading, isActive, unreadRooms]);
 
   const handleSendMessage = async () => {
     if (!inputText.trim() && !pendingImageUrl) return;
@@ -248,69 +274,95 @@ export function ChatArea({
                   <p className="text-xl">Welcome to the beginning of # {roomName}</p>
                 </div>
               ) : (
-                <div className="flex-1 overflow-y-auto p-6 space-y-4">
-                  {messages.map((msg) => {
+                <div 
+                  ref={scrollContainerRef}
+                  onScroll={(e) => {
+                    const target = e.currentTarget;
+                    // Check if we are within 50px of the bottom
+                    isAtBottomRef.current = target.scrollHeight - target.scrollTop - target.clientHeight < 50;
+                  }}
+                  className="flex-1 overflow-y-auto p-6 space-y-4"
+                >
+                    {messages.map((msg, index) => {
                     const msgUsername = msg.profiles?.display_name || msg.profiles?.username || "User";
                     const msgColor = msg.profiles?.avatar_color || "bg-accent";
                     const msgAvatar = msg.profiles?.avatar_url;
                     const time = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    
+                    // Find the exact message that is the first one after the unread timestamp
+                    const unreadTime = unreadRooms[roomName];
+                    const isFirstUnread = unreadTime && new Date(msg.created_at) >= new Date(unreadTime);
+                    const isActuallyFirst = isFirstUnread && (index === 0 || new Date(messages[index - 1].created_at) < new Date(unreadTime));
+
                     return (
-                      <div key={msg.id} className="flex items-start space-x-4 min-w-0">
-                        <div 
-                          onMouseDown={(e) => {
-                            e.stopPropagation();
-                            openProfile({
-                              id: msg.user_id,
-                              username: msg.profiles?.username || 'User',
-                              display_name: msg.profiles?.display_name || null,
-                              avatar_url: msg.profiles?.avatar_url || null,
-                              avatar_color: msg.profiles?.avatar_color || 'bg-accent',
-                            }, e, 'chat');
-                          }}
-                          className={`w-12 h-12 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-base font-bold text-white overflow-hidden cursor-pointer hover:opacity-90 transition-opacity`}>
-                          {msgAvatar ? (
-                            <img src={msgAvatar} alt="Avatar" className="w-full h-full object-cover" />
-                          ) : (
-                            msgUsername[0].toUpperCase()
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline space-x-2">
-                            <span 
-                              onMouseDown={(e) => {
-                                e.stopPropagation();
-                                openProfile({
-                                  id: msg.user_id,
-                                  username: msg.profiles?.username || 'User',
-                                  display_name: msg.profiles?.display_name || null,
-                                  avatar_url: msg.profiles?.avatar_url || null,
-                                  avatar_color: msg.profiles?.avatar_color || 'bg-accent',
-                                }, e, 'chat');
-                              }}
-                              className="font-semibold text-[17px] text-main cursor-pointer hover:underline"
-                            >{msgUsername}</span>
-                            <span className="text-xs text-muted flex-shrink-0">{time}</span>
+                      <div key={msg.id} className="flex flex-col min-w-0 w-full">
+                        {isActuallyFirst && (
+                          <div ref={unreadLineRef} className="flex items-center w-full py-4">
+                            <div className="flex-1 h-px bg-red-500"></div>
+                            <span className="px-4 text-xs font-bold text-red-500 uppercase tracking-wider">New Messages</span>
+                            <div className="flex-1 h-px bg-red-500"></div>
+                          </div>
+                        )}
+                        
+                        <div className="flex items-start space-x-4 min-w-0">
+                          <div 
+                            onMouseDown={(e) => {
+                              e.stopPropagation();
+                              openProfile({
+                                id: msg.user_id,
+                                username: msg.profiles?.username || 'User',
+                                display_name: msg.profiles?.display_name || null,
+                                avatar_url: msg.profiles?.avatar_url || null,
+                                avatar_color: msg.profiles?.avatar_color || 'bg-accent',
+                              }, e, 'chat');
+                            }}
+                            className={`w-12 h-12 rounded-full ${msgColor} flex-shrink-0 flex items-center justify-center text-base font-bold text-white overflow-hidden cursor-pointer hover:opacity-90 transition-opacity`}>
+                            {msgAvatar ? (
+                              <img src={msgAvatar} alt="Avatar" className="w-full h-full object-cover" />
+                            ) : (
+                              msgUsername[0].toUpperCase()
+                            )}
                           </div>
                           
-                          {msg.content && (
-                            <p className="text-main/90 mt-1 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
-                          )}
-
-                          {msg.attachment_url && msg.attachment_type === 'image' && (
-                            <div className="mt-2">
-                              <img 
-                                src={msg.attachment_url} 
-                                alt="Attachment" 
-                                className="max-w-[450px] max-h-[350px] rounded-lg border border-subtle object-contain" 
-                              />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline space-x-2">
+                              <span 
+                                onMouseDown={(e) => {
+                                  e.stopPropagation();
+                                  openProfile({
+                                    id: msg.user_id,
+                                    username: msg.profiles?.username || 'User',
+                                    display_name: msg.profiles?.display_name || null,
+                                    avatar_url: msg.profiles?.avatar_url || null,
+                                    avatar_color: msg.profiles?.avatar_color || 'bg-accent',
+                                  }, e, 'chat');
+                                }}
+                                className="font-semibold text-[17px] text-main cursor-pointer hover:underline"
+                              >{msgUsername}</span>
+                              <span className="text-xs text-muted flex-shrink-0">{time}</span>
                             </div>
-                          )}
+                            
+                            {msg.content && (
+                              <p className="text-main/90 mt-1 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                            )}
+
+                            {msg.attachment_url && msg.attachment_type === 'image' && (
+                              <div className="mt-2">
+                                <img 
+                                  src={msg.attachment_url} 
+                                  alt="Attachment" 
+                                  className="max-w-[450px] max-h-[350px] rounded-lg border border-subtle object-contain" 
+                                />
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
                   })}
                   <div ref={messagesEndRef} />
                 </div>
+                
               )}
               <div className="p-6 pt-2 flex-shrink-0">
                 {pendingImageUrl && (

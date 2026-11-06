@@ -56,13 +56,27 @@ export function AppShell({ user }: { user: any }) {
   });
 
   const [channels, setChannels] = useState<Channel[]>([]);
+
+  
+    const [unreadRooms, setUnreadRooms] = useState<Record<string, string>>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('citadel_unread_v5'); // Bumped to v5 to wipe old data
+      return saved ? JSON.parse(saved) : {};
+    }
+    return {};
+  });
+
+  // Save to localStorage whenever it changes
+  useEffect(() => {
+    localStorage.setItem('citadel_unread_v5', JSON.stringify(unreadRooms));
+  }, [unreadRooms]);
   
   // The Active View & The Memory (Keep-Alive) State
   const [activeView, setActiveView] = useState({ type: 'text', name: '' });
   const isDmMode = activeView.type === 'dms' || activeView.type === 'dm';
   
   const [lastServerRoom, setLastServerRoom] = useState("");
-  const [lastDmRoom, setLastDmRoom] = useState("dms"); // Default to the DM list
+  const [lastDmRoom, setLastDmRoom] = useState("dms"); 
 
   useEffect(() => {
     if (activeView.type === 'text' && activeView.name) setLastServerRoom(activeView.name);
@@ -225,6 +239,52 @@ export function AppShell({ user }: { user: any }) {
 
   const profilePopoutRef = useRef<HTMLDivElement>(null);
   const channelMenuRef = useRef<HTMLDivElement>(null);
+
+  // Keep track of the active view without triggering re renders in the listener
+  const activeViewRef = useRef(activeView);
+  activeViewRef.current = activeView;
+
+  // Clear unread status when you LEAVE a room
+  const prevActiveViewRef = useRef(activeView.name);
+  useEffect(() => {
+    if (prevActiveViewRef.current && prevActiveViewRef.current !== activeView.name) {
+      setUnreadRooms(prev => {
+        if (!prev[prevActiveViewRef.current]) return prev;
+        const next = { ...prev };
+        delete next[prevActiveViewRef.current];
+        return next;
+      });
+    }
+    prevActiveViewRef.current = activeView.name;
+  }, [activeView.name]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('global_unread_messages')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'messages' },
+        (payload) => {
+          const newMsg = payload.new;
+          
+          
+         
+          
+          if (activeViewRef.current.name === newMsg.room_id) return;
+          
+          if (newMsg.attachment_type === 'system_call') return;
+
+            setUnreadRooms(prev => {
+            if (prev[newMsg.room_id]) return prev;
+            // Store the timestamp 
+            return { ...prev, [newMsg.room_id]: newMsg.created_at };
+          });
+        }
+      )
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user.id]);
   const prevConnectionState = useRef(connectionState);
 
   useEffect(() => {
@@ -533,7 +593,10 @@ export function AppShell({ user }: { user: any }) {
                 {channels.filter(c => c.type === 'text').map(channel => (
                   <li key={channel.id} className="min-w-0">
                     <div
-                      onClick={() => { setActiveView({ type: 'text', name: channel.name }); setShowVoiceStage(false); }}
+                      onClick={() => { 
+                        setActiveView({ type: 'text', name: channel.name }); 
+                        setShowVoiceStage(false);
+                      }}
                       onContextMenu={(e) => {
                         e.preventDefault();
                         setChannelMenu({ channel, x: e.clientX, y: e.clientY });
@@ -542,6 +605,9 @@ export function AppShell({ user }: { user: any }) {
                     >
                       <Hash className="w-6 h-6 mr-4 text-muted flex-shrink-0" />
                       <span className="truncate flex-1">{channel.name}</span>
+                      {unreadRooms[channel.name] && activeView.name !== channel.name && (
+                        <div className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0" />
+                      )}
                     </div>
                   </li>
                 ))}
@@ -631,7 +697,9 @@ export function AppShell({ user }: { user: any }) {
                   return (
                     <li key={u.id} className="w-full">
                       <div 
-                        onClick={() => handleStartDM(u)}
+                        onClick={() => {
+                          handleStartDM(u);
+                        }}
                         className={`flex items-center gap-4 w-full px-3 py-3 rounded-md cursor-pointer ${isActiveDM ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
                       >
                         <div className="relative flex-shrink-0">
@@ -643,6 +711,11 @@ export function AppShell({ user }: { user: any }) {
                           }`} />
                         </div>
                         <div className="truncate flex-1 font-medium text-lg tracking-wide text-main">{u.display_name || u.username}</div>
+                        {(() => {
+                          const ids = [user.id, u.id].sort();
+                          const roomId = `dm:${ids[0]}:${ids[1]}`;
+                          return (unreadRooms[roomId] && activeView.name !== roomId) ? <div className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0" /> : null;
+                        })()}
                       </div>
                     </li>
                   );
@@ -739,6 +812,7 @@ export function AppShell({ user }: { user: any }) {
                 onMuteToggle={handleMuteToggle}
                 onDeafenToggle={handleDeafenToggle}
                 onScreenShareToggle={handleScreenShareToggle}
+                unreadRooms={unreadRooms}
               />
             </div>
           </Activity>
@@ -772,6 +846,7 @@ export function AppShell({ user }: { user: any }) {
                 onMuteToggle={handleMuteToggle}
                 onDeafenToggle={handleDeafenToggle}
                 onScreenShareToggle={handleScreenShareToggle}
+                unreadRooms={unreadRooms}
               />
             </div>
           </Activity>
