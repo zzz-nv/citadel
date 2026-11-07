@@ -7,7 +7,7 @@ import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
   MessageSquare, PhoneOff, Trash2, AlertTriangle,
   LogOut, Plus, X, Loader2, MonitorUp,
-  User, Palette, Bell, Info, Search,Monitor, AppWindow
+  User, Palette, Bell, Info, Search, Monitor, AppWindow, Terminal, RotateCw
 } from 'lucide-react';
 import { ConnectionState, LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
@@ -32,6 +32,7 @@ const SETTINGS_INDEX = [
   { name: "Input Device", tab: "voice", keywords: "microphone mic audio" },
   { name: "Output Device", tab: "voice", keywords: "speaker headphones audio" },
   { name: "Notifications", tab: "notifications", keywords: "ping sounds alerts" },
+  { name: "Developer", tab: "developer", keywords: "cache restart reload clear developer" },
 ];
 
 export function AppShell({ user }: { user: any }) {
@@ -117,7 +118,7 @@ export function AppShell({ user }: { user: any }) {
   const localParticipantRef = useRef<LocalParticipant | null>(null);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "voice" | "notifications" | "about">("account");
+  const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "voice" | "notifications" | "developer" | "about">("account");
   const [settingsSearch, setSettingsSearch] = useState("");
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
   
@@ -1026,6 +1027,9 @@ export function AppShell({ user }: { user: any }) {
                        <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                         <Bell className="w-5 h-5" /> Notifications
                       </button>
+                       <button onClick={() => setSettingsTab("developer")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "developer" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                        <Terminal className="w-5 h-5" /> Developer
+                      </button>
                        <button onClick={() => setSettingsTab("about")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "about" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                         <Info className="w-5 h-5" /> About
                       </button>
@@ -1074,7 +1078,7 @@ export function AppShell({ user }: { user: any }) {
                   Close
                 </button>
                 
-                <div className="flex-1 overflow-y-auto p-10 pr-16">
+                <div className="flex-1 overflow-y-auto p-10 pr-12">
                   
                   {settingsTab === "account" && (
                     <>
@@ -1096,7 +1100,7 @@ export function AppShell({ user }: { user: any }) {
                           </label>
                           {isUploading && <span className="text-xs text-accent animate-pulse">Uploading...</span>}
                         </div>
-                        <div className="flex-1 space-y-6 max-w-md">
+                        <div className="flex-1 space-y-6 max-w-xl">
                           <div>
                             <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Display Name</label>
                             <input type="text" value={settingsDisplayName} onChange={(e) => setSettingsDisplayName(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base" placeholder={username} />
@@ -1117,7 +1121,7 @@ export function AppShell({ user }: { user: any }) {
                     <>
                       <h3 className="text-2xl font-semibold text-main mb-8">Appearance</h3>
                       
-                      <div className="space-y-10 max-w-lg">
+                      <div className="space-y-10 max-w-xl">
                         <div>
                           <h4 className="text-lg font-medium text-main mb-4">Theme</h4>
                           {mounted && (
@@ -1230,7 +1234,7 @@ export function AppShell({ user }: { user: any }) {
                   {settingsTab === "voice" && (
                     <>
                       <h3 className="text-2xl font-semibold text-main mb-8">Voice & Video</h3>
-                      <div className="space-y-6 max-w-md">
+                      <div className="space-y-6 max-w-xl">
                         <div>
                           <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
                           <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
@@ -1255,29 +1259,38 @@ export function AppShell({ user }: { user: any }) {
                     </>
                   )}
 
-                  {settingsTab === "about" && (
+                  {settingsTab === "developer" && (
                     <>
-                      <h3 className="text-2xl font-semibold text-main mb-8">About</h3>
-                      <div className="text-muted text-base leading-relaxed mb-10">Citadel Version 1.0<br/>Built with Next.js, LiveKit, and Supabase.</div>
+                      <h3 className="text-2xl font-semibold text-main mb-8">Developer Options</h3>
+                      <p className="text-sm text-muted mb-8">Use these tools to reset your local session or test the app's startup sequence.</p>
                       
-                      <div className="border-t border-subtle pt-8">
-                        <h4 className="text-lg font-medium text-main mb-2">Developer Options</h4>
-                        <p className="text-sm text-muted mb-4">Use this if the app is feeling buggy, messages are out of sync, or you need a hard reset.</p>
+                      <div className="flex flex-col gap-4 max-w-xl">
+                        <button 
+                          onClick={() => {
+                            window.location.reload();
+                          }}
+                          className="bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-blue-500/20 flex items-center justify-center gap-2"
+                        >
+                          <RotateCw className="w-5 h-5" /> Restart App
+                        </button>
+
                         <button 
                           onClick={() => {
                             clearAllRoomCaches();
-                            Object.keys(localStorage).forEach(key => {
-                              if (key.startsWith('citadel_')) localStorage.removeItem(key);
-                            });
-                            window.location.reload();
+                            localStorage.clear();
+                            setTimeout(() => {
+                              window.location.reload();
+                            }, 100);
                           }}
-                          className="bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-2.5 px-6 rounded-lg transition-all duration-75 border border-red-500/20"
+                          className="bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
                         >
-                          Clear Local Cache & Reload
+                          <Trash2 className="w-5 h-5" /> Clear Cache & Reload
                         </button>
                       </div>
                     </>
                   )}
+
+                    
 
                 </div>
               </div>
