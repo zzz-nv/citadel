@@ -3,6 +3,7 @@ import { app, ipcMain, session, desktopCapturer } from 'electron'
 import serve from 'electron-serve'
 import { createWindow } from './helpers'
 
+
 const isProd = process.env.NODE_ENV === 'production'
 
 if (isProd) {
@@ -15,6 +16,9 @@ if (isProd) {
 
 // Fix for Windows 11 silent GPU crashes.
 app.disableHardwareAcceleration()
+
+// Allow UI sounds to play before the user interacts with the window.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
 ;(async () => {
   try {
@@ -59,13 +63,16 @@ app.disableHardwareAcceleration()
         })
     })
 
-    const mainWindow = createWindow('main', {
+     const mainWindow = createWindow('main', {
       width: 1000,
       height: 600,
       webPreferences: {
         preload: path.join(__dirname, 'preload.js')
       }
     })
+
+    
+    mainWindow.removeMenu();
 
      // Block all refresh shortcuts
     mainWindow.webContents.on('before-input-event', (event, input) => {
@@ -100,7 +107,7 @@ app.disableHardwareAcceleration()
     }
   } catch (error) {
     console.error('🔴 FATAL STARTUP ERROR:', error)
-    process.stdin.resume() 
+    app.quit()
   }
 })()
 
