@@ -38,6 +38,7 @@ export function AppShell({ user }: { user: any }) {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [isAppReady, setIsAppReady] = useState(false);
 
     
   
@@ -194,6 +195,32 @@ export function AppShell({ user }: { user: any }) {
     fetchChannels();
   }, []);
 
+  // Native Splash Screen Pre-fetching
+  useEffect(() => {
+    if (channels.length === 0 || allUsers.length === 0 || isAppReady) return;
+
+    const prefetchEverything = async () => {
+      try {
+        // 1. Prefetch text channels
+        for (const channel of channels.filter(c => c.type === 'text')) {
+          await prefetchRoomMessages(channel.name);
+        }
+        // 2. Prefetch DMs
+        for (const u of allUsers.filter(u => u.id !== user.id)) {
+          const ids = [user.id, u.id].sort();
+          await prefetchRoomMessages(`dm:${ids[0]}:${ids[1]}`);
+        }
+      } catch (err) {
+        console.error("Prefetch failed", err);
+      } finally {
+        // Even if prefetch fails, open the app after a max 15 second delay
+        setTimeout(() => setIsAppReady(true), 1500); 
+      }
+    };
+
+    prefetchEverything();
+  }, [channels, allUsers, user.id, isAppReady]);
+
   useEffect(() => {
     const fetchMyProfile = async () => {
       const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
@@ -259,6 +286,8 @@ export function AppShell({ user }: { user: any }) {
   }, [activeView.name]);
 
   useEffect(() => {
+    if (!isAppReady) return; 
+
     const channel = supabase
       .channel('global_unread_messages')
       .on(
@@ -561,6 +590,20 @@ export function AppShell({ user }: { user: any }) {
     await supabase.auth.signOut();
     router.push("/login");
   };
+
+  if (!isAppReady) {
+    return (
+      <div className="flex h-screen w-full bg-app items-center justify-center flex-col gap-6">
+        <div className="text-5xl font-splash font-bold text-main tracking-[0.3em] animate-pulse drop-shadow-[0_0_15px_rgba(79,140,255,0.5)]">
+          CITADEL
+        </div>
+        <div className="flex items-center gap-3 text-muted">
+          <Loader2 className="w-5 h-5 animate-spin text-accent" />
+          <span className="text-sm font-medium tracking-widest uppercase">Establishing Connection</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <VoiceRoom
