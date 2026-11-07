@@ -8,10 +8,20 @@ export function clearRoomCache(roomId: string) {
   delete messageCache[roomId];
 }
 
+export function clearAllRoomCaches() {
+  Object.keys(messageCache).forEach(key => delete messageCache[key]);
+}
+
 export function useRoomMessages(roomId: string, user: any) {
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUserProfile, setCurrentUserProfile] = useState<any>(null);
+
+  
+  
+  // Pagination States
+  const [hasMore, setHasMore] = useState(true);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
 
   // Get the current user's profile once so we can render optimistic messages instantly
   useEffect(() => {
@@ -36,37 +46,41 @@ export function useRoomMessages(roomId: string, user: any) {
       return;
     }
 
-    let ignore = false; // <-- Add this
+    let ignore = false;
 
-    // 1. INSTANT CACHE LOAD: If we've been here recently, show it immediately
+    // 1. INSTANT CACHE LOAD
     if (messageCache[roomId]) {
       setMessages(messageCache[roomId]);
       setLoading(false);
     } else {
-      // Clear old room's messages immediately to prevent flash
       setMessages([]); 
       setLoading(true);
     }
 
-    // 2. Fetch fresh history in the background
+    // 2. Fetch newest 50 messages
     const fetchMessages = async () => {
       const { data, error } = await supabase
         .from('messages')
         .select('*, profiles(username, display_name, avatar_color, avatar_url)')
         .eq('room_id', roomId)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: false }) 
+        .limit(50); 
 
-      // Only update if we haven't switched rooms yet
       if (!ignore && !error && data) {
-        setMessages(data);
-        messageCache[roomId] = data;
+        const reversed = [...data].reverse(); 
+        setMessages(reversed);
+        messageCache[roomId] = reversed;
+        
+        // If we got less than 50, there are no more messages
+        if (data.length < 50) setHasMore(false);
+        else setHasMore(true);
       }
       if (!ignore) setLoading(false);
     };
 
     fetchMessages();
 
-    // 2. Subscribe to new incoming messages
+    // 3. Subscribe to new incoming messages
     const channel = supabase
       .channel(`room:${roomId}`)
       .on(
@@ -78,7 +92,6 @@ export function useRoomMessages(roomId: string, user: any) {
           filter: `room_id=eq.${roomId}` 
         },
         async (payload) => {
-          // Fetch the full message to get the joined profile data
           const { data } = await supabase
             .from('messages')
             .select('*, profiles(username, display_name, avatar_color, avatar_url)')
@@ -101,7 +114,6 @@ export function useRoomMessages(roomId: string, user: any) {
                 updated = [...prev, data];
               }
 
-              // Keep the cache in sync with Realtime updates
               messageCache[roomId] = updated;
               return updated;
             });
@@ -110,16 +122,14 @@ export function useRoomMessages(roomId: string, user: any) {
       )
       .subscribe();
 
-    // 3. Cleanup when switching channels
     return () => {
       ignore = true; 
       supabase.removeChannel(channel);
     };
   }, [roomId]);
 
-  // 4. Function to send a message (Optimistic)
+  // 4. Send message (Optimistic)
   const sendMessage = async (content: string, attachmentUrl?: string, attachmentType?: string) => {
-    // 1. Instantly add to UI (No awaits before this!)
     const clientId = crypto.randomUUID();
     const optimisticMessage = {
       id: clientId,
@@ -140,7 +150,6 @@ export function useRoomMessages(roomId: string, user: any) {
       return updated;
     });
 
-    // 2. Send to database in the background
     await supabase.from('messages').insert({
       room_id: roomId,
       user_id: user.id,
@@ -151,12 +160,65 @@ export function useRoomMessages(roomId: string, user: any) {
     });
   };
 
+    // 5. Function to load older messages (Pagination)
+  const loadOlderMessages = async () => {
+    if (isLoadingOlder || !hasMore || messages.length === 0) return;
+    setIsLoadingOlder(true);
+
+    // Get the timestamp of the oldest message currently displayed
+    const oldestMessage = messages[0];
+    
+    const { data, error } = await supabase
+      .from('messages')
+      .select('*, profiles(username, display_name, avatar_color, avatar_url)')
+      .eq('room_id', roomId)
+      .lt('created_at', oldestMessage.created_at) // Fetch older than the current oldest
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (!error && data) {
+      if (data.length < 50) setHasMore(false);
+      
+      const reversed = [...data].reverse();
+      
+      setMessages(prev => {
+        const updated = [...reversed, ...prev];
+        messageCache[roomId] = updated;
+        return updated;
+      });
+    }
+    setIsLoadingOlder(false);
+  };
+
   const cachedMessages = roomId ? messageCache[roomId] : undefined;
   const isCached = cachedMessages !== undefined;
   
- 
   const isLoading = roomId ? (!isCached || loading) : false;
   const displayMessages = isCached ? cachedMessages : messages;
 
-  return { messages: displayMessages, loading: isLoading, sendMessage };
+  return { messages: displayMessages, loading: isLoading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder };
+}
+
+// Prefetch function for the Splash Screen
+export async function prefetchRoomMessages(roomId: string) {
+  if (messageCache[roomId]) return;
+  
+  const { data, error } = await supabase
+    .from('messages')
+    .select('*, profiles(username, display_name, avatar_color, avatar_url)')
+    .eq('room_id', roomId)
+    .order('created_at', { ascending: false })
+    .limit(50); 
+    
+  if (!error && data) {
+    const reversed = [...data].reverse();
+    messageCache[roomId] = reversed;
+    
+    reversed.forEach(msg => {
+      if (msg.attachment_url && msg.attachment_type === 'image') {
+        const img = new Image();
+        img.src = msg.attachment_url;
+      }
+    });
+  }
 }

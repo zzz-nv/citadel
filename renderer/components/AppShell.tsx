@@ -17,7 +17,7 @@ import { VoicePresence } from "@/components/VoicePresence";
 import { ChatArea } from "@/components/ChatArea";
 
 import { useGlobalPresence } from "@/hooks/useGlobalPresence";
-import { clearRoomCache } from "@/hooks/useRoomMessages";
+import { clearRoomCache, prefetchRoomMessages, clearAllRoomCaches } from "@/hooks/useRoomMessages";
 import { initAudio, preloadSound, playSound } from "@/lib/audio"
 
 
@@ -1215,7 +1215,24 @@ export function AppShell({ user }: { user: any }) {
                   {settingsTab === "about" && (
                     <>
                       <h3 className="text-2xl font-semibold text-main mb-8">About</h3>
-                      <div className="text-muted text-base leading-relaxed">Citadel Version 1.0<br/>Built with Next.js, LiveKit, and Supabase.</div>
+                      <div className="text-muted text-base leading-relaxed mb-10">Citadel Version 1.0<br/>Built with Next.js, LiveKit, and Supabase.</div>
+                      
+                      <div className="border-t border-subtle pt-8">
+                        <h4 className="text-lg font-medium text-main mb-2">Developer Options</h4>
+                        <p className="text-sm text-muted mb-4">Use this if the app is feeling buggy, messages are out of sync, or you need a hard reset.</p>
+                        <button 
+                          onClick={() => {
+                            clearAllRoomCaches();
+                            Object.keys(localStorage).forEach(key => {
+                              if (key.startsWith('citadel_')) localStorage.removeItem(key);
+                            });
+                            window.location.reload();
+                          }}
+                          className="bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-2.5 px-6 rounded-lg transition-all duration-75 border border-red-500/20"
+                        >
+                          Clear Local Cache & Reload
+                        </button>
+                      </div>
                     </>
                   )}
 

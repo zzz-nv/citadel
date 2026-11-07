@@ -46,7 +46,7 @@ export function ChatArea({
   currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
   isMuted, isDeafened, isScreenSharing, unreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle
 }: ChatAreaProps) {
-  const { messages, loading, sendMessage } = useRoomMessages(roomName, user);
+  const { messages, loading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder } = useRoomMessages(roomName, user);
   const [inputText, setInputText] = useState("");
   const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
@@ -278,12 +278,36 @@ export function ChatArea({
                   ref={scrollContainerRef}
                   onScroll={(e) => {
                     const target = e.currentTarget;
-                    // Check if we are within 50px of the bottom
                     isAtBottomRef.current = target.scrollHeight - target.scrollTop - target.clientHeight < 50;
                   }}
-                  className="flex-1 overflow-y-auto p-6 space-y-4"
+                  className="flex-1 overflow-y-auto px-6 pb-2 pt-2 flex flex-col"
                 >
-                    {messages.map((msg, index) => {
+                  <div className="mt-auto flex flex-col gap-4">
+                  {hasMore && (
+                    <div className="flex justify-center pt-2">
+                      <button 
+                        onClick={async () => {
+                          const container = scrollContainerRef.current;
+                          const prevHeight = container ? container.scrollHeight : 0;
+                          
+                          await loadOlderMessages();
+                          
+                          if (container) {
+                            requestAnimationFrame(() => {
+                              container.scrollTop += container.scrollHeight - prevHeight;
+                            });
+                          }
+                        }}
+                        disabled={isLoadingOlder}
+                        className="text-sm font-medium text-muted hover:text-main bg-input hover:bg-hover px-4 py-2 rounded-lg transition-colors border border-subtle disabled:opacity-50 flex items-center gap-2"
+                      >
+                        {isLoadingOlder && <Loader2 className="w-4 h-4 animate-spin" />}
+                        {isLoadingOlder ? 'Loading...' : 'Load Older Messages'}
+                      </button>
+                    </div>
+                  )}
+
+                  {messages.map((msg, index) => {
                     const msgUsername = msg.profiles?.display_name || msg.profiles?.username || "User";
                     const msgColor = msg.profiles?.avatar_color || "bg-accent";
                     const msgAvatar = msg.profiles?.avatar_url;
@@ -361,10 +385,11 @@ export function ChatArea({
                     );
                   })}
                   <div ref={messagesEndRef} />
+                  </div>
                 </div>
                 
               )}
-              <div className="p-6 pt-2 flex-shrink-0">
+              <div className="px-6 pb-6 pt-0 flex-shrink-0">
                 {pendingImageUrl && (
                   <div className="mb-3 relative inline-block">
                     <img src={pendingImageUrl} alt="Preview" className="h-24 rounded-lg border border-subtle object-contain" />
