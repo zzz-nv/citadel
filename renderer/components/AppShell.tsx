@@ -225,7 +225,12 @@ export function AppShell({ user }: { user: any }) {
   useEffect(() => {
     const fetchMyProfile = async () => {
       const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-      if (data) setCurrentProfile(data);
+      if (data) {
+        setCurrentProfile(data);
+        // Pre-fill the settings 
+        setSettingsDisplayName(data.display_name || "");
+        setSettingsAvatarUrl(data.avatar_url || null);
+      }
     };
     const fetchAllUsers = async () => {
       const { data } = await supabase.from('profiles').select('*');
@@ -253,17 +258,7 @@ export function AppShell({ user }: { user: any }) {
   useEffect(() => { if (typeof window !== "undefined") localStorage.setItem("citadel_input_device", selectedInputId); }, [selectedInputId]);
   useEffect(() => { if (typeof window !== "undefined") localStorage.setItem("citadel_output_device", selectedOutputId); }, [selectedOutputId]);
 
-  useEffect(() => {
-    if (!isSettingsOpen) return;
-    const fetchProfile = async () => {
-      const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-      if (data) {
-        setSettingsDisplayName(data.display_name || "");
-        setSettingsAvatarUrl(data.avatar_url || null);
-      }
-    };
-    fetchProfile();
-  }, [isSettingsOpen, user.id]);
+  
 
   const profilePopoutRef = useRef<HTMLDivElement>(null);
   const channelMenuRef = useRef<HTMLDivElement>(null);
@@ -596,7 +591,7 @@ export function AppShell({ user }: { user: any }) {
     return (
       <div className="flex h-screen w-full bg-app items-center justify-center flex-col gap-6">
         <div className="text-5xl font-splash font-bold text-main tracking-[0.3em] animate-pulse drop-shadow-[0_0_15px_rgba(79,140,255,0.5)]">
-          CITADEL
+          citadel
         </div>
         <div className="flex items-center gap-3 text-muted">
           <Loader2 className="w-5 h-5 animate-spin text-accent" />
@@ -622,7 +617,7 @@ export function AppShell({ user }: { user: any }) {
         {/* LEFT SIDEBAR */}
         <aside className="w-[340px] bg-sidebar flex flex-col border-r border-subtle flex-shrink-0">
           <div className="h-20 flex items-center px-6 border-b border-subtle font-bold text-2xl tracking-wide text-main flex-shrink-0">
-            Citadel
+            citadel
           </div>
 
           <div className={`flex-1 overflow-y-auto py-8 px-4 space-y-10 ${isDmMode ? 'hidden' : 'block'}`}>
@@ -1276,11 +1271,22 @@ export function AppShell({ user }: { user: any }) {
 
                         <button 
                           onClick={() => {
-                            clearAllRoomCaches();
-                            localStorage.clear();
-                            setTimeout(() => {
-                              window.location.reload();
-                            }, 100);
+                            setConfirmAction({
+                              title: "Clear Cache & Reload",
+                              desc: "Are you sure you want to clear all local data and reload the app? Your settings will be reset.",
+                              confirmText: "Clear & Reload",
+                              isDanger: true,
+                              onConfirm: () => {
+                                clearAllRoomCaches();
+                                // Only clear Citadel settings, NOT the Supabase auth token
+                                Object.keys(localStorage).forEach(key => {
+                                  if (key.startsWith('citadel_')) localStorage.removeItem(key);
+                                });
+                                setTimeout(() => {
+                                  window.location.reload();
+                                }, 100);
+                              }
+                            });
                           }}
                           className="bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
                         >
@@ -1399,18 +1405,23 @@ export function AppShell({ user }: { user: any }) {
         )}
 
         {confirmAction && (
-          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm animate-in fade-in-0 duration-100">
             <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
-              <div className="flex items-center text-red-400 hover:text-red-500 mb-4">
+              <div className="flex items-center text-red-400 mb-4">
                 <AlertTriangle className="w-6 h-6 mr-3" />
                 <h2 className="text-xl font-bold text-main">{confirmAction.title}</h2>
               </div>
               <p className="text-muted mb-8 text-base">{confirmAction.desc}</p>
               <div className="flex justify-end space-x-4">
-                <button onClick={() => setConfirmAction(null)} className="px-5 py-2 rounded-md text-main hover:bg-hover text-base font-medium">Cancel</button>
+                <button 
+                  onClick={() => setConfirmAction(null)} 
+                  className="px-4 py-3 text-base font-medium text-muted hover:text-main"
+                >
+                  Cancel
+                </button>
                 <button
                   onClick={confirmAction.onConfirm}
-                  className={`px-5 py-2 rounded-md text-white transition-all duration-75 text-base font-medium ${confirmAction.isDanger !== false ? 'bg-red-500 hover:opacity-90' : 'bg-accent hover:opacity-90'}`}
+                  className={`px-4 py-3 text-base font-bold ${confirmAction.isDanger !== false ? 'text-red-500 hover:text-red-400' : 'text-accent hover:opacity-80'}`}
                 >
                   {confirmAction.confirmText || "Delete"}
                 </button>
