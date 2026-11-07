@@ -12,7 +12,13 @@ export const preloadSound = async (name: string) => {
   if (buffers.has(name) || !audioCtx) return;
 
   try {
-    const res = await fetch(`/sounds/${name}.mp3`);
+    // Absolute path from the app root. A relative URL would resolve against the
+    // current route (e.g. app://-/login/sounds/join.mp3) and 404 in production.
+    const soundUrl = `/sounds/${name}.mp3`;
+    const res = await fetch(soundUrl);
+    
+    if (!res.ok) throw new Error(`Failed to fetch sound: ${res.status}`);
+    
     const arrayBuffer = await res.arrayBuffer();
     const buffer = await audioCtx.decodeAudioData(arrayBuffer);
     buffers.set(name, buffer);
