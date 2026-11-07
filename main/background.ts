@@ -67,6 +67,24 @@ app.disableHardwareAcceleration()
       }
     })
 
+     // Block all refresh shortcuts
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      
+      if (
+        (input.control && input.key.toLowerCase() === 'r') || 
+        (input.meta && input.key.toLowerCase() === 'r') || 
+        input.key === 'F5'
+      ) {
+        event.preventDefault();
+      }
+    });
+
+
+
+
+
+
+
     // Log if the React app crashes the window
     mainWindow.webContents.on('render-process-gone', (event, details) => {
       console.error('🔴 RENDERER CRASHED:', details)
@@ -82,7 +100,7 @@ app.disableHardwareAcceleration()
     }
   } catch (error) {
     console.error('🔴 FATAL STARTUP ERROR:', error)
-    process.stdin.resume() // Keeps terminal open so you can read the error
+    process.stdin.resume() 
   }
 })()
 
