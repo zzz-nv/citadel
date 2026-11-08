@@ -19,6 +19,7 @@ import { ChatArea } from "@/components/ChatArea";
 import { useGlobalPresence } from "@/hooks/useGlobalPresence";
 import { clearRoomCache, prefetchRoomMessages, clearAllRoomCaches } from "@/hooks/useRoomMessages";
 import { initAudio, preloadSound, playSound } from "@/lib/audio"
+import { KeybindRecorder } from "@/components/KeybindRecorder";
 
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
@@ -40,6 +41,19 @@ export function AppShell({ user }: { user: any }) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
+
+  // Custom Keybinds State
+  const [keybinds, setKeybinds] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('citadel_keybinds');
+      return saved ? JSON.parse(saved) : { mute: 'Ctrl+Shift+M', deafen: 'Ctrl+Shift+D' };
+    }
+    return { mute: 'Ctrl+Shift+M', deafen: 'Ctrl+Shift+D' };
+  });
+
+  useEffect(() => {
+    localStorage.setItem('citadel_keybinds', JSON.stringify(keybinds));
+  }, [keybinds]);
 
     
   
@@ -313,35 +327,57 @@ export function AppShell({ user }: { user: any }) {
   
   
   
-  
-  // Global Keybinds
+    // Global Keybinds
   useEffect(() => {
+    const getKeybindString = (e: KeyboardEvent) => {
+      const parts = [];
+      if (e.ctrlKey) parts.push('Ctrl');
+      if (e.altKey) parts.push('Alt');
+      if (e.shiftKey) parts.push('Shift');
+      if (e.metaKey) parts.push('Meta');
+      
+      // Ignore modifier keys themselves
+      if (!['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
+        parts.push(e.key.toUpperCase());
+      }
+      return parts.join('+');
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      // 1 Mute 
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+      const pressed = getKeybindString(e);
+
+      // 1 Mute/Deafen
+      if (pressed === keybinds.mute) {
         e.preventDefault();
         handleMuteToggle();
       }
-      
-      // 2 Deafen 
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+      if (pressed === keybinds.deafen) {
         e.preventDefault();
         handleDeafenToggle();
       }
 
-      // 3 Escape to close modals
+      // 2 Escape to close modals
       if (e.key === 'Escape') {
-        if (isSettingsOpen) setIsSettingsOpen(false);
-        else if (confirmAction) setConfirmAction(null);
-        else if (isSourcePickerOpen) setIsSourcePickerOpen(false);
-        else if (profilePopout) setProfilePopout(null);
-        else if (channelMenu) setChannelMenu(null);
+        // If typing in an input, just blur it instead of closing the modal
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+          e.target.blur();
+          return;
+        }
+
+        e.preventDefault();
+        e.stopPropagation();
+        
+        if (isSettingsOpen) { setIsSettingsOpen(false); (document.activeElement as HTMLElement)?.blur(); }
+        else if (confirmAction) { setConfirmAction(null); (document.activeElement as HTMLElement)?.blur(); }
+        else if (isSourcePickerOpen) { setIsSourcePickerOpen(false); (document.activeElement as HTMLElement)?.blur(); }
+        else if (profilePopout) { setProfilePopout(null); (document.activeElement as HTMLElement)?.blur(); }
+        else if (channelMenu) { setChannelMenu(null); (document.activeElement as HTMLElement)?.blur(); }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSettingsOpen, confirmAction, isSourcePickerOpen, profilePopout, channelMenu, isMuted, isDeafened]);
+  }, [isSettingsOpen, confirmAction, isSourcePickerOpen, profilePopout, channelMenu, isMuted, isDeafened, keybinds]);
 
 
 
@@ -1282,18 +1318,38 @@ export function AppShell({ user }: { user: any }) {
 
                       <div className="pt-8 border-t border-subtle">
                         <h4 className="text-lg font-medium text-main mb-4">Keybinds</h4>
-                        <div className="space-y-3">
-                          <div className="flex justify-between items-center text-sm">
-                            <span className="text-muted">Toggle Mute</span>
-                            <kbd className="bg-sidebar px-2.5 py-1 rounded-md border border-subtle font-mono text-xs text-main shadow-sm">Ctrl + Shift + M</kbd>
+                        
+                        <div className="bg-input border border-subtle rounded-lg flex flex-col divide-y divide-subtle overflow-hidden">
+                          <div className="flex justify-between items-center px-4 py-3">
+                            <span className="text-main font-medium text-[15px]">Toggle Mute</span>
+                            <div className="flex items-center">
+                              <KeybindRecorder 
+                                currentBind={keybinds.mute} 
+                                onChange={(bind) => setKeybinds((prev: any) => ({ ...prev, mute: bind }))} 
+                              />
+                              <button 
+                                onClick={() => setKeybinds((prev: any) => ({ ...prev, mute: 'Ctrl+Shift+M' }))}
+                                className="ml-2 px-3 py-2 -mr-3 text-xs font-medium text-muted hover:text-main"
+                              >
+                                Reset
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex justify-between items-center text-sm">
-                            <span className="text-muted">Toggle Deafen</span>
-                            <kbd className="bg-sidebar px-2.5 py-1 rounded-md border border-subtle font-mono text-xs text-main shadow-sm">Ctrl + Shift + D</kbd>
-                          </div>
-                          <div className="flex justify-between items-center text-sm">
-                            <span className="text-muted">Close Modal</span>
-                            <kbd className="bg-sidebar px-2.5 py-1 rounded-md border border-subtle font-mono text-xs text-main shadow-sm">Esc</kbd>
+                          
+                          <div className="flex justify-between items-center px-4 py-3">
+                            <span className="text-main font-medium text-[15px]">Toggle Deafen</span>
+                            <div className="flex items-center">
+                              <KeybindRecorder 
+                                currentBind={keybinds.deafen} 
+                                onChange={(bind) => setKeybinds((prev: any) => ({ ...prev, deafen: bind }))} 
+                              />
+                              <button 
+                                onClick={() => setKeybinds((prev: any) => ({ ...prev, deafen: 'Ctrl+Shift+D' }))}
+                                className="ml-2 px-3 py-2 -mr-3 text-xs font-medium text-muted hover:text-main"
+                              >
+                                Reset
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </div>

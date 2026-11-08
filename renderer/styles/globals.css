@@ -84,3 +84,11 @@ video::-webkit-media-controls-start-playback-button {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-hover);
 }
+
+/* Remove the white focus box on buttons */
+button:focus {
+  outline: none;
+}
+button:focus-visible {
+  outline: none;
+}
