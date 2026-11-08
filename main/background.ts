@@ -66,6 +66,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
      const mainWindow = createWindow('main', {
       width: 1000,
       height: 600,
+      icon: path.join(process.cwd(), 'resources', 'icon.ico'),
       webPreferences: {
         preload: path.join(__dirname, 'preload.js')
       }

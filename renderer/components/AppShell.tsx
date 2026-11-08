@@ -715,12 +715,13 @@ export function AppShell({ user }: { user: any }) {
   if (!isAppReady) {
     return (
       <div className="flex h-screen w-full bg-app items-center justify-center flex-col gap-6">
-        <div className="text-5xl font-splash font-bold text-main tracking-[0.3em] animate-pulse drop-shadow-[0_0_15px_rgba(79,140,255,0.5)]">
+        <img src="/images/logo.png" alt="Citadel Logo" className="w-56 h-56 mb-6 animate-pulse drop-shadow-[0_0_40px_rgba(79,140,255,0.4)]" />
+        <div className="text-6xl font-brand font-bold text-main tracking-[0.3em] animate-pulse drop-shadow-[0_0_20px_rgba(79,140,255,0.5)] mb-12">
           citadel
         </div>
         <div className="flex items-center gap-3 text-muted">
-          <Loader2 className="w-5 h-5 animate-spin text-accent" />
-          <span className="text-sm font-medium tracking-widest uppercase">Establishing Connection</span>
+          <Loader2 className="w-6 h-6 animate-spin text-accent" />
+          <span className="text-base font-medium tracking-widest uppercase">Establishing Connection</span>
         </div>
       </div>
     );
@@ -741,8 +742,8 @@ export function AppShell({ user }: { user: any }) {
         
         {/* LEFT SIDEBAR */}
         <aside className="w-[340px] bg-sidebar flex flex-col border-r border-subtle flex-shrink-0">
-          <div className="h-20 flex items-center px-6 border-b border-subtle font-bold text-2xl tracking-wide text-main flex-shrink-0">
-            citadel
+          <div className="h-20 flex items-center px-6 border-b border-subtle flex-shrink-0">
+            <img src="/images/logo.png" alt="Citadel" className="w-14 h-14 object-contain drop-shadow-md" />
           </div>
 
           <div className={`flex-1 overflow-y-auto py-8 px-4 space-y-10 ${isDmMode ? 'hidden' : 'block'}`}>
