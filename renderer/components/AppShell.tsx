@@ -44,11 +44,14 @@ export function AppShell({ user }: { user: any }) {
 
   // Custom Keybinds State
   const [keybinds, setKeybinds] = useState(() => {
+    const defaults = { mute: 'Ctrl+Shift+M', deafen: 'Ctrl+Shift+D', screenShare: 'Ctrl+Shift+S' };
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('citadel_keybinds');
-      return saved ? JSON.parse(saved) : { mute: 'Ctrl+Shift+M', deafen: 'Ctrl+Shift+D' };
+      
+      // Merge defaults with saved keys 
+      return saved ? { ...defaults, ...JSON.parse(saved) } : defaults;
     }
-    return { mute: 'Ctrl+Shift+M', deafen: 'Ctrl+Shift+D' };
+    return defaults;
   });
 
   useEffect(() => {
@@ -130,6 +133,7 @@ export function AppShell({ user }: { user: any }) {
   const [isSourcePickerOpen, setIsSourcePickerOpen] = useState(false);
 
   const localParticipantRef = useRef<LocalParticipant | null>(null);
+  const isScreenShareTransitioning = useRef(false);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "voice" | "notifications" | "developer" | "about">("account");
@@ -327,7 +331,7 @@ export function AppShell({ user }: { user: any }) {
   
   
   
-    // Global Keybinds
+  // Global Keybinds
   useEffect(() => {
     const getKeybindString = (e: KeyboardEvent) => {
       const parts = [];
@@ -343,7 +347,10 @@ export function AppShell({ user }: { user: any }) {
       return parts.join('+');
     };
 
-    const handleKeyDown = (e: KeyboardEvent) => {
+      const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore OS key repeat 
+      if (e.repeat) return;
+
       const pressed = getKeybindString(e);
 
       // 1 Mute/Deafen
@@ -354,6 +361,12 @@ export function AppShell({ user }: { user: any }) {
       if (pressed === keybinds.deafen) {
         e.preventDefault();
         handleDeafenToggle();
+      }
+
+      // 2 Quick Share
+      if (pressed === keybinds.screenShare) {
+        e.preventDefault();
+        handleQuickShare();
       }
 
       // 2 Escape to close modals
@@ -377,7 +390,7 @@ export function AppShell({ user }: { user: any }) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSettingsOpen, confirmAction, isSourcePickerOpen, profilePopout, channelMenu, isMuted, isDeafened, keybinds]);
+  }, [isSettingsOpen, confirmAction, isSourcePickerOpen, profilePopout, channelMenu, isMuted, isDeafened, keybinds, isScreenSharing, connectionState]);
 
 
 
@@ -556,6 +569,47 @@ export function AppShell({ user }: { user: any }) {
       }
     }
   };
+
+    const handleQuickShare = async () => {
+    if (!localParticipantRef.current || connectionState !== ConnectionState.Connected) return;
+    if (isScreenShareTransitioning.current) return;
+
+    isScreenShareTransitioning.current = true;
+
+    try {
+      if (isScreenSharing) {
+        // Stop sharing
+        await localParticipantRef.current.setScreenShareEnabled(false);
+        setIsScreenSharing(false);
+        setShowVoiceStage(false);
+      } else {
+        // Start sharing instantly (Screen 1)
+        if (window.ipc && typeof window.ipc.invoke === 'function') {
+          const sources = await window.ipc.invoke('get-sources');
+          const primaryScreen = sources.find((s: any) => s.id.startsWith('screen:')) || sources[0];
+          
+          if (primaryScreen) {
+            await window.ipc.invoke('select-source', primaryScreen.id);
+            await localParticipantRef.current.setScreenShareEnabled(true);
+            setIsScreenSharing(true);
+            setShowVoiceStage(true);
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Quick share failed:", err);
+    } finally {
+     
+      setTimeout(() => {
+        isScreenShareTransitioning.current = false;
+      }, 1500);
+    }
+  };
+
+
+
+
+
 
   const handleScreenShareToggle = async () => {
     if (!localParticipantRef.current || connectionState !== ConnectionState.Connected) return;
@@ -1345,6 +1399,21 @@ export function AppShell({ user }: { user: any }) {
                               />
                               <button 
                                 onClick={() => setKeybinds((prev: any) => ({ ...prev, deafen: 'Ctrl+Shift+D' }))}
+                                className="ml-2 px-3 py-2 -mr-3 text-xs font-medium text-muted hover:text-main"
+                              >
+                                Reset
+                              </button>
+                            </div>
+                          </div>
+                          <div className="flex justify-between items-center px-4 py-3">
+                            <span className="text-main font-medium text-[15px]">Quick Share (Screen 1)</span>
+                            <div className="flex items-center">
+                              <KeybindRecorder 
+                                currentBind={keybinds.screenShare} 
+                                onChange={(bind) => setKeybinds((prev: any) => ({ ...prev, screenShare: bind }))} 
+                              />
+                              <button 
+                                onClick={() => setKeybinds((prev: any) => ({ ...prev, screenShare: 'Ctrl+Shift+S' }))}
                                 className="ml-2 px-3 py-2 -mr-3 text-xs font-medium text-muted hover:text-main"
                               >
                                 Reset
