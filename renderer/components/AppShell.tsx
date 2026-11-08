@@ -7,7 +7,7 @@ import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
   MessageSquare, PhoneOff, Trash2, AlertTriangle,
   LogOut, Plus, X, Loader2, MonitorUp,
-  User, Palette, Bell, Info, Search, Monitor, AppWindow, Terminal, RotateCw
+  User, Palette, Bell, Info, Search, Monitor, AppWindow, Terminal, RotateCw, Github
 } from 'lucide-react';
 import { ConnectionState, LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
@@ -30,8 +30,8 @@ const SETTINGS_INDEX = [
   { name: "Avatar", tab: "account", keywords: "picture image profile" },
   { name: "Theme (Light/Dark)", tab: "appearance", keywords: "dark light mode system" },
   { name: "Accent Color", tab: "appearance", keywords: "color blue red purple orange theme" },
-  { name: "Input Device", tab: "voice", keywords: "microphone mic audio" },
-  { name: "Output Device", tab: "voice", keywords: "speaker headphones audio" },
+  { name: "Input Device", tab: "audio", keywords: "microphone mic audio" },
+  { name: "Output Device", tab: "audio", keywords: "speaker headphones audio" },
   { name: "Notifications", tab: "notifications", keywords: "ping sounds alerts" },
   { name: "Developer", tab: "developer", keywords: "cache restart reload clear developer" },
 ];
@@ -136,8 +136,7 @@ export function AppShell({ user }: { user: any }) {
   const isScreenShareTransitioning = useRef(false);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "voice" | "notifications" | "developer" | "about">("account");
-  const [settingsSearch, setSettingsSearch] = useState("");
+  const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "audio" | "notifications" | "developer" | "about">("account");  const [settingsSearch, setSettingsSearch] = useState("");
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
   
   const [profilePopout, setProfilePopout] = useState<{ user: any; left: number; top: number; direction: 'left' | 'right'; zone: 'chat' | 'sidebar' } | null>(null);
@@ -1142,9 +1141,9 @@ export function AppShell({ user }: { user: any }) {
                        <button onClick={() => setSettingsTab("appearance")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "appearance" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                         <Palette className="w-5 h-5" /> Appearance
                       </button>
-                       <button onClick={() => setSettingsTab("voice")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "voice" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
-                        <Mic className="w-5 h-5" /> Voice & Video
-                      </button>
+                    <button onClick={() => setSettingsTab("audio")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "audio" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                      <Mic className="w-5 h-5" /> Audio
+                    </button>
                        <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
                         <Bell className="w-5 h-5" /> Notifications
                       </button>
@@ -1352,9 +1351,9 @@ export function AppShell({ user }: { user: any }) {
                     </>
                   )}
 
-                  {settingsTab === "voice" && (
+                  {settingsTab === "audio" && (
                     <>
-                      <h3 className="text-2xl font-semibold text-main mb-8">Voice & Video</h3>
+                      <h3 className="text-2xl font-semibold text-main mb-8">Audio</h3>
                       <div className="space-y-6 max-w-xl">
                         <div>
                           <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
@@ -1362,7 +1361,7 @@ export function AppShell({ user }: { user: any }) {
                             {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
                           </select>
                         </div>
-                                              <div>
+                      <div>
                         <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
                         <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
                           <option value="">Default Speaker</option>
@@ -1473,6 +1472,36 @@ export function AppShell({ user }: { user: any }) {
                         </button>
                       </div>
                     </>
+                  )}
+
+                  {settingsTab === "about" && (
+                    <div className="h-full flex flex-col items-center justify-center text-center max-w-lg mx-auto pb-16">
+                      <h1 className="text-5xl font-brand font-bold tracking-widest text-main mb-6">citadel</h1>
+
+                      <p className="text-main/80 text-[15px] leading-relaxed mb-10">
+                        A private, self-hosted chat and voice application designed for small groups. Built to be fast, native, and completely under your control.
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 mb-12">
+                        <span className="text-main text-[15px] font-semibold">Electron</span>
+                        <span className="text-muted/50 text-[10px]">●</span>
+                        <span className="text-main text-[15px] font-semibold">Next.js 16</span>
+                        <span className="text-muted/50 text-[10px]">●</span>
+                        <span className="text-main text-[15px] font-semibold">Supabase</span>
+                        <span className="text-muted/50 text-[10px]">●</span>
+                        <span className="text-main text-[15px] font-semibold">LiveKit</span>
+                      </div>
+
+                      <a 
+                        href="https://github.com/your-username/citadel" 
+                        target="_blank" 
+                        rel="noreferrer"
+                        className="flex items-center justify-center gap-2 bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-3 rounded-lg font-medium transition-colors w-full max-w-xs"
+                      >
+                        <Github className="w-5 h-5" />
+                        View Source Code
+                      </a>
+                    </div>
                   )}
 
                     
