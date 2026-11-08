@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Hash, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase"; 
 
 export default function Login() {
@@ -154,10 +154,12 @@ export default function Login() {
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-accent/5 rounded-full blur-3xl" />
         
         <div className="relative z-10 flex flex-col items-center">
-          <div className="w-24 h-24 bg-accent rounded-3xl flex items-center justify-center mb-8 shadow-2xl shadow-accent/20 -rotate-3">
-            <Hash className="w-12 h-12 text-white rotate-3" />
-          </div>
-          <h1 className="text-5xl font-bold text-main tracking-tight">Citadel</h1>
+          <img 
+            src="/images/logo.png" 
+            alt="Citadel Logo" 
+            className="w-40 h-40 object-contain mb-6" 
+          />
+          <h1 className="text-5xl font-brand font-bold text-main tracking-[0.2em]">citadel</h1>
         </div>
       </div>
     </div>
