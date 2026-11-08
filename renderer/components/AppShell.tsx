@@ -310,6 +310,42 @@ export function AppShell({ user }: { user: any }) {
 
     return () => { supabase.removeChannel(channel); };
   }, [user.id]);
+  
+  
+  
+  
+  // Global Keybinds
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // 1 Mute 
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault();
+        handleMuteToggle();
+      }
+      
+      // 2 Deafen 
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        handleDeafenToggle();
+      }
+
+      // 3 Escape to close modals
+      if (e.key === 'Escape') {
+        if (isSettingsOpen) setIsSettingsOpen(false);
+        else if (confirmAction) setConfirmAction(null);
+        else if (isSourcePickerOpen) setIsSourcePickerOpen(false);
+        else if (profilePopout) setProfilePopout(null);
+        else if (channelMenu) setChannelMenu(null);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSettingsOpen, confirmAction, isSourcePickerOpen, profilePopout, channelMenu, isMuted, isDeafened]);
+
+
+
+
   const prevConnectionState = useRef(connectionState);
 
   useEffect(() => {
@@ -1236,16 +1272,34 @@ export function AppShell({ user }: { user: any }) {
                             {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
                           </select>
                         </div>
-                        <div>
-                          <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
-                          <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
-                            <option value="">Default Speaker</option>
-                            {audioOutputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Speakers"}</option>)}
-                          </select>
+                                              <div>
+                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
+                        <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
+                          <option value="">Default Speaker</option>
+                          {audioOutputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Speakers"}</option>)}
+                        </select>
+                      </div>
+
+                      <div className="pt-8 border-t border-subtle">
+                        <h4 className="text-lg font-medium text-main mb-4">Keybinds</h4>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="text-muted">Toggle Mute</span>
+                            <kbd className="bg-sidebar px-2.5 py-1 rounded-md border border-subtle font-mono text-xs text-main shadow-sm">Ctrl + Shift + M</kbd>
+                          </div>
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="text-muted">Toggle Deafen</span>
+                            <kbd className="bg-sidebar px-2.5 py-1 rounded-md border border-subtle font-mono text-xs text-main shadow-sm">Ctrl + Shift + D</kbd>
+                          </div>
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="text-muted">Close Modal</span>
+                            <kbd className="bg-sidebar px-2.5 py-1 rounded-md border border-subtle font-mono text-xs text-main shadow-sm">Esc</kbd>
+                          </div>
                         </div>
                       </div>
-                    </>
-                  )}
+                    </div>
+                  </>
+                )}
 
                   {settingsTab === "notifications" && (
                     <>
