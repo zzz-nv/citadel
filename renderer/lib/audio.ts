@@ -8,36 +8,30 @@ export const initAudio = () => {
   }
 };
 
-export const preloadSound = async (name: string) => {
+export const preloadSound = async (sound: { name: string, volume: number }) => {
   if (!audioCtx) initAudio();
-  if (buffers.has(name) || !audioCtx) return;
+  if (buffers.has(sound.name) || !audioCtx) return;
 
   try {
-    const soundUrl = `/sounds/${name}.mp3`;
-    const res = await fetch(soundUrl);
-    
-    if (!res.ok) throw new Error(`Failed to fetch sound: ${res.status}`);
-    
+    const res = await fetch(`sounds/${sound.name}.mp3`);
+    if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
     const arrayBuffer = await res.arrayBuffer();
     const buffer = await audioCtx.decodeAudioData(arrayBuffer);
-    buffers.set(name, buffer);
+    buffers.set(sound.name, buffer);
   } catch (e) {
-    console.error(`Failed to load sound: ${name}`, e);
+    console.warn(`WebAudio failed for ${sound.name}, using HTML5 fallback.`);
   }
 };
 
-export const playSound = (name: string, volume = 0.5) => {
-  if (!audioCtx || !buffers.has(name)) return;
-  
-  // Resume context if suspended 
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-
-  const source = audioCtx.createBufferSource();
-  source.buffer = buffers.get(name)!;
-  
-  const gainNode = audioCtx.createGain();
-  gainNode.gain.value = volume;
-  
-  source.connect(gainNode).connect(audioCtx.destination);
-  source.start(0);
+export const playSound = (sound: { name: string, volume: number }) => {
+  if (audioCtx && buffers.has(sound.name)) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffers.get(sound.name)!;
+    const gainNode = audioCtx.createGain();
+    gainNode.gain.value = sound.volume; 
+    source.connect(gainNode).connect(audioCtx.destination);
+    source.start(0);
+    return;
+  }
 };

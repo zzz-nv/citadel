@@ -35,7 +35,7 @@ export function VoiceRoom({
   selectedOutputId: string;
   onConnectionStateChange: (state: ConnectionState) => void;
   onLocalParticipantChange: (p: LocalParticipant | null) => void;
-  playSound: (sound: string) => void;
+  playSound: (sound: { name: string; volume: number }) => void;
   children: React.ReactNode;
 }) {
   const [token, setToken] = useState<string | null>(null);
@@ -241,7 +241,7 @@ function ConnectionObserver({
   return null;
 }
 
-function VoiceEventObserver({ playSound }: { playSound: (sound: string) => void }) {
+function VoiceEventObserver({ playSound }: { playSound: (sound: { name: string; volume: number }) => void }) {
   const room = useRoomContext();
 
   useEffect(() => {

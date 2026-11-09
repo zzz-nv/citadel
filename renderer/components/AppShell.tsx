@@ -552,8 +552,8 @@ export function AppShell({ user }: { user: any }) {
    const handleDeafenToggle = () => {
     const newDeafened = !isDeafened;
     
-    if (newDeafened) playSound('toggle-off');
-    else playSound('toggle-on');
+    if (newDeafened) playSound(SOUNDS.UNMUTE);
+    else playSound(SOUNDS.MUTE);
 
     if (newDeafened) {
       setMuteStateBeforeDeafen(isMuted);
