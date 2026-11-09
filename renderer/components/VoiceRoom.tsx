@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import dynamic from "next/dynamic"; 
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -15,6 +14,8 @@ import { ConnectionState, LocalAudioTrack, LocalParticipant, RoomEvent, Track } 
 
 import "@livekit/components-styles";
 import { supabase } from "@/lib/supabase";
+
+import { SOUNDS } from "@/lib/sounds";
 
 export function VoiceRoom({
   roomName,
@@ -246,8 +247,8 @@ function VoiceEventObserver({ playSound }: { playSound: (sound: string) => void 
   useEffect(() => {
     if (!room) return;
 
-    const handleParticipantConnected = () => playSound('join');
-    const handleParticipantDisconnected = () => playSound('leave');
+    const handleParticipantConnected = () => playSound(SOUNDS.CONNECT);
+    const handleParticipantDisconnected = () => playSound(SOUNDS.DISCONNECT);
 
     room.on(RoomEvent.ParticipantConnected, handleParticipantConnected);
     room.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);

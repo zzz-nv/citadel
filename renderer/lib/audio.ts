@@ -1,6 +1,7 @@
 let audioCtx: AudioContext | null = null;
 const buffers = new Map<string, AudioBuffer>();
 
+
 export const initAudio = () => {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ latencyHint: "interactive" });
@@ -12,8 +13,6 @@ export const preloadSound = async (name: string) => {
   if (buffers.has(name) || !audioCtx) return;
 
   try {
-    // Absolute path from the app root. A relative URL would resolve against the
-    // current route (e.g. app://-/login/sounds/join.mp3) and 404 in production.
     const soundUrl = `/sounds/${name}.mp3`;
     const res = await fetch(soundUrl);
     

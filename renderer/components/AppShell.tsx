@@ -18,7 +18,9 @@ import { ChatArea } from "@/components/ChatArea";
 
 import { useGlobalPresence } from "@/hooks/useGlobalPresence";
 import { clearRoomCache, prefetchRoomMessages, clearAllRoomCaches } from "@/hooks/useRoomMessages";
+
 import { initAudio, preloadSound, playSound } from "@/lib/audio"
+import { SOUNDS } from "@/lib/sounds";
 import { KeybindRecorder } from "@/components/KeybindRecorder";
 
 
@@ -161,7 +163,7 @@ export function AppShell({ user }: { user: any }) {
     setMounted(true);
     // Initialize audio context and preload all UI sounds
     initAudio();
-    ['join', 'leave', 'toggle-on', 'toggle-off'].forEach(preloadSound);
+    Object.values(SOUNDS).forEach(preloadSound);
   }, []);
 
   useEffect(() => {
@@ -399,11 +401,11 @@ export function AppShell({ user }: { user: any }) {
   useEffect(() => {
     // Play join sound when transitioning to Connected
     if (connectionState === ConnectionState.Connected && prevConnectionState.current !== ConnectionState.Connected) {
-      playSound('join');
+      playSound(SOUNDS.CONNECT);
     }
     // Play leave sound when transitioning away from Connected to Disconnected
     else if (connectionState === ConnectionState.Disconnected && prevConnectionState.current === ConnectionState.Connected) {
-      playSound('leave');
+      playSound(SOUNDS.DISCONNECT);
     }
     
     // Save the current state for the next render
@@ -534,8 +536,8 @@ export function AppShell({ user }: { user: any }) {
   const handleMuteToggle = () => {
     const newMuted = !isMuted;
     
-    if (newMuted) playSound('toggle-off');
-    else playSound('toggle-on');
+    if (newMuted) playSound(SOUNDS.MUTE);
+    else playSound(SOUNDS.UNMUTE);
 
     setIsMuted(newMuted);
     localStorage.setItem('citadel_muted', String(newMuted)); 
@@ -575,12 +577,13 @@ export function AppShell({ user }: { user: any }) {
 
     isScreenShareTransitioning.current = true;
 
-    try {
+        try {
       if (isScreenSharing) {
-        // Stop sharing
+        // Stop sharing 
         await localParticipantRef.current.setScreenShareEnabled(false);
         setIsScreenSharing(false);
         setShowVoiceStage(false);
+        playSound(SOUNDS.ERROR);
       } else {
         // Start sharing instantly (Screen 1)
         if (window.ipc && typeof window.ipc.invoke === 'function') {
@@ -592,6 +595,7 @@ export function AppShell({ user }: { user: any }) {
             await localParticipantRef.current.setScreenShareEnabled(true);
             setIsScreenSharing(true);
             setShowVoiceStage(true);
+            playSound(SOUNDS.SUCCESS);
           }
         }
       }
@@ -622,6 +626,7 @@ export function AppShell({ user }: { user: any }) {
           if (localParticipantRef.current) {
             await localParticipantRef.current.setScreenShareEnabled(false);
             setIsScreenSharing(false);
+            playSound(SOUNDS.ERROR);
           }
           setConfirmAction(null);
         }
@@ -655,6 +660,7 @@ export function AppShell({ user }: { user: any }) {
       await localParticipantRef.current.setScreenShareEnabled(true);
       setIsScreenSharing(true);
       setShowVoiceStage(true);
+      playSound(SOUNDS.SUCCESS)
     } catch (error) {
       console.error("Screen share failed:", error);
     }
