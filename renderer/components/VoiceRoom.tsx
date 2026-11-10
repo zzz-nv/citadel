@@ -82,8 +82,9 @@ export function VoiceRoom({
         options={{
           audioCaptureDefaults: {
             autoGainControl: true,
-            echoCancellation: true,
-           
+            noiseSuppression: true,
+            echoCancellation: false, 
+            sampleRate: 48000,      
           }
         }}
       >

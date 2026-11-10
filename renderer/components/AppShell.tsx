@@ -37,6 +37,7 @@ import { clearRoomCache, prefetchRoomMessages, clearAllRoomCaches, appendRoomMes
 import { initAudio, preloadSound, playSound } from "@/lib/audio"
 import { SOUNDS } from "@/lib/sounds";
 import { KeybindRecorder } from "@/components/KeybindRecorder";
+import { MicTest } from "@/components/MicTest";
 
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
@@ -1683,12 +1684,14 @@ export function AppShell({ user }: { user: any }) {
                     <>
                       <h3 className="text-2xl font-semibold text-main mb-8">Audio</h3>
                       <div className="space-y-6 max-w-xl">
-                        <div>
-                          <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
-                          <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
-                            {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
-                          </select>
-                        </div>
+                      <div>
+                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
+                        <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base mb-3">
+                          {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
+                        </select>
+                        <MicTest deviceId={selectedInputId} />
+                      </div>
+                        
                       <div>
                         <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
                         <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
@@ -1696,6 +1699,7 @@ export function AppShell({ user }: { user: any }) {
                           {audioOutputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Speakers"}</option>)}
                         </select>
                       </div>
+                      
 
                       <div className="pt-8 border-t border-subtle">
                         <h4 className="text-lg font-medium text-main mb-4">Keybinds</h4>
