@@ -5,6 +5,7 @@ import { Inter as FontSans } from 'next/font/google'
 import { cn } from '@/lib/utils'
 import { Metadata } from 'next'
 import ThemeProvider from '@/components/providers/theme-provider'
+import { NetworkProvider } from '@/components/providers/network-provider'
 
 const fontSans = FontSans({
   subsets: ['latin'],
@@ -36,7 +37,7 @@ export default function RootLayout({
           defaultTheme="dark"
           enableSystem
           disableTransitionOnChange>
-          {children}
+          <NetworkProvider>{children}</NetworkProvider>
         </ThemeProvider>
       </body>
     </html>

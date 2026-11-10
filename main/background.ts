@@ -100,6 +100,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
     if (isProd) {
       await mainWindow.loadURL('app://./')
+      mainWindow.webContents.openDevTools();
     } else {
       const port = process.argv[2]
       console.log('🟢 Loading port:', port)

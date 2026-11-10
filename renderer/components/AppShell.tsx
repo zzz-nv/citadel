@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, Activity } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback, Activity } from "react";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import {
@@ -12,11 +12,26 @@ import {
 import { ConnectionState, LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 
+// Inline fallback mark. /images/logo.png is served over the network, so it 404s
+// under DevTools "Offline" and the splash shows a broken image. This SVG is
+// bundled in the JS payload and therefore always paints, online or not.
+const LOGO_FALLBACK =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+      <path d="M32 4 8 14v16c0 13.5 10.2 25.9 24 30 13.8-4.1 24-16.5 24-30V14L32 4Z"
+        fill="#4f8cff" fill-opacity=".18" stroke="#4f8cff" stroke-width="3"/>
+      <path d="M32 15 20 21v9c0 7 5 13.4 12 15.6 7-2.2 12-8.6 12-15.6v-9L32 15Z"
+        fill="#4f8cff" fill-opacity=".45" stroke="#4f8cff" stroke-width="2.5"/>
+    </svg>`
+  );
+
 import { VoiceRoom } from "@/components/VoiceRoom";
 import { VoicePresence } from "@/components/VoicePresence";
 import { ChatArea } from "@/components/ChatArea";
 
 import { useGlobalPresence } from "@/hooks/useGlobalPresence";
+import { useNetworkStatus } from "@/components/providers/network-provider";
 import { clearRoomCache, prefetchRoomMessages, clearAllRoomCaches, appendRoomMessage } from "@/hooks/useRoomMessages";
 
 import { initAudio, preloadSound, playSound } from "@/lib/audio"
@@ -43,8 +58,17 @@ export function AppShell({ user }: { user: any }) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
+  const [bootLoaded, setBootLoaded] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [bootError, setBootError] = useState(false);
+
+  // Network state is owned by NetworkProvider (single listener, real probes,
+  // automatic recovery). AppShell only consumes it.
+  const { isOnline, isOffline, isReconnecting, epoch, retry } = useNetworkStatus();
+
+  // Bumping this re-runs the bootstrap effect, which is how the Retry button
+  // recovers without a full page reload.
+  const [bootAttempt, setBootAttempt] = useState(0);
 
   // Custom Keybinds State
   const [keybinds, setKeybinds] = useState(() => {
@@ -160,7 +184,10 @@ export function AppShell({ user }: { user: any }) {
 
   const [currentProfile, setCurrentProfile] = useState<any>(null);
   const [allUsers, setAllUsers] = useState<any[]>([]);
-  const { users: globalUsers } = useGlobalPresence(user, activeVoiceChannel);
+  const { users: globalUsers } = useGlobalPresence(
+    isOnline ? user : null,
+    activeVoiceChannel
+  );
 
   const username = user?.user_metadata?.username || "User";
 
@@ -232,94 +259,195 @@ export function AppShell({ user }: { user: any }) {
     localStorage.setItem('citadel_voice_animation', voiceAnimation);
   }, [voiceAnimation]);
 
+  // A fresh deferred per boot attempt. Recreating it on retry is what makes
+  // the Retry button re-run the sequence instead of reloading the window.
+  const bootDeferred = useMemo(() => {
+    let resolve!: () => void;
+    const promise = new Promise<void>(r => { resolve = r; });
+    return { promise, resolve };
+  }, [bootAttempt]);
+  // 'pending' until bootstrap settles. Read by the splash timeout handler,
+  // which needs a ref because its closure would otherwise hold stale state.
+  const bootStatusRef = useRef<'pending' | 'ready' | 'failed'>('pending');
+  // Bootstrap reads connectivity through a ref, so the effect does not have to
+  // re-run on every online/offline flip. Reboots are driven by `epoch` below,
+  // which fires only after a probe confirms the network is actually back.
+  const isOnlineRef = useRef(isOnline);
+  isOnlineRef.current = isOnline;
+
+  // Full reboot: tear the UI down, show the splash and re-run bootstrap.
+  // Used by the Retry button and by automatic recovery after reconnect.
+  const reboot = useCallback(() => {
+    bootStatusRef.current = 'pending';
+    setBootLoaded(false);
+    setBootError(false);
+    setIsAppReady(false);
+    setShowSplash(true);
+    setBootAttempt(a => a + 1);
+  }, []);
+
+  // Going offline tears the connected tree down immediately, which unmounts
+  // <VoiceRoom> (and with it LiveKit + every Supabase subscription). No fetch
+  // spam can follow because nothing that fetches is mounted.
   useEffect(() => {
-    const fetchChannels = async () => {
-      const { data } = await supabase.from('channels').select('*').order('created_at');
-      if (data && data.length > 0) {
-        setChannels(data);
-        const firstText = data.find((c: Channel) => c.type === 'text');
+    if (!isOffline) return;
+    bootStatusRef.current = 'pending';
+    setBootLoaded(false);
+    setIsAppReady(false);
+    setShowSplash(true);
+  }, [isOffline]);
+
+  // Recovery: the provider bumps `epoch` only after a successful probe, so this
+  // is a trustworthy "we are genuinely back" signal.
+  const lastEpochRef = useRef(epoch);
+  useEffect(() => {
+    if (lastEpochRef.current === epoch) return;
+    lastEpochRef.current = epoch;
+    reboot();
+  }, [epoch, reboot]);
+
+  // Bootstrap. Every request settles as success OR failure; a network failure
+  // must surface as bootError instead of leaving the splash waiting on data
+  // that will never arrive.
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    bootStatusRef.current = 'pending';
+
+    const bootstrap = async () => {
+      // Never issue requests while the provider says we are offline.
+      if (!isOnlineRef.current) {
+        if (!cancelled) {
+          bootStatusRef.current = 'failed';
+          bootDeferred.resolve();
+        }
+        return;
+      }
+
+      // supabase-js resolves with { data, error } rather than rejecting, so
+      // allSettled plus explicit error checks is what actually detects a
+      // failed request.
+      const [channelsRes, profileRes, usersRes] = await Promise.allSettled([
+        supabase.from('channels').select('*').order('created_at'),
+        supabase.from('profiles').select('*').eq('id', user.id).single(),
+        supabase.from('profiles').select('*'),
+      ]);
+      if (cancelled) return;
+
+      const channelsApi = channelsRes.status === 'fulfilled' ? channelsRes.value : null;
+      const profileApi = profileRes.status === 'fulfilled' ? profileRes.value : null;
+      const usersApi = usersRes.status === 'fulfilled' ? usersRes.value : null;
+
+      // The channel table is the app's core data. supabase-js resolves rather
+      // than rejects on a network failure, so a non-null error (or a thrown
+      // rejection) is what identifies offline / server-down here.
+      const failed = !channelsApi || !!channelsApi.error;
+
+      if (channelsApi?.data && channelsApi.data.length > 0) {
+        setChannels(channelsApi.data);
+        const firstText = channelsApi.data.find((c: Channel) => c.type === 'text');
         if (firstText && !activeView.name) {
           setActiveView({ type: 'text', name: firstText.name });
         }
       }
+      if (profileApi?.data) {
+        setCurrentProfile(profileApi.data);
+        // Pre-fill the settings
+        setSettingsDisplayName(profileApi.data.display_name || "");
+        setSettingsAvatarUrl(profileApi.data.avatar_url || null);
+      }
+      if (usersApi?.data) setAllUsers(usersApi.data);
+
+      if (failed) {
+        bootStatusRef.current = 'failed';
+        bootDeferred.resolve();
+        return;
+      }
+
+      // Data is usable: mount the main UI under the opaque splash so it is
+      // fully painted before the fade begins.
+      setBootLoaded(true);
+      bootStatusRef.current = 'ready';
+
+      // Prefetch here, not in a separate effect. A separate effect would have
+      // to wait for setChannels to re-render before it could see the channel
+      // list, which let the splash lift before any cache was warmed. Using the
+      // arrays returned by the requests above removes that dependency.
+      // The loop runs to completion; the 10s splash hard timeout is the only
+      // cap, so a slow connection still enters with a partially warm cache.
+      const prefetchOne = async (roomId: string) => {
+        if (cancelled) return;
+        await prefetchRoomMessages(roomId).catch(() => {});
+      };
+
+      for (const channel of (channelsApi.data ?? []).filter((c: Channel) => c.type === 'text')) {
+        if (cancelled) break;
+        await prefetchOne(channel.name);
+      }
+      for (const u of (usersApi?.data ?? []).filter((u: any) => u.id !== user.id)) {
+        if (cancelled) break;
+        const ids = [user.id, u.id].sort();
+        await prefetchOne(`dm:${ids[0]}:${ids[1]}`);
+      }
+
+      // Only now is the cache warm enough to drop the splash.
+      bootDeferred.resolve();
     };
-    fetchChannels();
-  }, []);
 
-  // Deferred resolved as soon as the prefetch settles. Created lazily so the
-  // splash timers can start on mount without depending on any fetched data.
-  const prefetchDoneRef = useRef<{ promise: Promise<void>; resolve: () => void } | null>(null);
-  if (!prefetchDoneRef.current) {
-    let resolve!: () => void;
-    const promise = new Promise<void>(r => { resolve = r; });
-    prefetchDoneRef.current = { promise, resolve };
-  }
+    bootstrap();
+    return () => { cancelled = true; };
+  }, [user.id, bootAttempt, bootDeferred]);
 
-  // Splash timers. These start on mount, independent of channels/allUsers, so a
-  // hung initial fetch can never hold the splash forever.
+  // Splash timers. Start on mount, independent of any fetched data, so a hung
+  // request can never hold the splash forever.
   useEffect(() => {
     if (isAppReady) return;
 
     let cancelled = false;
     // Min display time // 1.5s
     const minimumDisplay = new Promise<void>(resolve => setTimeout(resolve, 1500));
-    // Max display time // 10.0s 
-    const hardTimeout = new Promise<void>(resolve => setTimeout(resolve, 10000));
+    // Max display time // 10.0s
+    const hardTimeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("timeout")), 10000)
+    );
 
-      Promise.race([
-      Promise.all([prefetchDoneRef.current, minimumDisplay]),
-      hardTimeout.then(() => { throw new Error("timeout"); })
+    // Waits for bootstrap + prefetch + the minimum display.
+    Promise.race([
+      Promise.all([bootDeferred.promise, minimumDisplay]),
+      hardTimeout,
     ])
-      .then(() => { if (!cancelled) setIsAppReady(true); })
-      .catch(() => { if (!cancelled) setBootError(true); });
-  }, [isAppReady]);
+      .then(() => {
+        if (cancelled) return;
+        // While offline the network screen owns the screen. Stay on the splash
+        // behind it; reconnect triggers a reboot that re-arms these timers.
+        if (!isOnlineRef.current) return;
+        // Failure is signalled explicitly rather than inferred from timing,
+        // because prefetch may legitimately resolve well before the timeout.
+        if (bootStatusRef.current === 'failed') { setBootError(true); return; }
+        setIsAppReady(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Offline: the network screen is already showing the correct message,
+        // so do not also raise the boot error underneath it.
+        if (!isOnlineRef.current) return;
+        // Timed out. If bootstrap already produced usable data, the app is
+        // safe to enter with a partially warm cache; otherwise there is
+        // nothing to render and the retry screen is the only correct outcome.
+        if (bootStatusRef.current === 'ready') { setIsAppReady(true); return; }
+        setBootError(true);
+      });
+    // bootDeferred changes on retry, which re-arms the timers for the new attempt.
+  }, [isAppReady, bootDeferred]);
 
-  // Background prefetch. Runs whenever the data becomes available and simply
-  // resolves the deferred above; resolving it again on later runs is harmless.
-  useEffect(() => {
-    if (isAppReady) return;
-    if (channels.length === 0 || allUsers.length === 0) return;
+  // Room prefetching now happens inside the bootstrap effect, from the arrays
+  // returned by its own requests. A separate effect keyed on channels/allUsers
+  // could not start until React had re-rendered with that state, which is what
+  // let the splash lift before the cache was warm.
 
-    const deadline = Date.now() + 3000;
-
-    const prefetchEverything = async () => {
-      // Stop queueing new requests once the deadline passes; already-issued
-      // requests keep running in the background and still warm the cache.
-      for (const channel of channels.filter(c => c.type === 'text')) {
-        if (Date.now() > deadline) return;
-        await prefetchRoomMessages(channel.name).catch(() => {});
-      }
-      for (const u of allUsers.filter(u => u.id !== user.id)) {
-        if (Date.now() > deadline) return;
-        const ids = [user.id, u.id].sort();
-        await prefetchRoomMessages(`dm:${ids[0]}:${ids[1]}`).catch(() => {});
-      }
-    };
-
-    prefetchEverything().catch(() => {}).finally(() => {
-      prefetchDoneRef.current!.resolve();
-    });
-  }, [channels, allUsers, user.id, isAppReady]);
-
-  useEffect(() => {
-    const fetchMyProfile = async () => {
-      const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-      if (data) {
-        setCurrentProfile(data);
-        // Pre-fill the settings 
-        setSettingsDisplayName(data.display_name || "");
-        setSettingsAvatarUrl(data.avatar_url || null);
-      }
-    };
-    const fetchAllUsers = async () => {
-      const { data } = await supabase.from('profiles').select('*');
-      if (data) setAllUsers(data);
-    };
-    if (user?.id) {
-      fetchMyProfile();
-      fetchAllUsers();
-    }
-  }, [user.id]);
+  // Profile data is loaded by the bootstrap effect above, which fetches
+  // channels, my profile and all profiles together so offline failures are
+  // detected in one place. No second mount-time fetch is needed here.
 
   useEffect(() => {
     if (!isSettingsOpen) return;
@@ -370,6 +498,10 @@ export function AppShell({ user }: { user: any }) {
   }, [activeView.name]);
 
   useEffect(() => {
+    // Do not open a realtime socket while offline; it would immediately fail
+    // and retry. It re-subscribes when the flag flips back.
+    if (!isOnline) return;
+
     const channel = supabase
       .channel('global_unread_messages')
       .on(
@@ -409,7 +541,7 @@ export function AppShell({ user }: { user: any }) {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [user.id]);
+  }, [user.id, isOnline]);
   
   
   
@@ -828,8 +960,46 @@ export function AppShell({ user }: { user: any }) {
     router.push("/login");
   };
 
-  return (
+    return (
     <>
+      {/* GLOBAL OFFLINE / RECONNECTING SCREEN. Shown for both degraded states
+          so a reconnect attempt is visible rather than flashing the splash. */}
+      {!isOnline && (
+        <div className="fixed inset-0 z-[10000] flex h-screen w-full bg-app items-center justify-center flex-col gap-6 transition-all duration-300">
+          <img
+            src="/images/logo.png"
+            alt="Citadel"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).src = LOGO_FALLBACK; }}
+            className={`w-32 h-32 transition-all duration-500 ${isReconnecting ? 'opacity-100 drop-shadow-[0_0_20px_rgba(79,140,255,0.4)]' : 'opacity-50 grayscale'}`}
+          />
+          
+          <h1 className="text-3xl font-brand font-bold text-main tracking-widest mb-2">
+            {isReconnecting ? 'Reconnecting' : 'Connection Lost'}
+          </h1>
+          <p className="text-muted text-base">
+            {isReconnecting ? 'Restoring connection to Citadel...' : 'Citadel requires an internet connection to function.'}
+          </p>
+          
+          <div className="flex flex-col items-center gap-6 mt-8">
+            <div className={`flex items-center gap-3 ${isReconnecting ? 'text-accent' : 'text-red-400'}`}>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span className="text-sm font-medium tracking-widest uppercase">
+                {isReconnecting ? 'Verifying connection...' : 'Waiting for network...'}
+              </span>
+            </div>
+
+            {/* Probes immediately. On success the provider bumps `epoch`,
+                which the effect above turns into a clean reboot. */}
+            <button
+              onClick={() => { void retry(); }}
+              className="bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-2.5 rounded-lg transition-colors font-medium animate-in fade-in duration-300"
+            >
+              Retry Connection
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* THE SPLASH SCREEN */}
       {showSplash && (
         <div 
@@ -837,7 +1007,12 @@ export function AppShell({ user }: { user: any }) {
             isAppReady ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
           }`}
         >
-          <img src="/images/logo.png" alt="Citadel Logo" className="w-56 h-56 mb-6 animate-pulse drop-shadow-[0_0_40px_rgba(79,140,255,0.4)]" />
+          <img
+            src="/images/logo.png"
+            alt="Citadel Logo"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).src = LOGO_FALLBACK; }}
+            className="w-56 h-56 mb-6 animate-pulse drop-shadow-[0_0_40px_rgba(79,140,255,0.4)]"
+          />
           <div className="text-6xl font-brand font-bold text-main tracking-[0.3em] animate-pulse drop-shadow-[0_0_20px_rgba(79,140,255,0.5)] mb-12">
             citadel
           </div>
@@ -845,8 +1020,10 @@ export function AppShell({ user }: { user: any }) {
           {bootError ? (
             <div className="flex flex-col items-center gap-4">
               <div className="text-red-400 font-medium">Taking longer than expected to connect.</div>
+              {/* Probes, then a successful probe bumps `epoch` and the epoch
+                  effect reboots the sequence. No page reload. */}
               <button 
-                onClick={() => window.location.reload()} 
+                onClick={() => { void retry(); }}
                 className="bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-2 rounded-lg transition-colors"
               >
                 Retry Connection
@@ -861,7 +1038,15 @@ export function AppShell({ user }: { user: any }) {
         </div>
       )}
     
+    {/* The main UI only mounts once bootstrap succeeded. While loading it
+        renders underneath the opaque splash so it is fully painted before the
+        fade; on bootError it is never mounted at all, which is what prevents
+        the white-screen crash from missing data. When offline it is unmounted
+        entirely, which disconnects LiveKit and every Supabase subscription.
+        `epoch` forces a fresh instance after a reconnect. */}
+    {bootLoaded && !bootError && isOnline && (
     <VoiceRoom
+      key={epoch}
       roomName={activeVoiceChannel || ''}
       isMuted={isMuted}
       isDeafened={isDeafened}
@@ -876,7 +1061,12 @@ export function AppShell({ user }: { user: any }) {
         {/* LEFT SIDEBAR */}
         <aside className="w-[340px] bg-sidebar flex flex-col border-r border-subtle flex-shrink-0">
           <div className="h-20 flex items-center px-6 border-b border-subtle flex-shrink-0">
-            <img src="/images/logo.png" alt="Citadel" className="w-14 h-14 object-contain drop-shadow-md" />
+            <img
+              src="/images/logo.png"
+              alt="Citadel"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).src = LOGO_FALLBACK; }}
+              className="w-14 h-14 object-contain drop-shadow-md"
+            />
           </div>
 
           <div className={`flex-1 overflow-y-auto py-8 px-4 space-y-10 ${isDmMode ? 'hidden' : 'block'}`}>
@@ -1802,6 +1992,7 @@ export function AppShell({ user }: { user: any }) {
         )}
       </main>
     </VoiceRoom>
+    )}
     </>
   );
 }

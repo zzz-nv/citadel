@@ -36,12 +36,16 @@ export function useGlobalPresence(currentUser: any, activeVoiceChannel: string |
   voiceChannelRef.current = activeVoiceChannel;
 
   useEffect(() => {
+    // `currentUser` is passed as null while offline, so this hook performs no
+    // requests and opens no realtime channel in that state.
+    if (!currentUserId) return;
+
     const fetchProfiles = async () => {
       const { data } = await supabase.from("profiles").select("*");
       if (data) setAllProfiles(data);
     };
     fetchProfiles();
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     if (!currentUserId) return;
