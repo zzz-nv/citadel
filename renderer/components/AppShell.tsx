@@ -43,6 +43,8 @@ export function AppShell({ user }: { user: any }) {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [bootError, setBootError] = useState(false);
 
   // Custom Keybinds State
   const [keybinds, setKeybinds] = useState(() => {
@@ -169,6 +171,16 @@ export function AppShell({ user }: { user: any }) {
     Object.values(SOUNDS).forEach(preloadSound);
   }, []);
 
+    // Unmount the splash screen after the exit animation finishes
+  useEffect(() => {
+    if (isAppReady) {
+      const timer = setTimeout(() => {
+        setShowSplash(false);
+      }, 800); 
+      return () => clearTimeout(timer);
+    }
+  }, [isAppReady]);
+
   useEffect(() => {
     if (!profilePopout) return;
     const handler = (e: MouseEvent) => {
@@ -249,19 +261,17 @@ export function AppShell({ user }: { user: any }) {
     if (isAppReady) return;
 
     let cancelled = false;
-    // Minimum display time so a fast prefetch doesn't cause a janky flash.
+    // Min display time // 1.5s
     const minimumDisplay = new Promise<void>(resolve => setTimeout(resolve, 1500));
-    // Hard cap: the splash ALWAYS lifts after 3s, even with no data at all.
-    const hardTimeout = new Promise<void>(resolve => setTimeout(resolve, 3000));
+    // Max display time // 10.0s 
+    const hardTimeout = new Promise<void>(resolve => setTimeout(resolve, 10000));
 
-    Promise.race([
-      Promise.all([prefetchDoneRef.current!.promise, minimumDisplay]),
-      hardTimeout,
-    ]).then(() => {
-      if (!cancelled) setIsAppReady(true);
-    });
-
-    return () => { cancelled = true; };
+      Promise.race([
+      Promise.all([prefetchDoneRef.current, minimumDisplay]),
+      hardTimeout.then(() => { throw new Error("timeout"); })
+    ])
+      .then(() => { if (!cancelled) setIsAppReady(true); })
+      .catch(() => { if (!cancelled) setBootError(true); });
   }, [isAppReady]);
 
   // Background prefetch. Runs whenever the data becomes available and simply
@@ -818,22 +828,39 @@ export function AppShell({ user }: { user: any }) {
     router.push("/login");
   };
 
-  if (!isAppReady) {
-    return (
-      <div className="flex h-screen w-full bg-app items-center justify-center flex-col gap-6">
-        <img src="/images/logo.png" alt="Citadel Logo" className="w-56 h-56 mb-6 animate-pulse drop-shadow-[0_0_40px_rgba(79,140,255,0.4)]" />
-        <div className="text-6xl font-brand font-bold text-main tracking-[0.3em] animate-pulse drop-shadow-[0_0_20px_rgba(79,140,255,0.5)] mb-12">
-          citadel
-        </div>
-        <div className="flex items-center gap-3 text-muted">
-          <Loader2 className="w-6 h-6 animate-spin text-accent" />
-          <span className="text-base font-medium tracking-widest uppercase">Establishing Connection</span>
-        </div>
-      </div>
-    );
-  }
-
   return (
+    <>
+      {/* THE SPLASH SCREEN */}
+      {showSplash && (
+        <div 
+          className={`fixed inset-0 z-[9999] flex h-screen w-full bg-app items-center justify-center flex-col gap-6 transition-all duration-700 ease-in-out ${
+            isAppReady ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
+          }`}
+        >
+          <img src="/images/logo.png" alt="Citadel Logo" className="w-56 h-56 mb-6 animate-pulse drop-shadow-[0_0_40px_rgba(79,140,255,0.4)]" />
+          <div className="text-6xl font-brand font-bold text-main tracking-[0.3em] animate-pulse drop-shadow-[0_0_20px_rgba(79,140,255,0.5)] mb-12">
+            citadel
+          </div>
+          
+          {bootError ? (
+            <div className="flex flex-col items-center gap-4">
+              <div className="text-red-400 font-medium">Taking longer than expected to connect.</div>
+              <button 
+                onClick={() => window.location.reload()} 
+                className="bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-2 rounded-lg transition-colors"
+              >
+                Retry Connection
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 text-muted">
+              <Loader2 className="w-6 h-6 animate-spin text-accent" />
+              <span className="text-base font-medium tracking-widest uppercase">Establishing Connection</span>
+            </div>
+          )}
+        </div>
+      )}
+    
     <VoiceRoom
       roomName={activeVoiceChannel || ''}
       isMuted={isMuted}
@@ -1775,5 +1802,6 @@ export function AppShell({ user }: { user: any }) {
         )}
       </main>
     </VoiceRoom>
+    </>
   );
 }
