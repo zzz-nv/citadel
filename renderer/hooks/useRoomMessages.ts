@@ -64,7 +64,8 @@ export function useRoomMessages(roomId: string, user: any) {
   
   
   // Pagination States
-  const [hasMore, setHasMore] = useState(true);
+  const [paginationState, setPaginationState] = useState({ roomId: '', hasMore: false });
+  const hasMore = paginationState.roomId === roomId ? paginationState.hasMore : false;
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
 
   // Which room the `messages`/`loading` state currently belongs to. On the very
@@ -102,9 +103,8 @@ export function useRoomMessages(roomId: string, user: any) {
 
     let ignore = false;
 
-    // 1. INSTANT CACHE LOAD. Reset pagination too: `hasMore`/`isLoadingOlder`
-    // describe one room's history and would otherwise leak across rooms.
-    setHasMore(true);
+    // 1. INSTANT CACHE LOAD. Reset pagination too.
+    setPaginationState({ roomId, hasMore: false });
     setIsLoadingOlder(false);
     syncedRoomRef.current = roomId;
 
@@ -137,9 +137,7 @@ export function useRoomMessages(roomId: string, user: any) {
         mutateRoomCache(roomId, () => reversed);
         setMessages(reversed);
         
-        // If we got less than 50, there are no more messages
-        if (data.length < 50) setHasMore(false);
-        else setHasMore(true);
+        setPaginationState({ roomId, hasMore: data.length === 50 });
       }
       if (!ignore) setLoading(false);
     };
@@ -281,7 +279,7 @@ export function useRoomMessages(roomId: string, user: any) {
       .limit(50);
 
     if (!error && data) {
-      if (data.length < 50) setHasMore(false);
+      setPaginationState({ roomId, hasMore: data.length === 50 });
       
       const reversed = [...data].reverse();
 
