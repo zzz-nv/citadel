@@ -12,6 +12,16 @@ export function clearAllRoomCaches() {
   Object.keys(messageCache).forEach(key => delete messageCache[key]);
 }
 
+// Warm an already-cached room with a message that arrived while it was closed.
+// If the room has no cache yet we do nothing, so we never create a
+// one-message "cache" that would render an almost empty room.
+export function appendRoomMessage(roomId: string, message: any) {
+  const cached = messageCache[roomId];
+  if (!cached) return;
+  if (cached.some(m => m.id === message.id)) return;
+  messageCache[roomId] = [...cached, message];
+}
+
 export function useRoomMessages(roomId: string, user: any) {
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -109,7 +119,9 @@ export function useRoomMessages(roomId: string, user: any) {
                 updated = [...prev];
                 updated[existingIndex] = data; 
               } else if (prev.some((m) => m.id === data.id)) {
-                updated = prev;
+                // Reconcile in place so a profile-less cache entry added by the
+                // global listener is upgraded with the joined row.
+                updated = prev.map((m) => (m.id === data.id ? data : m));
               } else {
                 updated = [...prev, data];
               }

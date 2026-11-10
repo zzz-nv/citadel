@@ -10,6 +10,10 @@ function getCtx(): AudioContext {
   return sharedCtx;
 }
 
+
+const VOLUME_EPSILON = 0.01;
+const SAMPLE_INTERVAL_MS = 33
+
 export function useMediaStreamVolume(track: MediaStreamTrack | null): number {
   const [volume, setVolume] = useState(0);
 
@@ -28,16 +32,25 @@ export function useMediaStreamVolume(track: MediaStreamTrack | null): number {
 
     const data = new Uint8Array(analyser.frequencyBinCount);
     let raf = 0;
+    let last = 0;
+    let lastSample = 0;
 
-    const tick = () => {
+    const tick = (now: number) => {
       if (cancelled) return;
-      analyser.getByteFrequencyData(data);
-      let sum = 0;
-      for (let i = 0; i < data.length; i++) sum += data[i];
-      setVolume(sum / data.length / 255);
+      if (!document.hidden && now - lastSample >= SAMPLE_INTERVAL_MS) {
+        lastSample = now;
+        analyser.getByteFrequencyData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i];
+        const next = sum / data.length / 255;
+        if (Math.abs(next - last) >= VOLUME_EPSILON) {
+          last = next;
+          setVolume(next);
+        }
+      }
       raf = requestAnimationFrame(tick);
     };
-    tick();
+    raf = requestAnimationFrame(tick);
 
     return () => {
       cancelled = true;

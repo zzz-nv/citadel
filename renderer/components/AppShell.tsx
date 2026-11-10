@@ -17,7 +17,7 @@ import { VoicePresence } from "@/components/VoicePresence";
 import { ChatArea } from "@/components/ChatArea";
 
 import { useGlobalPresence } from "@/hooks/useGlobalPresence";
-import { clearRoomCache, prefetchRoomMessages, clearAllRoomCaches } from "@/hooks/useRoomMessages";
+import { clearRoomCache, prefetchRoomMessages, clearAllRoomCaches, appendRoomMessage } from "@/hooks/useRoomMessages";
 
 import { initAudio, preloadSound, playSound } from "@/lib/audio"
 import { SOUNDS } from "@/lib/sounds";
@@ -143,6 +143,9 @@ export function AppShell({ user }: { user: any }) {
   
   const [profilePopout, setProfilePopout] = useState<{ user: any; left: number; top: number; direction: 'left' | 'right'; zone: 'chat' | 'sidebar' } | null>(null);
   const [channelMenu, setChannelMenu] = useState<{ channel: Channel; x: number; y: number } | null>(null);
+  
+  const [userContextMenu, setUserContextMenu] = useState<{ user: any; x: number; y: number } | null>(null);
+ 
 
   const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
@@ -192,6 +195,22 @@ export function AppShell({ user }: { user: any }) {
     };
   }, [channelMenu]);
 
+  const userContextMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!userContextMenu) return;
+    const close = (e: MouseEvent) => {
+      if (userContextMenuRef.current?.contains(e.target as Node)) return;
+      setUserContextMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setUserContextMenu(null); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [userContextMenu]);
+
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', accentColor);
     localStorage.setItem('citadel_accent', accentColor);
@@ -215,30 +234,61 @@ export function AppShell({ user }: { user: any }) {
     fetchChannels();
   }, []);
 
-  // Native Splash Screen Pre-fetching
+  // Deferred resolved as soon as the prefetch settles. Created lazily so the
+  // splash timers can start on mount without depending on any fetched data.
+  const prefetchDoneRef = useRef<{ promise: Promise<void>; resolve: () => void } | null>(null);
+  if (!prefetchDoneRef.current) {
+    let resolve!: () => void;
+    const promise = new Promise<void>(r => { resolve = r; });
+    prefetchDoneRef.current = { promise, resolve };
+  }
+
+  // Splash timers. These start on mount, independent of channels/allUsers, so a
+  // hung initial fetch can never hold the splash forever.
   useEffect(() => {
-    if (channels.length === 0 || allUsers.length === 0 || isAppReady) return;
+    if (isAppReady) return;
+
+    let cancelled = false;
+    // Minimum display time so a fast prefetch doesn't cause a janky flash.
+    const minimumDisplay = new Promise<void>(resolve => setTimeout(resolve, 1500));
+    // Hard cap: the splash ALWAYS lifts after 3s, even with no data at all.
+    const hardTimeout = new Promise<void>(resolve => setTimeout(resolve, 3000));
+
+    Promise.race([
+      Promise.all([prefetchDoneRef.current!.promise, minimumDisplay]),
+      hardTimeout,
+    ]).then(() => {
+      if (!cancelled) setIsAppReady(true);
+    });
+
+    return () => { cancelled = true; };
+  }, [isAppReady]);
+
+  // Background prefetch. Runs whenever the data becomes available and simply
+  // resolves the deferred above; resolving it again on later runs is harmless.
+  useEffect(() => {
+    if (isAppReady) return;
+    if (channels.length === 0 || allUsers.length === 0) return;
+
+    const deadline = Date.now() + 3000;
 
     const prefetchEverything = async () => {
-      try {
-        // 1. Prefetch text channels
-        for (const channel of channels.filter(c => c.type === 'text')) {
-          await prefetchRoomMessages(channel.name);
-        }
-        // 2. Prefetch DMs
-        for (const u of allUsers.filter(u => u.id !== user.id)) {
-          const ids = [user.id, u.id].sort();
-          await prefetchRoomMessages(`dm:${ids[0]}:${ids[1]}`);
-        }
-      } catch (err) {
-        console.error("Prefetch failed", err);
-      } finally {
-        // Even if prefetch fails, open the app after a max 15 second delay
-        setTimeout(() => setIsAppReady(true), 1500); 
+      // Stop queueing new requests once the deadline passes; already-issued
+      // requests keep running in the background and still warm the cache.
+      for (const channel of channels.filter(c => c.type === 'text')) {
+        if (Date.now() > deadline) return;
+        await prefetchRoomMessages(channel.name).catch(() => {});
+      }
+      for (const u of allUsers.filter(u => u.id !== user.id)) {
+        if (Date.now() > deadline) return;
+        const ids = [user.id, u.id].sort();
+        await prefetchRoomMessages(`dm:${ids[0]}:${ids[1]}`).catch(() => {});
       }
     };
 
-    prefetchEverything();
+    prefetchEverything().catch(() => {}).finally(() => {
+      prefetchDoneRef.current!.resolve();
+    });
   }, [channels, allUsers, user.id, isAppReady]);
 
   useEffect(() => {
@@ -286,23 +336,30 @@ export function AppShell({ user }: { user: any }) {
   const activeViewRef = useRef(activeView);
   activeViewRef.current = activeView;
 
+  // Profiles for the global listener, kept fresh without resubscribing
+  const allUsersRef = useRef(allUsers);
+  allUsersRef.current = allUsers;
+
   // Clear unread status when you LEAVE a room
   const prevActiveViewRef = useRef(activeView.name);
   useEffect(() => {
-    if (prevActiveViewRef.current && prevActiveViewRef.current !== activeView.name) {
-      setUnreadRooms(prev => {
-        if (!prev[prevActiveViewRef.current]) return prev;
-        const next = { ...prev };
-        delete next[prevActiveViewRef.current];
-        return next;
-      });
-    }
+    // Capture the room being left BEFORE the ref is reassigned. The state
+    // updater below runs later (during render), so reading the ref inside it
+    // would see the new room and delete the unread line we just opened.
+    const leavingRoom = prevActiveViewRef.current;
     prevActiveViewRef.current = activeView.name;
+
+    if (!leavingRoom || leavingRoom === activeView.name) return;
+
+    setUnreadRooms(prev => {
+      if (!prev[leavingRoom]) return prev;
+      const next = { ...prev };
+      delete next[leavingRoom];
+      return next;
+    });
   }, [activeView.name]);
 
   useEffect(() => {
-    if (!isAppReady) return; 
-
     const channel = supabase
       .channel('global_unread_messages')
       .on(
@@ -310,17 +367,31 @@ export function AppShell({ user }: { user: any }) {
         { event: 'INSERT', schema: 'public', table: 'messages' },
         (payload) => {
           const newMsg = payload.new;
-          
-          
-         
-          
+
+          if (newMsg.attachment_type !== 'system_call') {
+            // Warm the room cache so clicking the channel renders instantly
+            // instead of waiting for the Supabase round-trip.
+            const profile = allUsersRef.current.find((u: any) => u.id === newMsg.user_id);
+            appendRoomMessage(newMsg.room_id, {
+              ...newMsg,
+              profiles: profile
+                ? {
+                    username: profile.username,
+                    display_name: profile.display_name ?? null,
+                    avatar_url: profile.avatar_url ?? null,
+                    avatar_color: profile.avatar_color ?? 'bg-accent',
+                  }
+                : null,
+            });
+          }
+
           if (activeViewRef.current.name === newMsg.room_id) return;
           
           if (newMsg.attachment_type === 'system_call') return;
 
-            setUnreadRooms(prev => {
+          setUnreadRooms(prev => {
             if (prev[newMsg.room_id]) return prev;
-            // Store the timestamp 
+            // Store the timestamp of the oldest unread message in this room
             return { ...prev, [newMsg.room_id]: newMsg.created_at };
           });
         }
@@ -688,11 +759,40 @@ export function AppShell({ user }: { user: any }) {
     }
   };
 
+  const handleJoinDMVoice = (roomName: string) => {
+    if (activeVoiceChannel === roomName) {
+      setActiveVoiceChannel(null);
+      setShowVoiceStage(false);
+    } else if (activeVoiceChannel) {
+      setConfirmAction({
+        title: "Switch to Private Call",
+        desc: `Are you sure you want to disconnect from "${activeVoiceChannel}" and start this DM call?`,
+        confirmText: "Switch",
+        isDanger: false,
+        onConfirm: () => {
+          setActiveVoiceChannel(roomName);
+          setShowVoiceStage(false);
+          setConfirmAction(null);
+        }
+      });
+    } else {
+      setActiveVoiceChannel(roomName);
+      setShowVoiceStage(false);
+    }
+  };
+
   const handleStartDM = (targetUser: any) => {
     const ids = [user.id, targetUser.id].sort();
     const roomId = `dm:${ids[0]}:${ids[1]}`;
     setActiveView({ type: 'dm', name: roomId });
     setShowVoiceStage(false);
+  };
+
+  const openUserContextMenu = (u: any, e: React.MouseEvent) => {
+    e.preventDefault();
+   
+    setUserContextMenu({ user: u, x: e.clientX, y: e.clientY });
+    setProfilePopout(null); 
   };
 
   const openProfile = (u: any, e: React.MouseEvent, zone: 'chat' | 'sidebar') => {
@@ -841,6 +941,7 @@ export function AppShell({ user }: { user: any }) {
                         isDeafened={isDeafened}
                         globalUsers={globalUsers}
                         voiceAnimation={voiceAnimation}
+                        onUserContextMenu={openUserContextMenu}
                         onWatchStream={(userId) => {
                           setActiveScreenShareId(userId);
                           setShowVoiceStage(true);
@@ -984,6 +1085,7 @@ export function AppShell({ user }: { user: any }) {
                 onDeafenToggle={handleDeafenToggle}
                 onScreenShareToggle={handleScreenShareToggle}
                 unreadRooms={unreadRooms}
+                onUserContextMenu={openUserContextMenu}
               />
             </div>
           </Activity>
@@ -1018,6 +1120,8 @@ export function AppShell({ user }: { user: any }) {
                 onDeafenToggle={handleDeafenToggle}
                 onScreenShareToggle={handleScreenShareToggle}
                 unreadRooms={unreadRooms}
+                onJoinDMVoice={() => handleJoinDMVoice(dmRoom)}
+                onUserContextMenu={openUserContextMenu}
               />
             </div>
           </Activity>
@@ -1618,6 +1722,31 @@ export function AppShell({ user }: { user: any }) {
             </button>
           </div>
         )}
+
+
+      {userContextMenu && (
+        <div
+          ref={userContextMenuRef}
+          style={{
+            left: Math.min(userContextMenu.x, window.innerWidth - 250),
+            top: Math.min(userContextMenu.y + 4, window.innerHeight - 150),
+          }}
+          className="fixed z-[60] bg-sidebar border border-subtle rounded-lg shadow-2xl p-4 w-64 animate-in fade-in-0 zoom-in-95 duration-100"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-bold text-main truncate">
+              {userContextMenu.user.display_name || userContextMenu.user.username || userContextMenu.user.name}
+            </span>
+          </div>
+          <div className="text-xs text-muted">
+            User Options
+          </div>
+        </div>
+      )}
+
+
+
+
 
         {confirmAction && (
           <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm animate-in fade-in-0 duration-100">

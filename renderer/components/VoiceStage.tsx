@@ -10,12 +10,16 @@ export function VoiceStage({
   channelName, 
   activeScreenShareId, 
   voiceAnimation,
-  globalUsers
+  globalUsers,
+  isMuted,
+  isDeafened
 }: { 
   channelName: string; 
   activeScreenShareId: string | null; 
   voiceAnimation: string;
   globalUsers: any[];
+  isMuted?: boolean;
+  isDeafened?: boolean;
 }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
@@ -157,6 +161,8 @@ export function VoiceStage({
               trackRef={trackRef} 
               voiceAnimation={voiceAnimation} 
               globalUsers={globalUsers}
+              isMuted={isMuted}
+              isDeafened={isDeafened}
             />
           ))}
         </div>
@@ -187,7 +193,7 @@ export function VoiceStage({
   );
 }
 
-function ParticipantTile({ trackRef, voiceAnimation, globalUsers }: { trackRef: TrackReferenceOrPlaceholder, voiceAnimation: string, globalUsers: any[] }) {
+function ParticipantTile({ trackRef, voiceAnimation, globalUsers, isMuted, isDeafened }: { trackRef: TrackReferenceOrPlaceholder, voiceAnimation: string, globalUsers: any[], isMuted?: boolean, isDeafened?: boolean }) {
   const isLocal = trackRef.participant.isLocal;
   const [processedTrack, setProcessedTrack] = useState<MediaStreamTrack | null>(null);
 
@@ -210,7 +216,11 @@ function ParticipantTile({ trackRef, voiceAnimation, globalUsers }: { trackRef: 
     : (trackRef.participant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack ?? null);
 
   const volume = useMediaStreamVolume(streamTrack);
-  const isSpeaking = volume > 0.04;
+  // The mic track keeps producing audio while muted (LiveKit's stopMicTrackOnMute
+  // defaults to false), so the raw level must not drive the speaking indicator.
+  // If we are deafened, nobody is "speaking" to us.
+  const selfSilenced = isLocal && (!!isMuted || !!isDeafened);
+  const isSpeaking = !isDeafened && !selfSilenced && volume > 0.04;
   const showRing = isSpeaking && voiceAnimation === "ring";
 
   const profile = globalUsers?.find(u => u.username === trackRef.participant.identity || u.user_id === trackRef.participant.identity);

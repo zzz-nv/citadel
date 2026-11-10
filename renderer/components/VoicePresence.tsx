@@ -44,6 +44,7 @@ export function VoicePresence({
   onWatchStream,
   globalUsers,
   voiceAnimation,
+  onUserContextMenu,
 }: {
   roomName: string;
   currentUser: any;
@@ -54,6 +55,7 @@ export function VoicePresence({
   onWatchStream: (userId: string) => void;
   globalUsers: any[];
   voiceAnimation: string;
+  onUserContextMenu: (user: any, e: React.MouseEvent) => void;
 }) {
   const [remoteUsers, setRemoteUsers] = useState<PresenceMeta[]>([]);
   const [muteOverrides, setMuteOverrides] = useState<Record<string, boolean>>({});
@@ -312,6 +314,7 @@ export function VoicePresence({
               localIsDeafened={isDeafened}
               onLiveEnter={handleLiveEnter}
               onLiveLeave={handleLiveLeave}
+              onUserContextMenu={onUserContextMenu}
             />
           );
         })}
@@ -354,7 +357,7 @@ function SidebarUserRow(props: any) {
   );
 }
 
-function LocalSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave }: any) {
+function LocalSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave, onUserContextMenu }: any) {
   const { localParticipant } = useLocalParticipant();
   const [processedTrack, setProcessedTrack] = useState<MediaStreamTrack | null>(null);
 
@@ -387,11 +390,12 @@ function LocalSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation
       voiceAnimation={voiceAnimation}
       onLiveEnter={onLiveEnter}
       onLiveLeave={onLiveLeave}
+      onUserContextMenu={onUserContextMenu}
     />
   );
 }
 
-function RemoteSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave }: any) {
+function RemoteSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave, onUserContextMenu }: any) {
   const participants = useParticipants();
   const participant = participants.find(
     (p) => p.identity === u.username || p.identity === u.user_id
@@ -413,11 +417,12 @@ function RemoteSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimatio
       voiceAnimation={voiceAnimation}
       onLiveEnter={onLiveEnter}
       onLiveLeave={onLiveLeave}
+      onUserContextMenu={onUserContextMenu}
     />
   );
 }
 
-function SidebarUserRowUI({ u, avatarUrl, displayName, isSpeaking, voiceAnimation, onLiveEnter, onLiveLeave }: any) {
+function SidebarUserRowUI({ u, avatarUrl, displayName, isSpeaking, voiceAnimation, onLiveEnter, onLiveLeave, onUserContextMenu }: any) {
   // 1. Ring Logic
   const showRing = isSpeaking && voiceAnimation === "ring";
   
@@ -438,7 +443,10 @@ function SidebarUserRowUI({ u, avatarUrl, displayName, isSpeaking, voiceAnimatio
   }
 
   return (
-    <li className="flex items-center text-base text-main min-w-0 relative group">
+    <li 
+      onContextMenu={(e) => onUserContextMenu(u, e)}
+      className="flex items-center text-base text-main min-w-0 relative group cursor-pointer"
+    >
       
       <div 
         className={`w-8 h-8 rounded-full bg-accent mr-3 flex items-center justify-center text-xs font-bold text-white flex-shrink-0 relative ring-2 ${

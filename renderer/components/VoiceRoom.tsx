@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   LiveKitRoom,
   RoomAudioRenderer,
   useLocalParticipant,
   useConnectionState,
-  useRoomContext,
-  useTracks
+  useRoomContext
 } from "@livekit/components-react";
 import { ConnectionState, LocalAudioTrack, LocalParticipant, RoomEvent, Track } from "livekit-client";
 
@@ -78,7 +77,7 @@ export function VoiceRoom({
         token={token || ""}
         serverUrl={serverUrl}
         connect={!!token}
-        audio={true} // Pre-warm the mic hardware on join
+        audio={true} // Pre warm the mic hardware on join
         video={false}
         options={{
           audioCaptureDefaults: {
@@ -88,13 +87,14 @@ export function VoiceRoom({
           }
         }}
       >
-        <RoomAudioRenderer volume={isDeafened ? 0 : 1} />
+        <RoomAudioRenderer muted={isDeafened} />
         <MicInitializer isMuted={isMuted} />
         <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
         <VoiceEventObserver playSound={playSound} />
         <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
         <OutputDeviceController selectedOutputId={selectedOutputId} />
         <KrispController />
+       
 
         {children}
       </LiveKitRoom>
@@ -206,18 +206,37 @@ function ParticipantBridge({
   const { localParticipant } = useLocalParticipant();
   const room = useRoomContext();
   const connectionState = useConnectionState(); 
+  const onChangeRef = useRef(onParticipantChange);
+  onChangeRef.current = onParticipantChange;
+
+  // Only re-run when the participant itself changes. Depending on the callback
+  // (an inline arrow in AppShell) re-ran this on every parent render and its
+  // cleanup nulled the ref, so a mute click could be dropped mid-render.
+  useEffect(() => {
+    onChangeRef.current(localParticipant);
+  }, [localParticipant]);
 
   useEffect(() => {
-    onParticipantChange(localParticipant);
-    return () => onParticipantChange(null);
-  }, [localParticipant, onParticipantChange]);
+    return () => onChangeRef.current(null);
+  }, []);
 
-    useEffect(() => {
+  // Track the device already applied *per room*, so switching rooms does not
+  // re-run a device swap on the freshly published track.
+  const appliedDeviceRef = useRef<{ room: any; deviceId: string } | null>(null);
+
+  useEffect(() => {
     if (!room || !selectedInputId) return;
+    if (
+      appliedDeviceRef.current?.room === room &&
+      appliedDeviceRef.current?.deviceId === selectedInputId
+    ) {
+      return;
+    }
+    appliedDeviceRef.current = { room, deviceId: selectedInputId };
+
     (async () => {
       try {
-        // Switch device and apply it to the track, but keep it muted
-        await (room as any).switchActiveDevice("audioinput", selectedInputId, false);
+        await room.switchActiveDevice("audioinput", selectedInputId, false);
       } catch (e) {
         console.warn("Failed to switch input device", e);
       }
@@ -233,10 +252,12 @@ function ConnectionObserver({
   onConnectionStateChange: (state: ConnectionState) => void;
 }) {
   const state = useConnectionState();
+  const onChangeRef = useRef(onConnectionStateChange);
+  onChangeRef.current = onConnectionStateChange;
 
   useEffect(() => {
-    onConnectionStateChange(state);
-  }, [state, onConnectionStateChange]);
+    onChangeRef.current(state);
+  }, [state]);
 
   return null;
 }
@@ -278,3 +299,4 @@ function MicInitializer({ isMuted }: { isMuted: boolean }) {
 
   return null;
 }
+

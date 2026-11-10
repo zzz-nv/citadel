@@ -38,13 +38,15 @@ type ChatAreaProps = {
   onMuteToggle: () => void;
   onDeafenToggle: () => void;
   onScreenShareToggle: () => void;
+  onUserContextMenu: (user: any, e: React.MouseEvent) => void;
+  onJoinDMVoice?: () => void;
 };
 
 export function ChatArea({
   roomName, isDmMode, isActive, forceEmptyState, user, channels, setActiveView, allUsers,
   showVoiceStage, setShowVoiceStage, activeVoiceChannel, setActiveVoiceChannel, activeScreenShareId,
   currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
-  isMuted, isDeafened, isScreenSharing, unreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle
+  isMuted, isDeafened, isScreenSharing, unreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice
 }: ChatAreaProps) {
   const { messages, loading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder } = useRoomMessages(roomName, user);
   const [inputText, setInputText] = useState("");
@@ -56,6 +58,9 @@ export function ChatArea({
   const isAtBottomRef = useRef(true);
   const prevRoomRef = useRef(roomName);
   const unreadLineRef = useRef<HTMLDivElement>(null);
+  // Remember which room+unread timestamp we already jumped to, so the line
+  // persists on screen instead of being re-centered on every new message.
+  const unreadJumpKeyRef = useRef<string | null>(null);
 
   const dmTargetId = isDmMode && roomName ? roomName.split(':').find(id => id !== 'dm' && id !== user.id) : null;
   const dmTarget = dmTargetId ? allUsers.find(u => u.id === dmTargetId) : null;
@@ -65,13 +70,15 @@ export function ChatArea({
     if (loading || !isActive || messages.length === 0) return;
 
     // 1. If we have an unread line rendered, scroll the container manually
-    if (unreadRooms[roomName] && unreadLineRef.current && scrollContainerRef.current) {
+    const unreadJumpKey = `${roomName}|${unreadRooms[roomName] ?? ''}`;
+    if (unreadRooms[roomName] && unreadJumpKeyRef.current !== unreadJumpKey && unreadLineRef.current && scrollContainerRef.current) {
       const container = scrollContainerRef.current;
       const line = unreadLineRef.current;
       
       const scrollTarget = line.offsetTop - (container.clientHeight / 2) + (line.clientHeight / 2);
       container.scrollTop = Math.max(0, scrollTarget);
       
+      unreadJumpKeyRef.current = unreadJumpKey;
       isAtBottomRef.current = false;
       prevRoomRef.current = roomName;
       return;
@@ -202,15 +209,7 @@ export function ChatArea({
           connectionState !== ConnectionState.Connected
         ) && (
           <button 
-            onClick={() => {
-              if (activeVoiceChannel === roomName) {
-                setActiveVoiceChannel(null);
-                setShowVoiceStage(false);
-              } else {
-                setActiveVoiceChannel(roomName);
-                setShowVoiceStage(false); 
-              }
-            }}
+            onClick={onJoinDMVoice}
             className={`p-2 rounded-md active:scale-95 transition-all ${activeVoiceChannel === roomName ? 'text-red-400  hover:text-red-500' : 'text-muted hover:text-main '}`}
             title={activeVoiceChannel === roomName ? "Disconnect Call" : "Start Voice Call"}
           >
@@ -237,6 +236,7 @@ export function ChatArea({
             onScreenShareToggle={onScreenShareToggle}
             setShowVoiceStage={setShowVoiceStage}
             onHangUp={() => setActiveVoiceChannel(null)}
+            onUserContextMenu={onUserContextMenu}
           />
         )}
 
@@ -437,7 +437,7 @@ export function ChatArea({
                 <p className="text-lg">Connecting to voice...</p>
               </div>
             ) : activeVoiceChannel ? (
-              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} />
+              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} isMuted={isMuted} isDeafened={isDeafened} />
             ) : null}
           </div>
         )}
