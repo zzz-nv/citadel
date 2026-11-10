@@ -125,11 +125,26 @@ export function NetworkProvider({ children }: { children: React.ReactNode }) {
     setStatus("reconnecting");
   }, []);
 
-  const retry = useCallback(async () => {
-    const ok = await probeReachability();
-    if (!mountedRef.current) return ok;
-    if (ok) forceReconnect();
-    return ok;
+  // In-flight dedupe: repeated Retry clicks must not launch parallel probes,
+  // each of which would bump `epoch` and trigger another rebuild.
+  const retryInFlightRef = useRef<Promise<boolean> | null>(null);
+
+  const retry = useCallback(async (): Promise<boolean> => {
+    if (retryInFlightRef.current) return retryInFlightRef.current;
+
+    const run = (async () => {
+      try {
+        const ok = await probeReachability();
+        if (!mountedRef.current) return ok;
+        if (ok) forceReconnect();
+        return ok;
+      } finally {
+        retryInFlightRef.current = null;
+      }
+    })();
+
+    retryInFlightRef.current = run;
+    return run;
   }, [forceReconnect]);
 
   // Browser events. Registered exactly once; they read live state via refs.

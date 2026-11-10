@@ -139,6 +139,9 @@ function KrispController() {
 
       //tiny delay to let the AudioContext settle
       await new Promise(resolve => setTimeout(resolve, 300));
+      // Unmount (or a newer attach) may have happened during the sleep. Bail
+      // out before creating an AudioContext that cleanup already ran for.
+      if (cancelled) return;
 
       const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track as
         | LocalAudioTrack
@@ -154,8 +157,18 @@ function KrispController() {
         if (audioContext.state === "suspended") {
           await audioContext.resume();
         }
+        if (cancelled) return;
 
         await (track as any).setAudioContext(audioContext);
+        // setAudioContext is async; if we unmounted while awaiting it, close the
+        // context we just created instead of leaving it orphaned.
+        if (cancelled) {
+          if (audioContext && audioContext.state !== "closed") {
+            audioContext.close().catch(() => {});
+          }
+          audioContext = null;
+          return;
+        }
 
         const { KrispNoiseFilter } = await import("@livekit/krisp-noise-filter");
         if (cancelled) return;

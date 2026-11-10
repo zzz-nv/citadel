@@ -1,25 +1,59 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 
 // A simple memory cache to hold messages for each room
 const messageCache: Record<string, any[]> = {};
 
+// Per-room listeners. Without these, a mutation of `messageCache` performed
+// outside the owning hook (the global unread listener) would never trigger a
+// re-render, so the UI and the cache could disagree indefinitely.
+const roomSubscribers = new Map<string, Set<() => void>>();
+
+function notifyRoom(roomId: string) {
+  const subs = roomSubscribers.get(roomId);
+  if (!subs) return;
+  subs.forEach(fn => fn());
+}
+
+function subscribeRoom(roomId: string, fn: () => void) {
+  let subs = roomSubscribers.get(roomId);
+  if (!subs) {
+    subs = new Set();
+    roomSubscribers.set(roomId, subs);
+  }
+  subs.add(fn);
+  return () => {
+    subs!.delete(fn);
+    if (subs!.size === 0) roomSubscribers.delete(roomId);
+  };
+}
+
+// Single write path: update the cache, then notify. Every mutation goes through
+// here so the cache can never drift from what subscribers have rendered.
+function mutateRoomCache(roomId: string, updater: (prev: any[]) => any[]) {
+  const next = updater(messageCache[roomId] ?? []);
+  messageCache[roomId] = next;
+  notifyRoom(roomId);
+  return next;
+}
+
 export function clearRoomCache(roomId: string) {
   delete messageCache[roomId];
+  notifyRoom(roomId);
 }
 
 export function clearAllRoomCaches() {
   Object.keys(messageCache).forEach(key => delete messageCache[key]);
+  roomSubscribers.forEach((_subs, key) => notifyRoom(key));
 }
 
 // Warm an already-cached room with a message that arrived while it was closed.
 // If the room has no cache yet we do nothing, so we never create a
 // one-message "cache" that would render an almost empty room.
 export function appendRoomMessage(roomId: string, message: any) {
-  const cached = messageCache[roomId];
-  if (!cached) return;
-  if (cached.some(m => m.id === message.id)) return;
-  messageCache[roomId] = [...cached, message];
+  if (!messageCache[roomId]) return;
+  if (messageCache[roomId].some((m: any) => m.id === message.id)) return;
+  mutateRoomCache(roomId, prev => [...prev, message]);
 }
 
 export function useRoomMessages(roomId: string, user: any) {
@@ -32,6 +66,16 @@ export function useRoomMessages(roomId: string, user: any) {
   // Pagination States
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+
+  // Which room the `messages`/`loading` state currently belongs to. On the very
+  // first paint after a room change the state still holds the previous room, so
+  // the effect below has not synced yet and we must fall back to the cache
+  // snapshot. Reading the cache during render is a pure read; all writes go
+  // through mutateRoomCache, which never runs during render.
+  const syncedRoomRef = useRef<string | null>(null);
+  const cacheSnapshot = roomId ? messageCache[roomId] : undefined;
+  const isSynced = syncedRoomRef.current === roomId;
+  const initialMessages = isSynced ? messages : cacheSnapshot;
 
   // Get the current user's profile once so we can render optimistic messages instantly
   useEffect(() => {
@@ -58,14 +102,25 @@ export function useRoomMessages(roomId: string, user: any) {
 
     let ignore = false;
 
-    // 1. INSTANT CACHE LOAD
+    // 1. INSTANT CACHE LOAD. Reset pagination too: `hasMore`/`isLoadingOlder`
+    // describe one room's history and would otherwise leak across rooms.
+    setHasMore(true);
+    setIsLoadingOlder(false);
+    syncedRoomRef.current = roomId;
+
     if (messageCache[roomId]) {
       setMessages(messageCache[roomId]);
       setLoading(false);
     } else {
-      setMessages([]); 
+      setMessages([]);
       setLoading(true);
     }
+
+    // Any cache mutation (including appendRoomMessage from the global unread
+    // listener) notifies us, which is what keeps the UI in sync with the cache.
+    const unsubscribe = subscribeRoom(roomId, () => {
+      if (!ignore) setMessages(messageCache[roomId] ?? []);
+    });
 
     // 2. Fetch newest 50 messages
     const fetchMessages = async () => {
@@ -78,8 +133,9 @@ export function useRoomMessages(roomId: string, user: any) {
 
       if (!ignore && !error && data) {
         const reversed = [...data].reverse(); 
+        // Route through the mutator so subscribers (and this hook) agree.
+        mutateRoomCache(roomId, () => reversed);
         setMessages(reversed);
-        messageCache[roomId] = reversed;
         
         // If we got less than 50, there are no more messages
         if (data.length < 50) setHasMore(false);
@@ -108,34 +164,71 @@ export function useRoomMessages(roomId: string, user: any) {
             .eq('id', payload.new.id)
             .single();
           
-          if (data) {
-            setMessages((prev) => {
-              let updated;
+          if (data && !ignore) {
+            mutateRoomCache(roomId, (prev) => {
               const existingIndex = prev.findIndex(
                 (m) => m.client_id && m.client_id === data.client_id
               );
 
               if (existingIndex !== -1) {
-                updated = [...prev];
+                const updated = [...prev];
                 updated[existingIndex] = data; 
-              } else if (prev.some((m) => m.id === data.id)) {
+                return updated;
+              }
+              if (prev.some((m) => m.id === data.id)) {
                 // Reconcile in place so a profile-less cache entry added by the
                 // global listener is upgraded with the joined row.
-                updated = prev.map((m) => (m.id === data.id ? data : m));
-              } else {
-                updated = [...prev, data];
+                return prev.map((m) => (m.id === data.id ? data : m));
               }
-
-              messageCache[roomId] = updated;
-              return updated;
+              return [...prev, data];
             });
           }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { 
+          event: 'UPDATE', 
+          schema: 'public', 
+          table: 'messages', 
+          filter: `room_id=eq.${roomId}` 
+        },
+        async (payload) => {
+          // Refetch so edits arrive with their joined profile columns.
+          const { data } = await supabase
+            .from('messages')
+            .select('*, profiles(username, display_name, avatar_color, avatar_url)')
+            .eq('id', payload.new.id)
+            .single();
+
+          if (data && !ignore) {
+            mutateRoomCache(roomId, (prev) =>
+              prev.map((m) => (m.id === data.id ? data : m))
+            );
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { 
+          event: 'DELETE', 
+          schema: 'public', 
+          table: 'messages', 
+          filter: `room_id=eq.${roomId}` 
+        },
+        (payload) => {
+          if (ignore) return;
+          // With default replica identity only the primary key is present.
+          const deletedId = payload.old?.id;
+          if (!deletedId) return;
+          mutateRoomCache(roomId, (prev) => prev.filter((m) => m.id !== deletedId));
         }
       )
       .subscribe();
 
     return () => {
       ignore = true; 
+      unsubscribe();
       supabase.removeChannel(channel);
     };
   }, [roomId]);
@@ -156,11 +249,10 @@ export function useRoomMessages(roomId: string, user: any) {
       isPending: true,
     };
 
-    setMessages((prev) => {
-      const updated = [...prev, optimisticMessage];
-      messageCache[roomId] = updated;
-      return updated;
-    });
+    // Cache write happens outside the updater: React may replay or discard
+    // updaters, and a side effect inside one is not guaranteed to run once.
+    mutateRoomCache(roomId, (prev) => [...prev, optimisticMessage]);
+    setMessages(messageCache[roomId] ?? []);
 
     await supabase.from('messages').insert({
       room_id: roomId,
@@ -192,45 +284,66 @@ export function useRoomMessages(roomId: string, user: any) {
       if (data.length < 50) setHasMore(false);
       
       const reversed = [...data].reverse();
-      
-      setMessages(prev => {
-        const updated = [...reversed, ...prev];
-        messageCache[roomId] = updated;
-        return updated;
-      });
+
+      mutateRoomCache(roomId, (prev) => [...reversed, ...prev]);
+      setMessages(messageCache[roomId] ?? []);
     }
     setIsLoadingOlder(false);
   };
 
-  const cachedMessages = roomId ? messageCache[roomId] : undefined;
-  const isCached = cachedMessages !== undefined;
-  
-  const isLoading = roomId ? (!isCached || loading) : false;
-  const displayMessages = isCached ? cachedMessages : messages;
+  // `messages` is the single source of truth for rendering. It is kept in sync
+  // with the module cache by the subscriber registered above; `initialMessages`
+  // covers the one render before that effect has run for a newly selected room.
+  const messagesForRoom = roomId
+    ? (isSynced ? messages : (initialMessages ?? []))
+    : [];
+  const isLoading = roomId
+    ? (isSynced ? loading : cacheSnapshot === undefined)
+    : false;
 
-  return { messages: displayMessages, loading: isLoading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder };
+  return { messages: messagesForRoom, loading: isLoading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder };
 }
 
 // Prefetch function for the Splash Screen
+// Deduplicates concurrent prefetches for the same room, so the splash loop and
+// an early room open cannot issue two identical queries.
+const prefetchInFlight = new Map<string, Promise<void>>();
+
 export async function prefetchRoomMessages(roomId: string) {
   if (messageCache[roomId]) return;
-  
-  const { data, error } = await supabase
-    .from('messages')
-    .select('*, profiles(username, display_name, avatar_color, avatar_url)')
-    .eq('room_id', roomId)
-    .order('created_at', { ascending: false })
-    .limit(50); 
-    
-  if (!error && data) {
-    const reversed = [...data].reverse();
-    messageCache[roomId] = reversed;
-    
-    reversed.forEach(msg => {
-      if (msg.attachment_url && msg.attachment_type === 'image') {
-        const img = new Image();
-        img.src = msg.attachment_url;
+
+  const existing = prefetchInFlight.get(roomId);
+  if (existing) return existing;
+
+  const run = (async () => {
+    const { data, error } = await supabase
+      .from('messages')
+      .select('*, profiles(username, display_name, avatar_color, avatar_url)')
+      .eq('room_id', roomId)
+      .order('created_at', { ascending: false })
+      .limit(50); 
+      
+    if (!error && data) {
+      // Skip if a live fetch/cache won the race while we were in flight: its
+      // data is fresher and may already include newer messages.
+      if (!messageCache[roomId]) {
+        const reversed = [...data].reverse();
+        mutateRoomCache(roomId, () => reversed);
+        
+        reversed.forEach(msg => {
+          if (msg.attachment_url && msg.attachment_type === 'image') {
+            const img = new Image();
+            img.src = msg.attachment_url;
+          }
+        });
       }
-    });
+    }
+  })();
+
+  prefetchInFlight.set(roomId, run);
+  try {
+    await run;
+  } finally {
+    prefetchInFlight.delete(roomId);
   }
 }

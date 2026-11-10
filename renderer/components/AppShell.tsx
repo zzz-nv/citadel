@@ -1044,10 +1044,11 @@ export function AppShell({ user }: { user: any }) {
         fade; on bootError it is never mounted at all, which is what prevents
         the white-screen crash from missing data. When offline it is unmounted
         entirely, which disconnects LiveKit and every Supabase subscription.
-        `epoch` forces a fresh instance after a reconnect. */}
+        `bootLoaded` already forces a full remount, so no key is needed here;
+        keying on `epoch` would mount a second VoiceRoom before this one was
+        torn down. */}
     {bootLoaded && !bootError && isOnline && (
     <VoiceRoom
-      key={epoch}
       roomName={activeVoiceChannel || ''}
       isMuted={isMuted}
       isDeafened={isDeafened}

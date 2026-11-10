@@ -9,8 +9,21 @@ export function MicTest({ deviceId }: { deviceId: string }) {
   
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  // Tracks the pending restart timer and whether the component is still mounted,
+  // so a device switch or unmount during the 100ms window cannot open the mic
+  // into a stream that nobody will clean up.
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
+  // Incremented on every start/stop so a stale in-flight getUserMedia resolution
+  // can detect that it has been superseded and stop its own stream.
+  const runIdRef = useRef(0);
 
   const stopTest = () => {
+    runIdRef.current += 1;
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(t => t.stop());
       streamRef.current = null;
@@ -23,6 +36,7 @@ export function MicTest({ deviceId }: { deviceId: string }) {
   };
 
   const startTest = async () => {
+    const runId = ++runIdRef.current;
     try {
       const constraints = {
         audio: {
@@ -35,6 +49,14 @@ export function MicTest({ deviceId }: { deviceId: string }) {
       };
       
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
+
+      // Superseded (device changed / stopped / unmounted) while awaiting the
+      // permission prompt. Release the hardware immediately.
+      if (runId !== runIdRef.current || !mountedRef.current) {
+        stream.getTracks().forEach(t => t.stop());
+        return;
+      }
+
       streamRef.current = stream;
       
       // Use Web Audio API for high-fidelity playback
@@ -53,7 +75,7 @@ export function MicTest({ deviceId }: { deviceId: string }) {
       setError(false);
     } catch (err) {
       console.error("Mic test failed:", err);
-      setError(true);
+      if (mountedRef.current) setError(true);
     }
   };
 
@@ -64,15 +86,23 @@ export function MicTest({ deviceId }: { deviceId: string }) {
 
   // Cleanup on unmount (closing settings)
   useEffect(() => {
-    return () => stopTest();
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stopTest();
+    };
   }, []);
 
   // Restart if device changes while testing
   useEffect(() => {
-    if (isTesting) {
-      stopTest();
-      setTimeout(() => startTest(), 100);
-    }
+    if (!isTesting) return;
+    stopTest();
+    // Tracked so unmounting inside this window cancels it instead of opening
+    // the microphone after cleanup has already run.
+    restartTimerRef.current = setTimeout(() => {
+      restartTimerRef.current = null;
+      if (mountedRef.current) startTest();
+    }, 100);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deviceId]);
 
