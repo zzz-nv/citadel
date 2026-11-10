@@ -11,8 +11,6 @@ updates:
       interval: 'weekly'
     assignees:
       - 'MaximePremont'
-    reviewers:
-      - 'MaximePremont'
     labels:
       - 'dependencies'
       
