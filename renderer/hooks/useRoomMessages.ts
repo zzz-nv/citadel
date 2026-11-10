@@ -53,6 +53,23 @@ export function clearAllRoomCaches() {
 export function appendRoomMessage(roomId: string, message: any) {
   if (!messageCache[roomId]) return;
   if (messageCache[roomId].some((m: any) => m.id === message.id)) return;
+  
+  // Check if we already have an optimistic version of this message
+  const existingIndex = messageCache[roomId].findIndex(
+    (m: any) => m.client_id && m.client_id === message.client_id
+  );
+
+  if (existingIndex !== -1) {
+    // Replace the optimistic message with the real one
+    mutateRoomCache(roomId, (prev) => {
+      const next = [...prev];
+      next[existingIndex] = message;
+      return next;
+    });
+    return;
+  }
+
+  // Otherwise, it's a completely new message from someone else
   mutateRoomCache(roomId, prev => [...prev, message]);
 }
 

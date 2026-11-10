@@ -718,12 +718,25 @@ export function AppShell({ user }: { user: any }) {
 
         if (msgs && msgs.length > 0) {
           const filePaths = msgs.map(m => {
-            const parts = m.attachment_url.split('/chat-attachments/');
-            return parts.length > 1 ? parts[1] : null;
+            try {
+              
+              const url = new URL(m.attachment_url);
+              const parts = url.pathname.split('/');
+              return parts[parts.length - 1]; 
+            } catch {
+              return null;
+            }
           }).filter(Boolean) as string[];
 
           if (filePaths.length > 0) {
-            await supabase.storage.from('chat-attachments').remove(filePaths);
+            const { error: storageError } = await supabase.storage
+              .from('chat-attachments')
+              .remove(filePaths);
+              
+            if (storageError) {
+              console.error("STORAGE DELETE FAILED:", storageError);
+              alert("Warning: Messages deleted, but images could not be removed from storage.");
+            }
           }
         }
 
