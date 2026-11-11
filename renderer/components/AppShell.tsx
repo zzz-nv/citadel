@@ -12,9 +12,7 @@ import {
 import { ConnectionState, LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 
-// Inline fallback mark. /images/logo.png is served over the network, so it 404s
-// under DevTools "Offline" and the splash shows a broken image. This SVG is
-// bundled in the JS payload and therefore always paints, online or not.
+
 const LOGO_FALLBACK =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
@@ -155,7 +153,6 @@ export function AppShell({ user }: { user: any }) {
   });
   const [isDeafened, setIsDeafened] = useState(false);
   const [muteStateBeforeDeafen, setMuteStateBeforeDeafen] = useState(false);
-  const [connectionState, setConnectionState] = useState<ConnectionState>(ConnectionState.Disconnected);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [activeScreenShareId, setActiveScreenShareId] = useState<string | null>(null);
   const [screenSources, setScreenSources] = useState<any[]>([]);
@@ -185,10 +182,27 @@ export function AppShell({ user }: { user: any }) {
 
   const [currentProfile, setCurrentProfile] = useState<any>(null);
   const [allUsers, setAllUsers] = useState<any[]>([]);
-  const { users: globalUsers } = useGlobalPresence(
-    isOnline ? user : null,
-    activeVoiceChannel
+ 
+  const [liveVoiceRoom, setLiveVoiceRoom] = useState<string | null>(null);
+  
+   const connectionState = liveVoiceRoom
+    ? ConnectionState.Connected
+    : ConnectionState.Disconnected;
+
+  // 1 Grab both the users list AND the broadcast function
+  const { users: globalUsers, broadcastVoiceState } = useGlobalPresence(
+    isOnline ? user : null
   );
+
+  // 2 Broadcast the voice state to the server whenever it changes
+  useEffect(() => {
+    broadcastVoiceState({
+      voiceChannel: liveVoiceRoom,
+      isMuted,
+      isDeafened,
+      isScreenSharing,
+    });
+  }, [liveVoiceRoom, isMuted, isDeafened, isScreenSharing, broadcastVoiceState]);
 
   const username = user?.user_metadata?.username || "User";
 
@@ -672,7 +686,6 @@ export function AppShell({ user }: { user: any }) {
   };
 
   useEffect(() => {
-    setConnectionState(ConnectionState.Disconnected);
     setIsScreenSharing(false);
     setActiveScreenShareId(null);
     if (activeVoiceChannel) {
@@ -1067,7 +1080,7 @@ export function AppShell({ user }: { user: any }) {
       isDeafened={isDeafened}
       selectedInputId={selectedInputId}
       selectedOutputId={selectedOutputId}
-      onConnectionStateChange={setConnectionState}
+      onEffectiveRoomChange={setLiveVoiceRoom}
       onLocalParticipantChange={(p) => { localParticipantRef.current = p; }}
       playSound={playSound}
     >
@@ -1166,12 +1179,8 @@ export function AppShell({ user }: { user: any }) {
                       </div>
                       <VoicePresence
                         roomName={channel.name}
-                        currentUser={user}
-                        trackPresence={isCurrentRoom}
-                        isMuted={isMuted}
-                        isScreenSharing={isScreenSharing}
-                        isDeafened={isDeafened}
                         globalUsers={globalUsers}
+                        isDeafened={isDeafened}
                         voiceAnimation={voiceAnimation}
                         onUserContextMenu={openUserContextMenu}
                         onWatchStream={(userId) => {

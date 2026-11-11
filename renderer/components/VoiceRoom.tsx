@@ -22,7 +22,7 @@ export function VoiceRoom({
   isDeafened,
   selectedInputId,
   selectedOutputId,
-  onConnectionStateChange,
+  onEffectiveRoomChange,
   onLocalParticipantChange,
   playSound,
   children,
@@ -32,7 +32,7 @@ export function VoiceRoom({
   isDeafened: boolean;
   selectedInputId: string;
   selectedOutputId: string;
-  onConnectionStateChange: (state: ConnectionState) => void;
+  onEffectiveRoomChange: (room: string | null) => void;
   onLocalParticipantChange: (p: LocalParticipant | null) => void;
   playSound: (sound: { name: string; volume: number }) => void;
   children: React.ReactNode;
@@ -40,6 +40,11 @@ export function VoiceRoom({
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const serverUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL!;
+
+  // Stable ref so the unmount cleanup can clear the live room without listing
+  // the callback in the effect deps (AppShell passes it inline).
+  const onEffectiveRoomRef = useRef(onEffectiveRoomChange);
+  onEffectiveRoomRef.current = onEffectiveRoomChange;
 
   useEffect(() => {
     let isMounted = true;
@@ -62,7 +67,13 @@ export function VoiceRoom({
     };
 
     connect();
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+      // SAFETY NET: unmounting this component means we are no longer in a live
+      // voice session. Clear the live room explicitly, because LiveKit's own
+      // observer cannot fire after the component tree is gone.
+      onEffectiveRoomRef.current(null);
+    };
   }, [roomName]);
 
   return (
@@ -90,7 +101,10 @@ export function VoiceRoom({
       >
         <RoomAudioRenderer muted={isDeafened} />
         <MicInitializer isMuted={isMuted} />
-        <ConnectionObserver onConnectionStateChange={onConnectionStateChange} />
+        <ConnectionObserver
+          onEffectiveRoomChange={onEffectiveRoomChange}
+          roomName={roomName}
+        />
         <VoiceEventObserver playSound={playSound} />
         <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
         <OutputDeviceController selectedOutputId={selectedOutputId} />
@@ -261,17 +275,22 @@ function ParticipantBridge({
 }
 
 function ConnectionObserver({
-  onConnectionStateChange,
+  onEffectiveRoomChange,
+  roomName,
 }: {
-  onConnectionStateChange: (state: ConnectionState) => void;
+  onEffectiveRoomChange: (room: string | null) => void;
+  roomName: string;
 }) {
   const state = useConnectionState();
-  const onChangeRef = useRef(onConnectionStateChange);
-  onChangeRef.current = onConnectionStateChange;
+  const onRoomRef = useRef(onEffectiveRoomChange);
+  onRoomRef.current = onEffectiveRoomChange;
 
+  // THE AUTHORITY. This is derived directly from LiveKit hooks on every render
+  // and published to presence. It is the only thing that decides "in voice".
+  const effectiveRoom = state === ConnectionState.Connected ? roomName : null;
   useEffect(() => {
-    onChangeRef.current(state);
-  }, [state]);
+    onRoomRef.current(effectiveRoom);
+  }, [effectiveRoom]);
 
   return null;
 }
@@ -302,14 +321,46 @@ function MicInitializer({ isMuted }: { isMuted: boolean }) {
   const connectionState = useConnectionState();
   const { localParticipant } = useLocalParticipant();
 
+  // Physically kill the capture track when the transport is not connected. The
+  // presence socket and the audio socket are independent, so a presence blip
+  // must never leave the mic publishing into a dead room.
+  const stopMic = () => {
+    const p = localParticipant as any;
+    if (!p) return;
+    p.setMicrophoneEnabled(false).catch(() => {});
+    p.audioTrackPublications?.forEach((pub: any) => {
+      try {
+        pub.track?.stop();
+        pub.track?.mediaStreamTrack?.stop();
+      } catch {}
+    });
+  };
+
   useEffect(() => {
     if (connectionState === ConnectionState.Connected && localParticipant) {
       // If the user joined muted, immediately mute the pre warmed track
       if (isMuted && localParticipant.isMicrophoneEnabled) {
         localParticipant.setMicrophoneEnabled(false).catch(console.error);
       }
+      return;
     }
+
+    if (
+      connectionState === ConnectionState.Disconnected ||
+      connectionState === ConnectionState.Reconnecting ||
+      connectionState === ConnectionState.SignalReconnecting
+    ) {
+      stopMic();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectionState, localParticipant, isMuted]);
+
+  // Unmounting is the last chance to release the mic (route change, offline
+  // teardown). LiveKit may never emit Disconnected after the tree is gone.
+  useEffect(() => {
+    return () => stopMic();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localParticipant]);
 
   return null;
 }

@@ -2,282 +2,43 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { MicOff, HeadphoneOff } from "lucide-react";
-import { useParticipants, useLocalParticipant  } from "@livekit/components-react";
+import { useParticipants, useLocalParticipant } from "@livekit/components-react";
 import { LocalAudioTrack, Track } from "livekit-client";
-import { supabase } from "@/lib/supabase";
 import { useMediaStreamVolume } from "@/hooks/useMediaStreamVolume";
+import type { GlobalUser } from "@/hooks/useGlobalPresence";
 
-type PresenceMeta = {
-  user_id: string;
-  username: string;
-  isMuted: boolean;
-  isScreenSharing: boolean;
-  isDeafened: boolean;
-};
+type VoiceUser = GlobalUser;
 
-type MuteBroadcast = {
-  user_id?: string;
-  username?: string;
-  isMuted?: boolean;
-  isScreenSharing?: boolean;
-  isDeafened?: boolean;
-};
-
-type VoiceUser = {
-  user_id: string;
-  username: string;
-  isMuted: boolean;
-  isScreenSharing: boolean;
-  isDeafened: boolean;
-  isLocal?: boolean;
-};
-
+/**
+ * Presentational only. There is no Supabase logic here: `app_presence` (via
+ * useGlobalPresence) is the single source of truth for voice membership and
+ * mute/deafen/share flags. The right sidebar and the channel list therefore
+ * read the exact same array and can never disagree.
+ */
 export function VoicePresence({
   roomName,
-  currentUser,
-  trackPresence,
-  isMuted,
-  isScreenSharing,
-  isDeafened,
-  onWatchStream,
   globalUsers,
+  isDeafened,
   voiceAnimation,
+  onWatchStream,
   onUserContextMenu,
 }: {
   roomName: string;
-  currentUser: any;
-  trackPresence: boolean;
-  isMuted: boolean;
-  isScreenSharing: boolean;
+  globalUsers: GlobalUser[];
   isDeafened: boolean;
-  onWatchStream: (userId: string) => void;
-  globalUsers: any[];
   voiceAnimation: string;
+  onWatchStream: (userId: string) => void;
   onUserContextMenu: (user: any, e: React.MouseEvent) => void;
 }) {
-  const [remoteUsers, setRemoteUsers] = useState<PresenceMeta[]>([]);
-  const [muteOverrides, setMuteOverrides] = useState<Record<string, boolean>>({});
-  const [shareOverrides, setShareOverrides] = useState<Record<string, boolean>>({});
-  const [deafenOverrides, setDeafenOverrides] = useState<Record<string, boolean>>({});
   const [hoveredUser, setHoveredUser] = useState<{ user: VoiceUser; rect: DOMRect } | null>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const channelRef = useRef<RealtimeChannel | null>(null);
 
-  const trackPresenceRef = useRef(trackPresence);
-  trackPresenceRef.current = trackPresence;
-
-  const isMutedRef = useRef(isMuted);
-  isMutedRef.current = isMuted;
-
-  const isScreenSharingRef = useRef(isScreenSharing);
-  isScreenSharingRef.current = isScreenSharing;
-
-  const isDeafenedRef = useRef(isDeafened);
-  isDeafenedRef.current = isDeafened;
-
-  const wasTrackingRef = useRef(false);
-  const lastBroadcastMuteRef = useRef<boolean | null>(null);
-  const knownPresenceKeysRef = useRef<Set<string>>(new Set());
-
-  const username: string = currentUser.user_metadata?.username || "User";
-  const currentUserId: string = currentUser.id;
-
-  useEffect(() => {
-    let cancelled = false;
-    const channelName = `voice_presence:${roomName}`;
-
-    wasTrackingRef.current = false;
-    lastBroadcastMuteRef.current = null;
-    knownPresenceKeysRef.current = new Set();
-
-    const channel = supabase.channel(channelName, {
-      config: { presence: { key: currentUserId } },
-    });
-
-    const broadcastMute = (muted: boolean, sharing: boolean, deafened: boolean) => {
-      if (channel.state !== "joined") return;
-      lastBroadcastMuteRef.current = muted;
-      channel
-        .send({
-          type: "broadcast",
-          event: "mute",
-          payload: {
-            user_id: currentUserId,
-            username,
-            isMuted: muted,
-            isScreenSharing: sharing,
-            isDeafened: deafened,
-          },
-        })
-        .catch(console.error);
-    };
-
-    channel.on("presence", { event: "sync" }, () => {
-      if (cancelled) return;
-
-      const state = channel.presenceState() as Record<string, PresenceMeta[]>;
-      const keys = Object.keys(state);
-      const newKeys = keys.filter((k) => !knownPresenceKeysRef.current.has(k));
-      knownPresenceKeysRef.current = new Set(keys);
-
-      setRemoteUsers(Object.values(state).flat());
-
-      if (newKeys.length > 0 && wasTrackingRef.current) {
-        broadcastMute(isMutedRef.current, isScreenSharingRef.current, isDeafenedRef.current);
-      }
-    });
-
-    channel.on("broadcast", { event: "mute" }, (message) => {
-      if (cancelled) return;
-      const payload = message.payload as MuteBroadcast | undefined;
-      if (!payload?.user_id || typeof payload.isMuted !== "boolean") return;
-      if (payload.user_id === currentUserId) return;
-
-      const { user_id, isMuted: muted, isScreenSharing: sharing, isDeafened: deafened } = payload;
-      setMuteOverrides((prev) =>
-        prev[user_id] === muted ? prev : { ...prev, [user_id]: muted },
-      );
-      setShareOverrides((prev) =>
-        prev[user_id] === sharing ? prev : { ...prev, [user_id]: !!sharing },
-      );
-      setDeafenOverrides((prev) =>
-        prev[user_id] === deafened ? prev : { ...prev, [user_id]: !!deafened },
-      );
-    });
-
-    channel.subscribe((status) => {
-      if (cancelled) return;
-
-      if (status === "SUBSCRIBED" && trackPresenceRef.current) {
-        wasTrackingRef.current = true;
-        lastBroadcastMuteRef.current = isMutedRef.current;
-        channel
-          .track({
-            user_id: currentUserId,
-            username,
-            isMuted: isMutedRef.current,
-            isScreenSharing: isScreenSharingRef.current,
-            isDeafened: isDeafenedRef.current,
-          })
-          .catch(console.error);
-      }
-
-      if (
-        status === "CHANNEL_ERROR" ||
-        status === "TIMED_OUT" ||
-        status === "CLOSED"
-      ) {
-        console.warn(`[presence] ${channelName} -> ${status}`);
-      }
-    });
-
-    channelRef.current = channel;
-
-    return () => {
-      cancelled = true;
-      wasTrackingRef.current = false;
-      lastBroadcastMuteRef.current = null;
-      knownPresenceKeysRef.current = new Set();
-      supabase.removeChannel(channel);
-      channelRef.current = null;
-    };
-  }, [roomName, currentUserId, username]);
-
-  useEffect(() => {
-    const channel = channelRef.current;
-    if (!channel) return;
-
-    if (!trackPresence) {
-      if (wasTrackingRef.current) {
-        wasTrackingRef.current = false;
-        lastBroadcastMuteRef.current = null;
-        channel.untrack().catch(console.error);
-      }
-      return;
-    }
-
-    if (wasTrackingRef.current) return;
-    if (channel.state !== "joined") return;
-
-    wasTrackingRef.current = true;
-    lastBroadcastMuteRef.current = isMutedRef.current;
-    channel
-      .track({
-        user_id: currentUserId,
-        username,
-        isMuted: isMutedRef.current,
-        isScreenSharing: isScreenSharingRef.current,
-        isDeafened: isDeafenedRef.current,
-      })
-      .catch(console.error);
-  }, [trackPresence, currentUserId, username]);
-
-  useEffect(() => {
-    const channel = channelRef.current;
-    if (!channel || !trackPresence || !wasTrackingRef.current) return;
-
-    const timeout = setTimeout(() => {
-      if (channel.state !== "joined") return;
-      lastBroadcastMuteRef.current = isMuted;
-      channel
-        .send({
-          type: "broadcast",
-          event: "mute",
-          payload: {
-            user_id: currentUserId,
-            username,
-            isMuted,
-            isScreenSharing,
-            isDeafened,
-          },
-        })
-        .catch(console.error);
-    }, 120);
-
-    return () => clearTimeout(timeout);
-  }, [isMuted, isScreenSharing, isDeafened, trackPresence, currentUserId, username]);
-
-  const allUsers = useMemo<VoiceUser[]>(() => {
-    const users: VoiceUser[] = remoteUsers
-      .filter((u) => u.user_id !== currentUserId)
-      .map((u) => ({
-        user_id: u.user_id,
-        username: u.username,
-        isMuted: muteOverrides[u.user_id] ?? u.isMuted,
-        isScreenSharing: shareOverrides[u.user_id] ?? u.isScreenSharing,
-        isDeafened: deafenOverrides[u.user_id] ?? u.isDeafened,
-      }));
-
-    if (trackPresence) {
-      users.unshift({
-        user_id: currentUserId,
-        username,
-        isMuted,
-        isScreenSharing,
-        isDeafened,
-        isLocal: true,
-      });
-    }
-
-    
-    
-    const uniqueUsers = new Map();
-    users.forEach(u => uniqueUsers.set(u.user_id, u));
-    return Array.from(uniqueUsers.values());
-  }, [
-    remoteUsers,
-    muteOverrides,
-    shareOverrides,
-    deafenOverrides,
-    trackPresence,
-    isMuted,
-    isScreenSharing,
-    isDeafened,
-    currentUserId,
-    username,
-  ]);
+  // The whole point of the unification: a plain filter of the global array.
+  const allUsers = useMemo<VoiceUser[]>(
+    () => globalUsers.filter((u) => u.voiceChannel === roomName),
+    [globalUsers, roomName]
+  );
 
   const handleLiveEnter = (user: VoiceUser, e: React.MouseEvent<HTMLSpanElement>) => {
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
@@ -294,21 +55,25 @@ export function VoicePresence({
     if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
   };
 
+  useEffect(() => {
+    return () => {
+      if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    };
+  }, []);
+
   if (allUsers.length === 0) return null;
 
   return (
     <>
       <ul className="ml-10 mt-2 space-y-3">
         {allUsers.map((u) => {
-          const profile = globalUsers?.find(g => g.user_id === u.user_id);
-          const avatarUrl = profile?.avatar_url;
-          const displayName = profile?.display_name || u.username;
+          const displayName = u.display_name || u.username;
 
           return (
             <SidebarUserRow
               key={u.user_id}
               u={u}
-              avatarUrl={avatarUrl}
+              avatarUrl={u.avatar_url}
               displayName={displayName}
               voiceAnimation={voiceAnimation}
               localIsDeafened={isDeafened}
