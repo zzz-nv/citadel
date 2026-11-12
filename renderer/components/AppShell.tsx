@@ -7,7 +7,7 @@ import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
   MessageSquare, PhoneOff, Trash2, AlertTriangle,
   LogOut, Plus, X, Loader2, MonitorUp,
-  User, Palette, Bell, Info, Search, Monitor, AppWindow, Terminal, RotateCw, Github
+  User, Palette, Bell, Info, Search, Monitor, AppWindow, Terminal, RotateCw, Github, Check
 } from 'lucide-react';
 import { ConnectionState, LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
@@ -1986,16 +1986,16 @@ export function AppShell({ user }: { user: any }) {
         )}
 
 
-      {userContextMenu && (
+            {userContextMenu && (
         <div
           ref={userContextMenuRef}
           style={{
-            left: Math.min(userContextMenu.x, window.innerWidth - 250),
+            left: Math.min(userContextMenu.x, window.innerWidth - 200),
             top: Math.min(userContextMenu.y + 4, window.innerHeight - 150),
           }}
-          className="fixed z-[60] bg-sidebar border border-subtle rounded-lg shadow-2xl p-4 w-64 animate-in fade-in-0 zoom-in-95 duration-100"
+          className="fixed z-[60] bg-sidebar border border-subtle rounded-lg shadow-2xl p-3 w-auto min-w-[180px] animate-in fade-in-0 zoom-in-95 duration-100"
         >
-                              <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between gap-6 mb-8">
             <span className="text-sm font-bold text-main truncate">
               {userContextMenu.user.display_name || userContextMenu.user.username || userContextMenu.user.name}
             </span>
@@ -2004,29 +2004,42 @@ export function AppShell({ user }: { user: any }) {
             </span>
           </div>
 
-          <button
-            onClick={() => {
-              const id = userContextMenu.user.id || userContextMenu.user.user_id;
-              const currentVol = userVolumes[id] ?? 100;
-              setUserVolumes(prev => ({ ...prev, [id]: currentVol > 0 ? 0 : 100 }));
-            }}
-            className="w-full text-left text-xs font-bold text-accent hover:underline mb-3"
-          >
-            { (userVolumes[userContextMenu.user.id || userContextMenu.user.user_id] ?? 100) === 0 ? "Unmute User" : "Mute User" }
-          </button>
-          
-          <input 
-            type="range" 
-            min="0" 
-            max="100"
-            step="5"
-            value={userVolumes[userContextMenu.user.id || userContextMenu.user.user_id] ?? 100}
-            onChange={(e) => {
-              const val = parseInt(e.target.value);
-              setUserVolumes(prev => ({ ...prev, [userContextMenu.user.id || userContextMenu.user.user_id]: val }));
-            }}
-            className="w-full accent-accent h-1.5 bg-input rounded-lg appearance-none cursor-pointer mb-4"
-          />
+          <div className="w-full">
+            <button
+              onClick={() => {
+                const id = userContextMenu.user.id || userContextMenu.user.user_id;
+                const currentVol = userVolumes[id] ?? 100;
+                setUserVolumes(prev => ({ ...prev, [id]: currentVol > 0 ? 0 : 100 }));
+              }}
+              className="w-full flex items-center justify-between group cursor-pointer mb-3"
+            >
+              <span className="text-xs font-medium text-main group-hover:text-white transition-colors">
+                Mute
+              </span>
+              <div className={`w-4 h-4 rounded-[4px] border flex items-center justify-center transition-colors ${
+                (userVolumes[userContextMenu.user.id || userContextMenu.user.user_id] ?? 100) === 0 
+                  ? 'bg-accent border-accent' 
+                  : 'border-muted group-hover:border-main'
+              }`}>
+                {(userVolumes[userContextMenu.user.id || userContextMenu.user.user_id] ?? 100) === 0 && (
+                  <Check className="w-3 h-3 text-white" strokeWidth={3} />
+                )}
+              </div>
+            </button>
+
+            <input 
+              type="range" 
+              min="0" 
+              max="100"
+              step="5"
+              value={userVolumes[userContextMenu.user.id || userContextMenu.user.user_id] ?? 100}
+              onChange={(e) => {
+                const val = parseInt(e.target.value);
+                setUserVolumes(prev => ({ ...prev, [userContextMenu.user.id || userContextMenu.user.user_id]: val }));
+              }}
+              className="w-[150px] accent-accent h-1.5 bg-input rounded-lg appearance-none cursor-pointer mb-2"
+            />
+          </div>
           
           <button
             onClick={() => {
@@ -2036,9 +2049,9 @@ export function AppShell({ user }: { user: any }) {
                 return next;
               });
             }}
-            className="w-full text-left text-xs font-medium text-muted hover:text-main py-1"
+            className="block text-left text-xs font-medium text-muted hover:text-main py-1 mt-2 transition-colors"
           >
-            Reset to 100%
+            Reset
           </button>
         </div>
       )}
