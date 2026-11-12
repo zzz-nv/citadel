@@ -12,7 +12,8 @@ export function VoiceStage({
   voiceAnimation,
   globalUsers,
   isMuted,
-  isDeafened
+  isDeafened,
+  userVolumes
 }: { 
   channelName: string; 
   activeScreenShareId: string | null; 
@@ -20,6 +21,7 @@ export function VoiceStage({
   globalUsers: any[];
   isMuted?: boolean;
   isDeafened?: boolean;
+  userVolumes: Record<string, number>;
 }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
@@ -163,6 +165,7 @@ export function VoiceStage({
               globalUsers={globalUsers}
               isMuted={isMuted}
               isDeafened={isDeafened}
+              userVolumes={userVolumes}
             />
           ))}
         </div>
@@ -193,7 +196,7 @@ export function VoiceStage({
   );
 }
 
-function ParticipantTile({ trackRef, voiceAnimation, globalUsers, isMuted, isDeafened }: { trackRef: TrackReferenceOrPlaceholder, voiceAnimation: string, globalUsers: any[], isMuted?: boolean, isDeafened?: boolean }) {
+function ParticipantTile({ trackRef, voiceAnimation, globalUsers, isMuted, isDeafened, userVolumes }: { trackRef: TrackReferenceOrPlaceholder, voiceAnimation: string, globalUsers: any[], isMuted?: boolean, isDeafened?: boolean, userVolumes: any }) {
   const isLocal = trackRef.participant.isLocal;
   const [processedTrack, setProcessedTrack] = useState<MediaStreamTrack | null>(null);
 
@@ -219,11 +222,15 @@ function ParticipantTile({ trackRef, voiceAnimation, globalUsers, isMuted, isDea
   // The mic track keeps producing audio while muted (LiveKit's stopMicTrackOnMute
   // defaults to false), so the raw level must not drive the speaking indicator.
   // If we are deafened, nobody is "speaking" to us.
+  const profile = globalUsers?.find(u => u.username === trackRef.participant.identity || u.user_id === trackRef.participant.identity);
+  const localVol = userVolumes?.[trackRef.participant.identity] ?? userVolumes?.[profile?.user_id] ?? 100;
+  const isLocallyMuted = !isLocal && localVol === 0;
+
   const selfSilenced = isLocal && (!!isMuted || !!isDeafened);
-  const isSpeaking = !isDeafened && !selfSilenced && volume > 0.04;
+  const isSpeaking = !isDeafened && !selfSilenced && !isLocallyMuted && volume > 0.04;
   const showRing = isSpeaking && voiceAnimation === "ring";
 
-  const profile = globalUsers?.find(u => u.username === trackRef.participant.identity || u.user_id === trackRef.participant.identity);
+ 
   
   const avatarUrl = profile?.avatar_url;
   const displayName = profile?.display_name || trackRef.participant.name || trackRef.participant.identity || "User";

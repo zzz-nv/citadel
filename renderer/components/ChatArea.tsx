@@ -40,13 +40,14 @@ type ChatAreaProps = {
   onScreenShareToggle: () => void;
   onUserContextMenu: (user: any, e: React.MouseEvent) => void;
   onJoinDMVoice?: () => void;
+  userVolumes: Record<string, number>;
 };
 
 export function ChatArea({
   roomName, isDmMode, isActive, forceEmptyState, user, channels, setActiveView, allUsers,
   showVoiceStage, setShowVoiceStage, activeVoiceChannel, setActiveVoiceChannel, activeScreenShareId,
   currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
-  isMuted, isDeafened, isScreenSharing, unreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice
+  isMuted, isDeafened, isScreenSharing, unreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes
 }: ChatAreaProps) {
   const { messages, loading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder } = useRoomMessages(roomName, user);
   const [inputText, setInputText] = useState("");
@@ -65,7 +66,7 @@ export function ChatArea({
   const dmTargetId = isDmMode && roomName ? roomName.split(':').find(id => id !== 'dm' && id !== user.id) : null;
   const dmTarget = dmTargetId ? allUsers.find(u => u.id === dmTargetId) : null;
   const dmStatus = dmTargetId ? globalUsers.find(u => u.user_id === dmTargetId)?.status || 'offline' : 'offline';
-
+  
     useLayoutEffect(() => {
     if (loading || !isActive || messages.length === 0) return;
 
@@ -237,6 +238,7 @@ export function ChatArea({
             setShowVoiceStage={setShowVoiceStage}
             onHangUp={() => setActiveVoiceChannel(null)}
             onUserContextMenu={onUserContextMenu}
+            userVolumes={userVolumes}
           />
         )}
 
@@ -437,7 +439,7 @@ export function ChatArea({
                 <p className="text-lg">Connecting to voice...</p>
               </div>
             ) : activeVoiceChannel ? (
-              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} isMuted={isMuted} isDeafened={isDeafened} />
+              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} isMuted={isMuted} isDeafened={isDeafened} userVolumes={userVolumes} />
             ) : null}
           </div>
         )}

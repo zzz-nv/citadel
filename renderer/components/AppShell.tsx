@@ -1194,6 +1194,7 @@ export function AppShell({ user }: { user: any }) {
                       </div>
                       <VoicePresence
                         roomName={channel.name}
+                        userVolumes={userVolumes}
                         globalUsers={globalUsers}
                         isDeafened={isDeafened}
                         voiceAnimation={voiceAnimation}
@@ -1342,6 +1343,7 @@ export function AppShell({ user }: { user: any }) {
                 onScreenShareToggle={handleScreenShareToggle}
                 unreadRooms={unreadRooms}
                 onUserContextMenu={openUserContextMenu}
+                userVolumes={userVolumes}
               />
             </div>
           </Activity>
@@ -1378,6 +1380,7 @@ export function AppShell({ user }: { user: any }) {
                 unreadRooms={unreadRooms}
                 onJoinDMVoice={() => handleJoinDMVoice(dmRoom)}
                 onUserContextMenu={openUserContextMenu}
+                userVolumes={userVolumes}
               />
             </div>
           </Activity>
@@ -1992,7 +1995,7 @@ export function AppShell({ user }: { user: any }) {
           }}
           className="fixed z-[60] bg-sidebar border border-subtle rounded-lg shadow-2xl p-4 w-64 animate-in fade-in-0 zoom-in-95 duration-100"
         >
-                              <div className="flex items-center justify-between mb-4">
+                              <div className="flex items-center justify-between mb-2">
             <span className="text-sm font-bold text-main truncate">
               {userContextMenu.user.display_name || userContextMenu.user.username || userContextMenu.user.name}
             </span>
@@ -2000,6 +2003,17 @@ export function AppShell({ user }: { user: any }) {
               {userVolumes[userContextMenu.user.id || userContextMenu.user.user_id] ?? 100}%
             </span>
           </div>
+
+          <button
+            onClick={() => {
+              const id = userContextMenu.user.id || userContextMenu.user.user_id;
+              const currentVol = userVolumes[id] ?? 100;
+              setUserVolumes(prev => ({ ...prev, [id]: currentVol > 0 ? 0 : 100 }));
+            }}
+            className="w-full text-left text-xs font-bold text-accent hover:underline mb-3"
+          >
+            { (userVolumes[userContextMenu.user.id || userContextMenu.user.user_id] ?? 100) === 0 ? "Unmute User" : "Mute User" }
+          </button>
           
           <input 
             type="range" 

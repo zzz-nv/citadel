@@ -21,6 +21,7 @@ export function VoicePresence({
   globalUsers,
   isDeafened,
   voiceAnimation,
+  userVolumes,
   onWatchStream,
   onUserContextMenu,
 }: {
@@ -28,6 +29,7 @@ export function VoicePresence({
   globalUsers: GlobalUser[];
   isDeafened: boolean;
   voiceAnimation: string;
+  userVolumes: Record<string, number>;
   onWatchStream: (userId: string) => void;
   onUserContextMenu: (user: any, e: React.MouseEvent) => void;
 }) {
@@ -80,6 +82,7 @@ export function VoicePresence({
               onLiveEnter={handleLiveEnter}
               onLiveLeave={handleLiveLeave}
               onUserContextMenu={onUserContextMenu}
+              userVolumes={userVolumes}
             />
           );
         })}
@@ -160,7 +163,7 @@ function LocalSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation
   );
 }
 
-function RemoteSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave, onUserContextMenu }: any) {
+function RemoteSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimation, localIsDeafened, onLiveEnter, onLiveLeave, onUserContextMenu, userVolumes }: any) {
   const participants = useParticipants();
   const participant = participants.find(
     (p) => p.identity === u.username || p.identity === u.user_id
@@ -170,7 +173,10 @@ function RemoteSpeakingSidebarUserRow({ u, avatarUrl, displayName, voiceAnimatio
     participant?.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack ?? null;
   const volume = useMediaStreamVolume(streamTrack);
 
-  const isMuted = !!localIsDeafened || !!u.isDeafened || !!u.isMuted;
+  const localVol = userVolumes[u.user_id] ?? userVolumes[u.username] ?? 100;
+  const isLocallyMuted = localVol === 0;
+
+  const isMuted = !!localIsDeafened || !!u.isDeafened || !!u.isMuted || isLocallyMuted;
   const isSpeaking = !!participant && !isMuted && volume > 0.04;
 
   return (

@@ -6,7 +6,7 @@ import { LocalAudioTrack, Track } from "livekit-client";
 import { Mic, MicOff, Headphones, HeadphoneOff, MonitorUp, PhoneOff, Play, UserX } from "lucide-react";
 import { useMediaStreamVolume } from "@/hooks/useMediaStreamVolume";
 
-function PrivateStageAvatar({ isLocal, profile, voiceAnimation, isDeafened }: { isLocal: boolean, profile: any, voiceAnimation: string, isDeafened: boolean }) {
+function PrivateStageAvatar({ isLocal, profile, voiceAnimation, isDeafened, userVolumes }: { isLocal: boolean, profile: any, voiceAnimation: string, isDeafened: boolean, userVolumes: any }) {
   const { localParticipant } = useLocalParticipant();
   const participants = useParticipants();
   
@@ -40,7 +40,9 @@ function PrivateStageAvatar({ isLocal, profile, voiceAnimation, isDeafened }: { 
     : (participant?.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack ?? null);
     
   const volume = useMediaStreamVolume(streamTrack);
-  const isSpeaking = volume > 0.04 && isJoined && !isDeafened;
+  const localVol = userVolumes?.[profile?.id] ?? userVolumes?.[profile?.username] ?? 100;
+  const isLocallyMuted = localVol === 0;
+  const isSpeaking = volume > 0.04 && isJoined && !isDeafened && !isLocallyMuted;
 
   const showRing = isSpeaking && voiceAnimation === "ring";
   
@@ -85,7 +87,7 @@ export function PrivateStage({
   user, currentProfile, dmTarget, voiceAnimation,
   isMuted, isDeafened, isScreenSharing, activeScreenShareId,
   onMuteToggle, onDeafenToggle, onScreenShareToggle,
-  setShowVoiceStage, onHangUp, onUserContextMenu
+  setShowVoiceStage, onHangUp, onUserContextMenu, userVolumes
 }: any) {
   // Check if anyone (local or remote) is currently sharing their screen
   const screenTracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: false });
@@ -94,9 +96,9 @@ export function PrivateStage({
   return (
     <div className="h-64 bg-sidebar/30 border-b border-subtle flex flex-col flex-shrink-0 relative z-20">
       <div className="flex-1 flex items-center justify-center gap-16">
-        <PrivateStageAvatar isLocal={true} profile={currentProfile} voiceAnimation={voiceAnimation} isDeafened={isDeafened} />
+        <PrivateStageAvatar isLocal={true} profile={currentProfile} voiceAnimation={voiceAnimation} isDeafened={isDeafened} userVolumes={userVolumes} />
         <div onContextMenu={(e) => onUserContextMenu(dmTarget, e)} className="cursor-pointer">
-          <PrivateStageAvatar isLocal={false} profile={dmTarget} voiceAnimation={voiceAnimation} isDeafened={isDeafened} />
+          <PrivateStageAvatar isLocal={false} profile={dmTarget} voiceAnimation={voiceAnimation} isDeafened={isDeafened} userVolumes={userVolumes} />
         </div>
       </div>
 
