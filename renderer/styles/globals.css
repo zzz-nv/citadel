@@ -10,14 +10,14 @@
 
 @layer base {
   :root {
-    --bg-app: #0c0c12;
-    --bg-sidebar: #111116;
-    --bg-input: #1a1a20;
-    --bg-hover: rgba(255, 255, 255, 0.05);
-    --text-main: #ededed;
-    --text-muted: #8a8a8a;
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --accent: #4f8cff;
+    --bg-app: #0c0c10;         /* Layer 1: Chat Area */
+    --bg-sidebar: #121217;     /* Layer 2: Left/Right Sidebars */
+    --bg-input: #1a1a21;       /* Layer 3: Inputs, Modals, Context Menus */
+    --bg-hover: rgba(255, 255, 255, 0.04); /* Instant faint hover */
+    --text-main: #f4f4f5;      /* Crisp white */
+    --text-muted: #a1a1aa;     /* Zinc grey */
+    --border-subtle: rgba(255, 255, 255, 0.06); /* Almost invisible border */
+    --accent: #818cf8;         /* Soft Indigo */
     --scrollbar-thumb: rgba(255, 255, 255, 0.1);
     --scrollbar-hover: rgba(255, 255, 255, 0.2);
   }
@@ -91,4 +91,45 @@ button:focus {
 }
 button:focus-visible {
   outline: none;
+}
+
+/* Premium thin scrollbar*/
+.premium-scrollbar::-webkit-scrollbar {
+  width: 14px; /* Wider invisible container */
+  height: 14px;
+}
+
+.premium-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 8px 4px; /* Small gap top, virtually no gap bottom */
+}
+
+/* The transparent border shrinks the visible thumb and insets it from the right */
+.premium-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  border: 4px solid transparent;
+  background-clip: padding-box;
+}
+
+.premium-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+  border: 4px solid transparent;
+  background-clip: padding-box;
+}
+
+.premium-scrollbar::-webkit-scrollbar-button {
+  display: none;
+}
+.premium-scrollbar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Hide scrollbar entirely but allow scrolling */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

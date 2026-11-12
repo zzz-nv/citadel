@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
   MessageSquare, PhoneOff, Trash2, AlertTriangle,
-  LogOut, Plus, X, Loader2, MonitorUp,
+  LogOut, Plus, Loader2, MonitorUp,
   User, Palette, Bell, Info, Search, Monitor, AppWindow, Terminal, RotateCw, Github, Check
 } from 'lucide-react';
 import { ConnectionState, LocalParticipant } from "livekit-client";
@@ -1032,7 +1032,7 @@ export function AppShell({ user }: { user: any }) {
                 which the effect above turns into a clean reboot. */}
             <button
               onClick={() => { void retry(); }}
-              className="bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-2.5 rounded-lg transition-colors font-medium animate-in fade-in duration-300"
+              className="bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-2.5 rounded-lg transition-colors duration-75 font-medium animate-in fade-in duration-300"
             >
               Retry Connection
             </button>
@@ -1064,7 +1064,7 @@ export function AppShell({ user }: { user: any }) {
                   effect reboots the sequence. No page reload. */}
               <button 
                 onClick={() => { void retry(); }}
-                className="bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-2 rounded-lg transition-colors"
+                className="bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-2 rounded-lg transition-colors duration-75"
               >
                 Retry Connection
               </button>
@@ -1099,10 +1099,10 @@ export function AppShell({ user }: { user: any }) {
       userVolumes={userVolumes}
       globalUsers={globalUsers}
     >
-      <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative">
+      <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative p-2 gap-2">
         
         {/* LEFT SIDEBAR */}
-        <aside className="w-[340px] bg-sidebar flex flex-col border-r border-subtle flex-shrink-0">
+        <aside className="w-[340px] bg-[#121217] rounded-2xl border border-white/5 shadow-lg flex flex-col flex-shrink-0 overflow-hidden">
           <div className="h-20 flex items-center px-6 border-b border-subtle flex-shrink-0">
             <img
               src="/images/logo.png"
@@ -1112,11 +1112,11 @@ export function AppShell({ user }: { user: any }) {
             />
           </div>
 
-          <div className={`flex-1 overflow-y-auto py-8 px-4 space-y-10 ${isDmMode ? 'hidden' : 'block'}`}>
+          <div className={`no-scrollbar flex-1 overflow-y-auto py-8 px-4 space-y-10 ${isDmMode ? 'hidden' : 'block'}`}>
             <div>
               <div className="flex items-center justify-between px-4 mb-3 group">
                 <div className="text-sm font-bold text-muted uppercase tracking-wider">Text Channels</div>
-                <button onClick={() => { setNewChannelType('text'); setIsCreateOpen(true); }} className="p-1.5 rounded-md text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
+                <button onClick={() => { setNewChannelType('text'); setIsCreateOpen(true); }} className="p-1.5 rounded-lg text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
                   <Plus className="w-5 h-5" />
                 </button>
               </div>
@@ -1132,7 +1132,7 @@ export function AppShell({ user }: { user: any }) {
                         e.preventDefault();
                         setChannelMenu({ channel, x: e.clientX, y: e.clientY });
                       }}
-                      className={`flex items-center px-4 py-3.5 rounded-md cursor-pointer text-lg ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
+                      className={`flex items-center px-4 py-3.5 rounded-lg cursor-pointer text-lg ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main transition-colors duration-75'}`}
                     >
                       <Hash className="w-6 h-6 mr-4 text-muted flex-shrink-0" />
                       <span className="truncate flex-1">{channel.name}</span>
@@ -1147,7 +1147,7 @@ export function AppShell({ user }: { user: any }) {
             <div>
               <div className="flex items-center justify-between px-4 mb-3 group">
                 <div className="text-sm font-bold text-muted uppercase tracking-wider">Voice Channels</div>
-                <button onClick={() => { setNewChannelType('voice'); setIsCreateOpen(true); }} className="p-1.5 rounded-md text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
+                <button onClick={() => { setNewChannelType('voice'); setIsCreateOpen(true); }} className="p-1.5 rounded-lg text-muted hover:text-main opacity-0 group-hover:opacity-100 transition-opacity -mr-1.5">
                   <Plus className="w-5 h-5" />
                 </button>
               </div>
@@ -1163,7 +1163,7 @@ export function AppShell({ user }: { user: any }) {
                           e.preventDefault();
                           setChannelMenu({ channel, x: e.clientX, y: e.clientY });
                         }}
-                        className={`flex items-center px-4 py-3.5 rounded-md text-lg cursor-pointer ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main'}`}
+                        className={`flex items-center px-4 py-3.5 rounded-lg text-lg cursor-pointer ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main transition-colors duration-75'}`}
                       >
                         <Volume2 className="w-6 h-6 mr-4 flex-shrink-0" />
                         <span className="truncate flex-1">{channel.name}</span>
@@ -1186,7 +1186,7 @@ export function AppShell({ user }: { user: any }) {
                               if (firstText) setActiveView({ type: 'text', name: firstText.name });
                               else setActiveView({ type: 'text', name: '' });
                             }}
-                            className="p-1.5 rounded-md text-red-400 hover:text-red-500 cursor-pointer ml-1 flex-shrink-0"
+                            className="p-1.5 rounded-lg text-red-400 hover:text-red-500 cursor-pointer ml-1 flex-shrink-0"
                           >
                             <PhoneOff className="w-5 h-5" />
                           </button>
@@ -1214,7 +1214,7 @@ export function AppShell({ user }: { user: any }) {
             </div>
           </div>
 
-          <div className={`flex-1 overflow-y-auto py-6 px-3 space-y-6 w-full ${isDmMode ? 'block' : 'hidden'}`}>
+          <div className={`no-scrollbar flex-1 overflow-y-auto py-6 px-3 space-y-6 w-full ${isDmMode ? 'block' : 'hidden'}`}>
             <div className="w-full">
               <div className="flex items-center justify-between px-4 mb-3 w-full">
                 <div className="text-sm font-bold text-muted uppercase tracking-wider">Direct Messages</div>
@@ -1229,10 +1229,10 @@ export function AppShell({ user }: { user: any }) {
                         onClick={() => {
                           handleStartDM(u);
                         }}
-                        className={`flex items-center gap-4 w-full px-3 py-3 rounded-md cursor-pointer ${isActiveDM ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main'}`}
+                        className={`flex items-center gap-4 w-full px-3 py-3 rounded-lg cursor-pointer ${isActiveDM ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main transition-colors duration-75'}`}
                       >
                         <div className="relative flex-shrink-0">
-                          <div className={`w-20 h-12 rounded-full overflow-hidden flex items-center justify-center text-base font-bold text-white ${u.avatar_color || 'bg-accent'}`}>
+                          <div className={`w-12 h-12 rounded-full overflow-hidden flex items-center justify-center text-base font-bold text-white ${u.avatar_color || 'bg-accent'}`}>
                             {u.avatar_url ? <img src={u.avatar_url} alt="Avatar" className="w-full h-full object-cover" /> : (u.display_name || u.username || '?')[0].toUpperCase()}
                           </div>
                           <div className={`absolute bottom-0 right-0 w-4 h-4 rounded-full border-[3px] border-sidebar ${
@@ -1270,9 +1270,9 @@ export function AppShell({ user }: { user: any }) {
             </div>
           )}
 
-          <div className="h-24 bg-app flex items-center px-5 justify-between border-t border-subtle flex-shrink-0">
+          <div className="h-[72px] bg-white/5 flex items-center px-4 justify-between rounded-2xl border border-white/5 shadow-lg m-3 flex-shrink-0">
             <div className="flex items-center space-x-3 min-w-0 pr-2">
-              <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-lg font-bold text-white flex-shrink-0 overflow-hidden">
+              <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center text-base font-bold text-white flex-shrink-0 overflow-hidden">
                 {currentProfile?.avatar_url ? (
                   <img src={currentProfile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
@@ -1286,26 +1286,26 @@ export function AppShell({ user }: { user: any }) {
             <div className="flex space-x-1 text-muted flex-shrink-0">
               <button
                 onClick={handleMuteToggle}
-                className={`p-2 rounded-md hover:text-main cursor-pointer ${isMuted ? 'text-red-400' : ''}`}
+                className={`p-2 rounded-lg hover:text-main cursor-pointer ${isMuted ? 'text-red-400' : ''}`}
               >
                 {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
               </button>
               <button
                 onClick={handleDeafenToggle}
-                className={`p-2 rounded-md hover:text-main cursor-pointer ${isDeafened ? 'text-red-400' : ''}`}
+                className={`p-2 rounded-lg hover:text-main cursor-pointer ${isDeafened ? 'text-red-400' : ''}`}
               >
                 {isDeafened ? <HeadphoneOff className="w-5 h-5" /> : <Headphones className="w-5 h-5" />}
               </button>
               {activeVoiceChannel && connectionState === ConnectionState.Connected && (
                 <button
                   onClick={handleScreenShareToggle}
-                  className={`p-2 rounded-md hover:text-main cursor-pointer ${isScreenSharing ? 'text-green-400' : ''}`}
+                  className={`p-2 rounded-lg hover:text-main cursor-pointer ${isScreenSharing ? 'text-green-400' : ''}`}
                   title="Share Screen"
                 >
                   <MonitorUp className="w-5 h-5" />
                 </button>
               )}
-              <button onClick={() => setIsSettingsOpen(true)} className="p-2 rounded-md hover:text-main cursor-pointer"><Settings className="w-5 h-5" /></button>
+              <button onClick={() => setIsSettingsOpen(true)} className="p-2 rounded-lg hover:text-main cursor-pointer"><Settings className="w-5 h-5" /></button>
             </div>
           </div>
         </aside>
@@ -1388,11 +1388,11 @@ export function AppShell({ user }: { user: any }) {
         </div>
 
         {/* RIGHT SIDEBAR: MEMBERS */}
-        <aside className="w-72 bg-app flex flex-col border-l border-subtle flex-shrink-0">
+        <aside className="w-72 bg-[#121217] rounded-2xl border border-white/5 shadow-lg flex flex-col flex-shrink-0 overflow-hidden">
           <div className="h-20 flex items-center px-6 border-b border-subtle font-bold text-sm uppercase tracking-wider text-muted flex-shrink-0">
             Members — {globalUsers.length}
           </div>
-          <div className="flex-1 overflow-y-auto py-4 px-2">
+          <div className="no-scrollbar flex-1 overflow-y-auto py-4 px-2">
             <ul className="space-y-0.5">
               {globalUsers.map((u) => (
                 <li
@@ -1407,7 +1407,7 @@ export function AppShell({ user }: { user: any }) {
                       avatar_color: u.avatar_color,
                     }, e, 'sidebar');
                   }}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-md cursor-pointer hover:bg-hover ${u.status === 'offline' ? 'opacity-50' : ''}`}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer hover:bg-hover transition-colors duration-75 ${u.status === 'offline' ? 'opacity-50' : ''}`}
                 >
                   <div className="relative flex-shrink-0">
                     <div className={`w-12 h-12 rounded-full overflow-hidden flex items-center justify-center text-base font-bold text-white ${u.avatar_color}`}>
@@ -1444,22 +1444,24 @@ export function AppShell({ user }: { user: any }) {
         {/* MODALS */}
         {isCreateOpen && (
           <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm">
-            <div className="bg-sidebar w-[420px] rounded-xl border border-subtle shadow-2xl p-8">
+            <div className="relative bg-sidebar w-[420px] rounded-xl border border-subtle shadow-2xl p-8">
+              <button onClick={() => setIsCreateOpen(false)} className="absolute top-4 right-4 text-base font-medium text-muted hover:text-main px-4 py-3 z-10">
+                Close
+              </button>
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-main">Create Channel</h2>
-                <button onClick={() => setIsCreateOpen(false)} className="p-2 rounded-md text-muted hover:text-main"><X className="w-6 h-6" /></button>
               </div>
               <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-3">Channel Type</label>
               <div className="flex space-x-4 mb-6">
                 <button
                   onClick={() => setNewChannelType('text')}
-                  className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border ${newChannelType === 'text' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
+                  className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border ${newChannelType === 'text' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover transition-colors duration-75'}`}
                 >
                   <Hash className="w-5 h-5 mr-2" /> Text
                 </button>
                 <button
                   onClick={() => setNewChannelType('voice')}
-                  className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border ${newChannelType === 'voice' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover'}`}
+                  className={`flex-1 py-3 rounded-lg flex items-center justify-center font-medium border ${newChannelType === 'voice' ? 'bg-accent border-accent text-white' : 'bg-input border-subtle text-muted hover:bg-hover transition-colors duration-75'}`}
                 >
                   <Volume2 className="w-5 h-5 mr-2" /> Voice
                 </button>
@@ -1502,25 +1504,25 @@ export function AppShell({ user }: { user: any }) {
                   />
                 </div>
 
-                <div className="flex-1 overflow-y-auto space-y-1">
+                <div className="no-scrollbar flex-1 overflow-y-auto space-y-1">
                   {settingsSearch.trim() === "" ? (
                     <>
-                       <button onClick={() => setSettingsTab("account")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "account" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                       <button onClick={() => setSettingsTab("account")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium active:scale-[0.98] ${settingsTab === "account" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main transition-colors duration-75"}`}>
                         <User className="w-5 h-5" /> My Account
                       </button>
-                       <button onClick={() => setSettingsTab("appearance")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "appearance" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                       <button onClick={() => setSettingsTab("appearance")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium active:scale-[0.98] ${settingsTab === "appearance" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main transition-colors duration-75"}`}>
                         <Palette className="w-5 h-5" /> Appearance
                       </button>
-                    <button onClick={() => setSettingsTab("audio")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "audio" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                    <button onClick={() => setSettingsTab("audio")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium active:scale-[0.98] ${settingsTab === "audio" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main transition-colors duration-75"}`}>
                       <Mic className="w-5 h-5" /> Audio
                     </button>
-                       <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                       <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium active:scale-[0.98] ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main transition-colors duration-75"}`}>
                         <Bell className="w-5 h-5" /> Notifications
                       </button>
-                       <button onClick={() => setSettingsTab("developer")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "developer" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                       <button onClick={() => setSettingsTab("developer")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium active:scale-[0.98] ${settingsTab === "developer" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main transition-colors duration-75"}`}>
                         <Terminal className="w-5 h-5" /> Developer
                       </button>
-                       <button onClick={() => setSettingsTab("about")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium active:scale-[0.98] ${settingsTab === "about" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main"}`}>
+                       <button onClick={() => setSettingsTab("about")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium active:scale-[0.98] ${settingsTab === "about" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main transition-colors duration-75"}`}>
                         <Info className="w-5 h-5" /> About
                       </button>
                     </>
@@ -1536,7 +1538,7 @@ export function AppShell({ user }: { user: any }) {
                             setSettingsTab(result.tab as any);
                             setSettingsSearch("");
                           }} 
-                          className="w-full flex flex-col items-start px-3 py-2.5 rounded-md hover:bg-hover text-main text-sm text-left"
+                          className="w-full flex flex-col items-start px-3 py-2.5 rounded-lg hover:bg-hover transition-colors duration-75 text-main text-sm text-left"
                         >
                           <span className="font-medium">{result.name}</span>
                           <span className="text-xs text-muted capitalize">{result.tab}</span>
@@ -1554,7 +1556,7 @@ export function AppShell({ user }: { user: any }) {
                 </div>
 
                 <div className="pt-4 mt-auto">
-                  <button onClick={handleLogout} className="flex items-center text-base font-medium text-red-400 hover:text-red-500 w-full px-3 py-3 rounded-md">
+                  <button onClick={handleLogout} className="flex items-center text-base font-medium text-red-400 hover:text-red-500 w-full px-3 py-3 rounded-lg">
                     <LogOut className="w-5 h-5 mr-3" /> Log Out
                   </button>
                 </div>
@@ -1568,7 +1570,7 @@ export function AppShell({ user }: { user: any }) {
                   Close
                 </button>
                 
-                <div className="flex-1 overflow-y-auto p-10 pr-12">
+                <div className="no-scrollbar flex-1 overflow-y-auto p-10 pr-12">
                   
                   {settingsTab === "account" && (
                     <>
@@ -1618,19 +1620,19 @@ export function AppShell({ user }: { user: any }) {
                             <div className="flex bg-input p-1 rounded-lg border border-subtle">
                               <button 
                                 onClick={() => setTheme('dark')}
-                                className={`flex-1 py-2 text-sm font-medium rounded-md ${theme === 'dark' ? 'bg-sidebar text-main shadow-sm' : 'text-muted hover:text-main'}`}
+                                className={`flex-1 py-2 text-sm font-medium rounded-lg ${theme === 'dark' ? 'bg-sidebar text-main shadow-sm' : 'text-muted hover:text-main'}`}
                               >
                                 Dark
                               </button>
                               <button 
                                 onClick={() => setTheme('light')}
-                                className={`flex-1 py-2 text-sm font-medium rounded-md ${theme === 'light' ? 'bg-sidebar text-main shadow-sm' : 'text-muted hover:text-main'}`}
+                                className={`flex-1 py-2 text-sm font-medium rounded-lg ${theme === 'light' ? 'bg-sidebar text-main shadow-sm' : 'text-muted hover:text-main'}`}
                               >
                                 Light
                               </button>
                               <button 
                                 onClick={() => setTheme('system')}
-                                className={`flex-1 py-2 text-sm font-medium rounded-md ${theme === 'system' ? 'bg-sidebar text-main shadow-sm' : 'text-muted hover:text-main'}`}
+                                className={`flex-1 py-2 text-sm font-medium rounded-lg ${theme === 'system' ? 'bg-sidebar text-main shadow-sm' : 'text-muted hover:text-main'}`}
                               >
                                 System
                               </button>
@@ -1869,7 +1871,7 @@ export function AppShell({ user }: { user: any }) {
                         href="https://github.com/your-username/citadel" 
                         target="_blank" 
                         rel="noreferrer"
-                        className="flex items-center justify-center gap-2 bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-3 rounded-lg font-medium transition-colors w-full max-w-xs"
+                        className="flex items-center justify-center gap-2 bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-3 rounded-lg font-medium transition-colors duration-75 w-full max-w-xs"
                       >
                         <Github className="w-5 h-5" />
                         View Source Code
@@ -1888,10 +1890,12 @@ export function AppShell({ user }: { user: any }) {
 
         {isSourcePickerOpen && (
           <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center backdrop-blur-sm">
-            <div className="bg-sidebar w-[700px] max-h-[80vh] rounded-xl border border-subtle shadow-2xl p-6 flex flex-col">
+            <div className="relative bg-sidebar w-[700px] max-h-[80vh] rounded-xl border border-subtle shadow-2xl p-6 flex flex-col">
+              <button onClick={() => setIsSourcePickerOpen(false)} className="absolute top-4 right-4 text-base font-medium text-muted hover:text-main px-4 py-3 z-10">
+                Close
+              </button>
               <div className="flex justify-between items-center mb-6 shrink-0">
                 <h2 className="text-xl font-bold text-main">Select a Screen or Window</h2>
-                <button onClick={() => setIsSourcePickerOpen(false)} className="p-2 rounded-md text-muted hover:text-main"><X className="w-5 h-5" /></button>
               </div>
                         <div className="flex-1 overflow-y-auto grid grid-cols-3 gap-4 pr-2 [&::-webkit-scrollbar]:hidden">
               {screenSources.map(source => {
@@ -1970,7 +1974,7 @@ export function AppShell({ user }: { user: any }) {
               left: Math.min(channelMenu.x, window.innerWidth - 200),
               top: Math.min(channelMenu.y + 4, window.innerHeight - 80),
             }}
-            className="fixed z-[60] bg-sidebar border border-subtle rounded-lg shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100"
+            className="fixed z-[60] bg-sidebar border border-subtle rounded-xl shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-100"
           >
             <button
               onClick={() => {
@@ -1993,7 +1997,7 @@ export function AppShell({ user }: { user: any }) {
             left: Math.min(userContextMenu.x, window.innerWidth - 200),
             top: Math.min(userContextMenu.y + 4, window.innerHeight - 150),
           }}
-          className="fixed z-[60] bg-sidebar border border-subtle rounded-lg shadow-2xl p-3 w-auto min-w-[180px] animate-in fade-in-0 zoom-in-95 duration-100"
+          className="fixed z-[60] bg-sidebar border border-subtle rounded-xl shadow-2xl p-3 w-auto min-w-[180px] animate-in fade-in-0 zoom-in-95 duration-100"
         >
           <div className="flex items-center justify-between gap-6 mb-8">
             <span className="text-sm font-bold text-main truncate">

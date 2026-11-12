@@ -34,10 +34,10 @@ export function KeybindRecorder({ currentBind, onChange }: { currentBind: string
   return (
     <button
       onClick={() => setIsRecording(!isRecording)}
-      className={`px-4 py-2 rounded-md border font-mono text-sm shadow-sm transition-all min-w-[140px] ${
+      className={`px-4 py-2 rounded-lg border font-mono text-sm shadow-sm transition-all min-w-[140px] ${
         isRecording 
           ? 'bg-accent/20 border-accent text-accent animate-pulse' 
-          : 'bg-input border-subtle text-main hover:bg-hover'
+          : 'bg-input border-subtle text-main hover:bg-hover transition-colors duration-75'
       }`}
     >
       {isRecording ? 'Press keys...' : currentBind}

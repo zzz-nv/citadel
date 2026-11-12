@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useLayoutEffect } from "react";
+import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { Hash, MessageSquare, Phone, PhoneOff, Volume2, Send, X, Loader2, Image as ImageIcon, Mic, MicOff, Headphones, HeadphoneOff, MonitorUp } from 'lucide-react';
 import { ConnectionState } from "livekit-client";
 import { VoiceStage } from "@/components/VoiceStage";
@@ -67,7 +67,9 @@ export function ChatArea({
   const dmTarget = dmTargetId ? allUsers.find(u => u.id === dmTargetId) : null;
   const dmStatus = dmTargetId ? globalUsers.find(u => u.user_id === dmTargetId)?.status || 'offline' : 'offline';
   
-    useLayoutEffect(() => {
+    
+
+  useLayoutEffect(() => {
     if (loading || !isActive || messages.length === 0) return;
 
     // 1. If we have an unread line rendered, scroll the container manually
@@ -135,7 +137,7 @@ export function ChatArea({
   };
 
   return (
-    <section className="flex-1 flex flex-col relative min-w-0">
+          <section className="flex-1 bg-[#0c0c10] rounded-2xl border border-white/5 shadow-lg flex flex-col relative min-w-0 overflow-hidden">
       <header className="h-20 flex items-center justify-between px-6 border-b border-subtle bg-app shadow-sm z-10 flex-shrink-0">
         <div className="flex items-center min-w-0">
           
@@ -211,7 +213,7 @@ export function ChatArea({
         ) && (
           <button 
             onClick={onJoinDMVoice}
-            className={`p-2 rounded-md active:scale-95 transition-all ${activeVoiceChannel === roomName ? 'text-red-400  hover:text-red-500' : 'text-muted hover:text-main '}`}
+            className={`p-2 rounded-lg active:scale-95 transition-all ${activeVoiceChannel === roomName ? 'text-red-400  hover:text-red-500' : 'text-muted hover:text-main '}`}
             title={activeVoiceChannel === roomName ? "Disconnect Call" : "Start Voice Call"}
           >
             {activeVoiceChannel === roomName ? <PhoneOff className="w-6 h-6" /> : <Phone className="w-6 h-6" />}
@@ -282,9 +284,9 @@ export function ChatArea({
                     const target = e.currentTarget;
                     isAtBottomRef.current = target.scrollHeight - target.scrollTop - target.clientHeight < 50;
                   }}
-                  className="flex-1 overflow-y-auto px-6 pb-2 pt-2 flex flex-col"
+                  className="premium-scrollbar flex-1 overflow-y-auto px-6 pb-24 pt-2 flex flex-col"
                 >
-                  <div className="mt-auto flex flex-col gap-4">
+                  <div className="mt-auto flex flex-col space-y-6">
                   {hasMore && (
                     <div className="flex justify-center pt-2">
                       <button 
@@ -301,7 +303,7 @@ export function ChatArea({
                           }
                         }}
                         disabled={isLoadingOlder}
-                        className="text-sm font-medium text-muted hover:text-main bg-input hover:bg-hover px-4 py-2 rounded-lg transition-colors border border-subtle disabled:opacity-50 flex items-center gap-2"
+                        className="text-sm font-medium text-muted hover:text-main bg-input hover:bg-hover px-4 py-2 rounded-lg transition-colors duration-75 border border-subtle disabled:opacity-50 flex items-center gap-2"
                       >
                         {isLoadingOlder && <Loader2 className="w-4 h-4 animate-spin" />}
                         {isLoadingOlder ? 'Loading...' : 'Load Older Messages'}
@@ -391,7 +393,7 @@ export function ChatArea({
                 </div>
                 
               )}
-              <div className="px-6 pb-6 pt-0 flex-shrink-0">
+                <div className="absolute bottom-0 left-0 right-0 p-4 pt-6 flex-shrink-0 bg-gradient-to-t from-[#0c0c10] via-[#0c0c10] to-transparent z-10">
                 {pendingImageUrl && (
                   <div className="mb-3 relative inline-block">
                     <img src={pendingImageUrl} alt="Preview" className="h-24 rounded-lg border border-subtle object-contain" />
@@ -404,7 +406,7 @@ export function ChatArea({
                   </div>
                 )}
 
-                <div className="bg-input flex items-center px-4 py-3.5 rounded-xl border border-subtle focus-within:border-muted/50 ">
+                <div className="w-full bg-[#1a1a21] flex items-center px-4 py-3 rounded-lg border border-white/5">
                   <button 
                     onClick={() => fileInputRef.current?.click()} 
                     disabled={isUploadingImage}
@@ -421,7 +423,7 @@ export function ChatArea({
                     onChange={handleImageUpload} 
                   />
 
-                  <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={isDmMode ? "Message" : `Message #${roomName}`} className="flex-1 bg-transparent border-none outline-none text-[17px] text-main placeholder-muted min-w-0"/>
+                  <input type="text" value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()} placeholder={isDmMode ? "Message" : `Message #${roomName}`} className="flex-1 bg-transparent border-none outline-none text-[17px] text-main placeholder-muted min-w-0 h-full"/>
                   
                   <button onClick={handleSendMessage} className="text-muted hover:text-accent ml-3 flex-shrink-0"><Send className="w-6 h-6" /></button>
                 </div>
@@ -434,7 +436,7 @@ export function ChatArea({
         {isActive && (
           <div className={`absolute inset-0 z-50 flex flex-col bg-app transition-opacity duration-200 ${showVoiceStage && activeVoiceChannel ? 'opacity-100' : 'opacity-0 pointer-events-none z-0'}`}>
             {activeVoiceChannel && connectionState !== ConnectionState.Connected ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-muted bg-app">
+              <div className="flex-1 flex flex-col items-center justify-center text-muted bg-transparent">
                 <Loader2 className="w-10 h-10 animate-spin mb-4 text-accent" />
                 <p className="text-lg">Connecting to voice...</p>
               </div>

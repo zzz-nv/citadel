@@ -113,7 +113,7 @@ export function PrivateStage({
         {hasScreenShare && (
           <button 
             onClick={() => setShowVoiceStage(true)} 
-            className="px-3 py-2 text-red-500 hover:text-red-400 font-bold text-sm rounded-md transition-colors flex items-center gap-1.5 animate-in fade-in"
+            className="px-3 py-2 text-red-500 hover:text-red-400 font-bold text-sm rounded-lg transition-colors flex items-center gap-1.5 animate-in fade-in"
           >
             <Play className="w-4 h-4" /> Watch Stream
           </button>

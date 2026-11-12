@@ -113,7 +113,7 @@ export function MicTest({ deviceId }: { deviceId: string }) {
         className={`w-full flex items-center justify-center gap-2 py-3 rounded-lg font-semibold transition-all duration-75 border ${
           isTesting 
             ? "bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20" 
-            : "bg-sidebar border-subtle hover:bg-hover text-main"
+            : "bg-sidebar border-subtle hover:bg-hover text-main transition-colors duration-75"
         }`}
       >
         {isTesting ? (
