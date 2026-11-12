@@ -169,7 +169,18 @@ export function AppShell({ user }: { user: any }) {
   const [channelMenu, setChannelMenu] = useState<{ channel: Channel; x: number; y: number } | null>(null);
   
   const [userContextMenu, setUserContextMenu] = useState<{ user: any; x: number; y: number } | null>(null);
- 
+  
+  const [userVolumes, setUserVolumes] = useState<Record<string, number>>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('citadel_user_volumes');
+      return saved ? JSON.parse(saved) : {};
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    localStorage.setItem('citadel_user_volumes', JSON.stringify(userVolumes));
+  }, [userVolumes]); 
 
   const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
@@ -957,9 +968,11 @@ export function AppShell({ user }: { user: any }) {
     setShowVoiceStage(false);
   };
 
-  const openUserContextMenu = (u: any, e: React.MouseEvent) => {
-    e.preventDefault();
+    const openUserContextMenu = (u: any, e: React.MouseEvent) => {
    
+    if (u.id === user.id || u.user_id === user.id) return;
+    
+    e.preventDefault();
     setUserContextMenu({ user: u, x: e.clientX, y: e.clientY });
     setProfilePopout(null); 
   };
@@ -1083,6 +1096,8 @@ export function AppShell({ user }: { user: any }) {
       onEffectiveRoomChange={setLiveVoiceRoom}
       onLocalParticipantChange={(p) => { localParticipantRef.current = p; }}
       playSound={playSound}
+      userVolumes={userVolumes}
+      globalUsers={globalUsers}
     >
       <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative">
         
@@ -1977,14 +1992,40 @@ export function AppShell({ user }: { user: any }) {
           }}
           className="fixed z-[60] bg-sidebar border border-subtle rounded-lg shadow-2xl p-4 w-64 animate-in fade-in-0 zoom-in-95 duration-100"
         >
-          <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center justify-between mb-4">
             <span className="text-sm font-bold text-main truncate">
               {userContextMenu.user.display_name || userContextMenu.user.username || userContextMenu.user.name}
             </span>
+            <span className="text-xs text-muted font-mono">
+              {userVolumes[userContextMenu.user.id || userContextMenu.user.user_id] ?? 100}%
+            </span>
           </div>
-          <div className="text-xs text-muted">
-            User Options
-          </div>
+          
+          <input 
+            type="range" 
+            min="0" 
+            max="100"
+            step="5"
+            value={userVolumes[userContextMenu.user.id || userContextMenu.user.user_id] ?? 100}
+            onChange={(e) => {
+              const val = parseInt(e.target.value);
+              setUserVolumes(prev => ({ ...prev, [userContextMenu.user.id || userContextMenu.user.user_id]: val }));
+            }}
+            className="w-full accent-accent h-1.5 bg-input rounded-lg appearance-none cursor-pointer mb-4"
+          />
+          
+          <button
+            onClick={() => {
+              setUserVolumes(prev => {
+                const next = { ...prev };
+                delete next[userContextMenu.user.id || userContextMenu.user.user_id];
+                return next;
+              });
+            }}
+            className="w-full text-left text-xs font-medium text-muted hover:text-main py-1"
+          >
+            Reset to 100%
+          </button>
         </div>
       )}
 

@@ -24,6 +24,8 @@ export function VoiceRoom({
   selectedOutputId,
   onEffectiveRoomChange,
   onLocalParticipantChange,
+  userVolumes, 
+  globalUsers,
   playSound,
   children,
 }: {
@@ -35,6 +37,8 @@ export function VoiceRoom({
   onEffectiveRoomChange: (room: string | null) => void;
   onLocalParticipantChange: (p: LocalParticipant | null) => void;
   playSound: (sound: { name: string; volume: number }) => void;
+  userVolumes: Record<string, number>;
+  globalUsers: any[];
   children: React.ReactNode;
 }) {
   const [token, setToken] = useState<string | null>(null);
@@ -109,6 +113,7 @@ export function VoiceRoom({
         <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
         <OutputDeviceController selectedOutputId={selectedOutputId} />
         <KrispController />
+        <VolumeController userVolumes={userVolumes} globalUsers={globalUsers} />
        
 
         {children}
@@ -361,6 +366,53 @@ function MicInitializer({ isMuted }: { isMuted: boolean }) {
     return () => stopMic();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localParticipant]);
+
+  return null;
+}
+
+
+function VolumeController({
+  userVolumes,
+  globalUsers,
+}: {
+  userVolumes: Record<string, number>;
+  globalUsers: any[];
+}) {
+  const room = useRoomContext();
+  const globalUsersRef = useRef(globalUsers);
+  globalUsersRef.current = globalUsers;
+
+  useEffect(() => {
+    if (!room) return;
+
+    const applyVolumes = () => {
+      room.remoteParticipants.forEach((participant) => {
+        const profile = globalUsersRef.current.find(
+          (u) => u.username === participant.identity || u.user_id === participant.identity
+        );
+        const raw = userVolumes[participant.identity] ?? (profile ? userVolumes[profile.user_id] : undefined) ?? 100;
+        
+        const vol = Math.max(0, Math.min(1, raw / 100));
+
+        participant.audioTrackPublications.forEach((pub) => {
+          if (pub.audioTrack && pub.audioTrack.kind === 'audio') {
+            (pub.audioTrack as any).setVolume(vol);
+          }
+        });
+      });
+    };
+
+    applyVolumes();
+    room.on(RoomEvent.TrackSubscribed, applyVolumes);
+    room.on(RoomEvent.ParticipantConnected, applyVolumes);
+    room.on(RoomEvent.TrackUnmuted, applyVolumes); 
+
+    return () => {
+      room.off(RoomEvent.TrackSubscribed, applyVolumes);
+      room.off(RoomEvent.ParticipantConnected, applyVolumes);
+      room.off(RoomEvent.TrackUnmuted, applyVolumes);
+    };
+  }, [room, userVolumes]);
 
   return null;
 }
