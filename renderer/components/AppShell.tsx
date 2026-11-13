@@ -590,6 +590,17 @@ export function AppShell({ user }: { user: any }) {
       // Ignore OS key repeat 
       if (e.repeat) return;
 
+      // F11 Fullscreen Toggle
+      if (e.key === 'F11') {
+        e.preventDefault();
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(console.error);
+        } else {
+          document.exitFullscreen().catch(console.error);
+        }
+        return;
+      }
+
       const pressed = getKeybindString(e);
 
       // 1 Mute/Deafen
