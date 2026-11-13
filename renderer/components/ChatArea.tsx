@@ -187,7 +187,7 @@ export function ChatArea({
                   }`} />
                 </div>
                 <div className="flex flex-col min-w-0">
-                  <h1 className="font-semibold text-2xl text-main truncate">
+                  <h1 className="font-semibold text-2xl text-main truncate [text-shadow:-1px_-1px_0_#000,1px_-1px_0_#000,-1px_1px_0_#000,1px_1px_0_#000]">
                     {dmTarget.display_name || dmTarget.username}
                   </h1>
                   {globalUsers.find(g => g.user_id === dmTarget.id)?.voiceChannel === roomName && (
@@ -198,12 +198,12 @@ export function ChatArea({
                 </div>
               </div>
             ) : (
-              <h1 className="font-semibold text-2xl text-main truncate">
+              <h1 className="font-semibold text-2xl text-main truncate [text-shadow:-1px_-1px_0_#000,1px_-1px_0_#000,-1px_1px_0_#000,1px_1px_0_#000]">
                 {forceEmptyState ? "Direct Messages" : "Loading..."}
               </h1>
             )
           ) : (
-            <h1 className="font-semibold text-2xl text-main truncate">
+            <h1 className="font-semibold text-2xl text-main truncate [text-shadow:-1px_-1px_0_#000,1px_-1px_0_#000,-1px_1px_0_#000,1px_1px_0_#000]">
               {showVoiceStage ? activeVoiceChannel : roomName || "No Channels"}
             </h1>
           )}
