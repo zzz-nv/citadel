@@ -157,6 +157,13 @@ export function AppShell({ user }: { user: any }) {
   const isScreenShareTransitioning = useRef(false);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isHADisabled, setIsHADisabled] = useState(false);
+
+  useEffect(() => {
+    if (window.ipc && typeof window.ipc.invoke === 'function') {
+      window.ipc.invoke('get-hardware-acceleration').then(setIsHADisabled);
+    }
+  }, []);
   const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "audio" | "notifications" | "developer" | "about">("account");  const [settingsSearch, setSettingsSearch] = useState("");
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
   
@@ -1817,6 +1824,34 @@ export function AppShell({ user }: { user: any }) {
                       <p className="text-sm text-muted mb-8">Use these tools to reset your local session or test the app's startup sequence.</p>
                       
                       <div className="flex flex-col gap-4 max-w-xl">
+                        <div className="bg-input border border-subtle rounded-lg p-4 flex items-center justify-between">
+                          <div>
+                            <h4 className="text-main font-medium mb-1">Hardware Acceleration</h4>
+                            <p className="text-sm text-muted">Disable only if you experience white screens or severe UI lag.</p>
+                          </div>
+                          <button
+                            onClick={() => {
+                              const newValue = !isHADisabled;
+                              setConfirmAction({
+                                title: "Restart Required",
+                                desc: `Are you sure you want to ${newValue ? 'disable' : 'enable'} Hardware Acceleration? This requires an app restart and may affect rendering performance.`,
+                                confirmText: "Restart Now",
+                                isDanger: true,
+                                onConfirm: () => {
+                                  setIsHADisabled(newValue);
+                                  window.ipc.invoke('set-hardware-acceleration', newValue);
+                                  setTimeout(() => {
+                                    window.ipc.invoke('relaunch-app');
+                                  }, 100);
+                                }
+                              });
+                            }}
+                            className={`w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ${isHADisabled ? 'bg-accent' : 'bg-sidebar border border-subtle'}`}
+                          >
+                            <div className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${isHADisabled ? 'translate-x-6' : 'translate-x-0'}`} />
+                          </button>
+                        </div>
+
                         <button 
                           onClick={() => {
                             window.location.reload();

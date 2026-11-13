@@ -1,7 +1,10 @@
 import path from 'path'
 import { app, ipcMain, session, desktopCapturer } from 'electron'
 import serve from 'electron-serve'
+import Store from 'electron-store'
 import { createWindow } from './helpers'
+
+const store = new Store()
 
 
 const isProd = process.env.NODE_ENV === 'production'
@@ -14,8 +17,10 @@ if (isProd) {
   app.setPath('userData', path.join(process.cwd(), folderName))
 }
 
-// Fix for Windows 11 silent GPU crashes.
-//app.disableHardwareAcceleration()//
+/// Hardware Acceleration toggle
+if (store.get('disableHardwareAcceleration', false)) {
+  app.disableHardwareAcceleration()
+}
 
 // Allow UI sounds to play before the user interacts with the window.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
@@ -24,7 +29,20 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
   try {
     await app.whenReady()
 
-      ipcMain.handle('get-sources', async () => {
+    ipcMain.handle('get-hardware-acceleration', () => {
+      return store.get('disableHardwareAcceleration', false)
+    })
+
+    ipcMain.handle('set-hardware-acceleration', (_, disabled: boolean) => {
+      store.set('disableHardwareAcceleration', disabled)
+    })
+
+    ipcMain.handle('relaunch-app', () => {
+      app.relaunch()
+      app.exit(0)
+    })
+
+    ipcMain.handle('get-sources', async () => {
       const sources = await desktopCapturer.getSources({
         types: ['screen', 'window'],
         thumbnailSize: { width: 0, height: 0 },
