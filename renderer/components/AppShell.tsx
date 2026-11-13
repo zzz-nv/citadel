@@ -909,6 +909,17 @@ export function AppShell({ user }: { user: any }) {
     }
   };
 
+  const getFriendlyRoomName = (roomName: string | null) => {
+    if (!roomName) return "";
+    if (roomName.startsWith('dm:')) {
+      const ids = roomName.split(':');
+      const targetId = ids.find(id => id !== 'dm' && id !== user.id);
+      const targetUser = allUsers.find(u => u.id === targetId);
+      return targetUser ? (targetUser.display_name || targetUser.username) : "Private Call";
+    }
+    return roomName;
+  };
+
   const handleVoiceChannelClick = (channelName: string) => {
     if (activeVoiceChannel === channelName) {
       setShowVoiceStage(true);
@@ -917,7 +928,7 @@ export function AppShell({ user }: { user: any }) {
     if (activeVoiceChannel) {
       setConfirmAction({
         title: "Switch Voice Channel",
-        desc: `Are you sure you want to disconnect from "${activeVoiceChannel}" and join "${channelName}"?`,
+        desc: `Are you sure you want to disconnect from "${getFriendlyRoomName(activeVoiceChannel)}" and join "${channelName}"?`,
         confirmText: "Switch",
         isDanger: false,
         onConfirm: () => {
@@ -938,7 +949,7 @@ export function AppShell({ user }: { user: any }) {
     } else if (activeVoiceChannel) {
       setConfirmAction({
         title: "Switch to Private Call",
-        desc: `Are you sure you want to disconnect from "${activeVoiceChannel}" and start this DM call?`,
+        desc: `Are you sure you want to disconnect from "${getFriendlyRoomName(activeVoiceChannel)}" and start a call with "${getFriendlyRoomName(roomName)}"?`,
         confirmText: "Switch",
         isDanger: false,
         onConfirm: () => {
