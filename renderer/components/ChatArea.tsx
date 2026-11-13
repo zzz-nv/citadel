@@ -138,12 +138,12 @@ export function ChatArea({
 
   return (
       <section className="flex-1 flex flex-col relative min-w-0">
-      <header className="h-20 flex items-center justify-between px-6 z-10 flex-shrink-0">
+        <header className="absolute top-0 left-0 right-0 h-20 flex items-center justify-between px-6 z-20 pointer-events-none">
         <div className="flex items-center min-w-0">
           
-          <div className="flex items-center bg-input border border-subtle rounded-full p-1 relative shadow-sm mr-6 flex-shrink-0">
+          <div className="grid grid-cols-2 bg-input border border-subtle rounded-full p-1 relative shadow-sm mr-6 flex-shrink-0 pointer-events-auto">
             <div 
-              className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-white/10 rounded-full transition-transform duration-200 ease-out`}
+              className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] bg-accent shadow-sm rounded-full transition-transform duration-200 ease-out`}
               style={{ transform: isDmMode ? 'translateX(100%)' : 'translateX(0)' }}
             />
             
@@ -153,9 +153,10 @@ export function ChatArea({
                 setActiveView({ type: 'text', name: lastServerRoom || fallback });
                 setShowVoiceStage(false);
               }}
-              className={`relative z-10 flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${!isDmMode ? 'text-main' : 'text-muted hover:text-main'}`}
+          className={`relative z-10 flex flex-1 items-center justify-center gap-1.5 px-4 py-2 rounded-full text-[15px] font-semibold transition-colors duration-200 ${!isDmMode ? 'text-white' : 'text-muted hover:text-main'}`}
             >
-              <Hash className="w-4 h-4" /> Server
+              <Hash className="w-4 h-4 shrink-0 -mx-1" />
+              <span>Server</span>
             </button>
             
             <button
@@ -167,9 +168,10 @@ export function ChatArea({
                 }
                 setShowVoiceStage(false);
               }}
-              className={`relative z-10 flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${isDmMode ? 'text-main' : 'text-muted hover:text-main'}`}
+          className={`relative z-10 flex flex-1 items-center justify-center gap-1.5 px-4 py-2 rounded-full text-[15px] font-semibold transition-colors duration-200 ${isDmMode ? 'text-white' : 'text-muted hover:text-main'}`}
             >
-              <MessageSquare className="w-4 h-4" /> DMs
+              <MessageSquare className="w-4 h-4 shrink-0 -mx-1" />
+              <span>DMs</span>
             </button>
           </div>
 
@@ -213,7 +215,7 @@ export function ChatArea({
         ) && (
           <button 
             onClick={onJoinDMVoice}
-            className={`p-2 rounded-lg active:scale-95 transition-all ${activeVoiceChannel === roomName ? 'text-red-400  hover:text-red-500' : 'text-muted hover:text-main '}`}
+            className={`p-2 rounded-lg active:scale-95 transition-all pointer-events-auto ${activeVoiceChannel === roomName ? 'text-red-400  hover:text-red-500' : 'text-muted hover:text-main '}`}
             title={activeVoiceChannel === roomName ? "Disconnect Call" : "Start Voice Call"}
           >
             {activeVoiceChannel === roomName ? <PhoneOff className="w-6 h-6" /> : <Phone className="w-6 h-6" />}
@@ -284,7 +286,7 @@ export function ChatArea({
                     const target = e.currentTarget;
                     isAtBottomRef.current = target.scrollHeight - target.scrollTop - target.clientHeight < 50;
                   }}
-                  className="premium-scrollbar flex-1 overflow-y-auto px-6 pb-24 pt-2 flex flex-col"
+                  className="premium-scrollbar flex-1 overflow-y-auto px-6 pb-24 pt-24 flex flex-col"
                 >
                   <div className="mt-auto flex flex-col space-y-6">
                   {hasMore && (
@@ -367,7 +369,7 @@ export function ChatArea({
                                 }}
                                 className="font-semibold text-[17px] text-main cursor-pointer hover:underline"
                               >{msgUsername}</span>
-                              <span className="text-xs text-muted flex-shrink-0">{time}</span>
+                              <span className="text-xs text-muted font-mono tabular-nums flex-shrink-0">{time}</span>
                             </div>
                             
                             {msg.content && (
