@@ -104,7 +104,7 @@ export function VoiceStage({
 
   if (tracks.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-[#000000]">
+      <div className="flex-1 flex items-center justify-center bg-app">
         <Loader2 className="w-8 h-8 animate-spin text-accent" />
       </div>
     );
@@ -113,10 +113,10 @@ export function VoiceStage({
   return (
     <>
       {/* NORMAL STAGE VIEW */}
-      <div className="flex-1 flex flex-col bg-[#000000] p-4 min-h-0 relative">
+      <div className="flex-1 flex flex-col bg-app p-4 min-h-0 relative">
         
         {/* Main Video Area */}
-        <div className="flex-1 flex items-center justify-center bg-[#050508] border border-subtle rounded-xl overflow-hidden relative shadow-lg group">
+        <div className="flex-1 flex items-center justify-center bg-transparent border border-white/5 rounded-xl overflow-hidden relative shadow-lg group">
           {screenShareTrack && isTrackReference(screenShareTrack) ? (
             <>
               <VideoTrack 

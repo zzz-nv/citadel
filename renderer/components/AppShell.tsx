@@ -94,12 +94,7 @@ export function AppShell({ user }: { user: any }) {
     return 'ring';
   });
 
-  const [accentColor, setAccentColor] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('citadel_accent') || '#4f8cff';
-    }
-    return '#4f8cff';
-  });
+  
 
   const [channels, setChannels] = useState<Channel[]>([]);
 
@@ -276,10 +271,7 @@ export function AppShell({ user }: { user: any }) {
     };
   }, [userContextMenu]);
 
-  useEffect(() => {
-    document.documentElement.style.setProperty('--accent', accentColor);
-    localStorage.setItem('citadel_accent', accentColor);
-  }, [accentColor]);
+
 
   useEffect(() => {
     localStorage.setItem('citadel_voice_animation', voiceAnimation);
@@ -1099,10 +1091,10 @@ export function AppShell({ user }: { user: any }) {
       userVolumes={userVolumes}
       globalUsers={globalUsers}
     >
-      <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative p-2 gap-2">
+      <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative p-4 gap-4">
         
         {/* LEFT SIDEBAR */}
-        <aside className="w-[340px] bg-[#121217] rounded-2xl border border-white/5 shadow-lg flex flex-col flex-shrink-0 overflow-hidden">
+        <aside className="w-[340px] bg-sidebar rounded-2xl flex flex-col flex-shrink-0 overflow-hidden">
           <div className="h-20 flex items-center px-6 border-b border-subtle flex-shrink-0">
             <img
               src="/images/logo.png"
@@ -1270,7 +1262,7 @@ export function AppShell({ user }: { user: any }) {
             </div>
           )}
 
-          <div className="h-[72px] bg-white/5 flex items-center px-4 justify-between rounded-2xl border border-white/5 shadow-lg m-3 flex-shrink-0">
+          <div className="h-[72px] bg-input flex items-center px-4 justify-between rounded-2xl border border-subtle m-3 flex-shrink-0">
             <div className="flex items-center space-x-3 min-w-0 pr-2">
               <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center text-base font-bold text-white flex-shrink-0 overflow-hidden">
                 {currentProfile?.avatar_url ? (
@@ -1388,7 +1380,7 @@ export function AppShell({ user }: { user: any }) {
         </div>
 
         {/* RIGHT SIDEBAR: MEMBERS */}
-        <aside className="w-72 bg-[#121217] rounded-2xl border border-white/5 shadow-lg flex flex-col flex-shrink-0 overflow-hidden">
+        <aside className="w-72 bg-sidebar rounded-2xl flex flex-col flex-shrink-0 overflow-hidden">
           <div className="h-20 flex items-center px-6 border-b border-subtle font-bold text-sm uppercase tracking-wider text-muted flex-shrink-0">
             Members — {globalUsers.length}
           </div>
@@ -1491,7 +1483,7 @@ export function AppShell({ user }: { user: any }) {
           <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm animate-in fade-in-0 duration-100">
             <div className="bg-sidebar w-[950px] h-[650px] rounded-xl border border-subtle shadow-2xl flex overflow-hidden animate-in fade-in-0 duration-100">
               
-              <div className="w-72 bg-app flex flex-col border-r border-subtle flex-shrink-0 pt-10 pb-4 px-4">
+              <div className="w-72 bg-input flex flex-col border-r border-subtle flex-shrink-0 pt-10 pb-4 px-4">
                 
                 <div className="relative flex items-center mb-8 px-2">
                   <Search className="w-5 h-5 text-muted absolute left-2" />
@@ -1640,30 +1632,7 @@ export function AppShell({ user }: { user: any }) {
                           )}
                         </div>
 
-                        <div>
-                          <h4 className="text-lg font-medium text-main mb-4">Accent Color</h4>
-                          <div className="flex gap-4">
-                            {[
-                              { name: 'Blue', value: '#4f8cff' },
-                              { name: 'Purple', value: '#9b5de5' },
-                              { name: 'Red', value: '#ef4444' },
-                              { name: 'Green', value: '#22c55e' },
-                              { name: 'Orange', value: '#f97316' },
-                            ].map((color) => (
-                              <button
-                                key={color.name}
-                                onClick={() => setAccentColor(color.value)}
-                                className={`w-12 h-12 rounded-full cursor-pointer flex items-center justify-center border-2 ${accentColor === color.value ? 'border-main' : 'border-transparent'}`}
-                                style={{ backgroundColor: color.value }}
-                                title={color.name}
-                              >
-                                {accentColor === color.value && (
-                                  <div className="w-2.5 h-2.5 rounded-full bg-white shadow-sm" />
-                                )}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                
 
                         <div>
                           <h4 className="text-lg font-medium text-main mb-4">Speaking indicator animation</h4>

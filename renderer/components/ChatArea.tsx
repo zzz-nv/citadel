@@ -132,18 +132,18 @@ export function ChatArea({
     }
 
     const { data: { publicUrl } } = supabase.storage.from('chat-attachments').getPublicUrl(filePath);
-    setPendingImageUrl(publicUrl);
+    setPendingImageUrl(publicUrl)
     setIsUploadingImage(false);
   };
 
   return (
-          <section className="flex-1 bg-[#0c0c10] rounded-2xl border border-white/5 shadow-lg flex flex-col relative min-w-0 overflow-hidden">
-      <header className="h-20 flex items-center justify-between px-6 border-b border-subtle bg-app shadow-sm z-10 flex-shrink-0">
+      <section className="flex-1 flex flex-col relative min-w-0">
+      <header className="h-20 flex items-center justify-between px-6 z-10 flex-shrink-0">
         <div className="flex items-center min-w-0">
           
-          <div className="flex items-center bg-sidebar border border-subtle rounded-full p-1 relative shadow-sm mr-6 flex-shrink-0">
+          <div className="flex items-center bg-input border border-subtle rounded-full p-1 relative shadow-sm mr-6 flex-shrink-0">
             <div 
-              className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-input rounded-full transition-transform duration-200 ease-out`}
+              className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-white/10 rounded-full transition-transform duration-200 ease-out`}
               style={{ transform: isDmMode ? 'translateX(100%)' : 'translateX(0)' }}
             />
             
@@ -393,7 +393,7 @@ export function ChatArea({
                 </div>
                 
               )}
-                <div className="absolute bottom-0 left-0 right-0 p-4 pt-6 flex-shrink-0 bg-gradient-to-t from-[#0c0c10] via-[#0c0c10] to-transparent z-10">
+              <div className="absolute bottom-0 left-0 right-0 p-4 pt-0 flex-shrink-0 z-10">
                 {pendingImageUrl && (
                   <div className="mb-3 relative inline-block">
                     <img src={pendingImageUrl} alt="Preview" className="h-24 rounded-lg border border-subtle object-contain" />
@@ -406,7 +406,7 @@ export function ChatArea({
                   </div>
                 )}
 
-                <div className="w-full bg-[#1a1a21] flex items-center px-4 py-3 rounded-lg border border-white/5">
+                <div className="w-full bg-input flex items-center px-4 py-3 rounded-2xl border border-subtle">
                   <button 
                     onClick={() => fileInputRef.current?.click()} 
                     disabled={isUploadingImage}
