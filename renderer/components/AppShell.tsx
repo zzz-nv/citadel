@@ -997,10 +997,18 @@ export function AppShell({ user }: { user: any }) {
 
   const isActive = (type: string, name: string) => activeView.type === type && activeView.name === name;
 
-  const handleLogout = async () => {
-    localStorage.removeItem('citadel_active_voice');
-    await supabase.auth.signOut();
-    router.push("/login");
+  const handleLogout = () => {
+    setConfirmAction({
+      title: "Log Out",
+      desc: "Are you sure you want to log out of Citadel?",
+      confirmText: "Log Out",
+      isDanger: true,
+      onConfirm: async () => {
+        localStorage.removeItem('citadel_active_voice');
+        await supabase.auth.signOut();
+        router.push("/login");
+      }
+    });
   };
 
     return (
@@ -2045,9 +2053,9 @@ export function AppShell({ user }: { user: any }) {
 
 
         {confirmAction && (
-          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center backdrop-blur-sm animate-in fade-in-0 duration-100">
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center animate-in fade-in-0 duration-100">
             <div className="bg-sidebar w-[400px] rounded-xl border border-subtle shadow-2xl p-6">
-              <div className="flex items-center text-red-400 mb-4">
+              <div className={`flex items-center mb-4 ${confirmAction.isDanger !== false ? 'text-red-400' : 'text-accent'}`}>
                 <AlertTriangle className="w-6 h-6 mr-3" />
                 <h2 className="text-xl font-bold text-main">{confirmAction.title}</h2>
               </div>
