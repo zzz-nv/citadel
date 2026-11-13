@@ -15,7 +15,7 @@ if (isProd) {
 }
 
 // Fix for Windows 11 silent GPU crashes.
-app.disableHardwareAcceleration()
+//app.disableHardwareAcceleration()//
 
 // Allow UI sounds to play before the user interacts with the window.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
