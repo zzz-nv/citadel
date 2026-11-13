@@ -138,7 +138,7 @@ export function ChatArea({
 
   return (
       <section className="flex-1 flex flex-col relative min-w-0">
-        <header className="absolute top-0 left-0 right-0 h-20 flex items-center justify-between px-6 z-20 pointer-events-none">
+        <header className="absolute top-0 left-0 right-0 h-20 flex items-center justify-between px-6 z-30 pointer-events-none">
         <div className="flex items-center min-w-0">
           
           <div className="grid grid-cols-2 bg-input border border-subtle rounded-full p-1 relative shadow-sm mr-6 flex-shrink-0 pointer-events-auto">
