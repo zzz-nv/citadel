@@ -1124,7 +1124,7 @@ export function AppShell({ user }: { user: any }) {
                         e.preventDefault();
                         setChannelMenu({ channel, x: e.clientX, y: e.clientY });
                       }}
-                      className={`flex items-center px-4 py-3.5 rounded-lg cursor-pointer text-lg ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main transition-colors duration-75'}`}
+                                            className={`flex items-center px-4 py-3.5 rounded-lg cursor-pointer text-lg ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main transition-colors duration-75'}`}
                     >
                       <Hash className="w-6 h-6 mr-4 text-muted flex-shrink-0" />
                       <span className="truncate flex-1">{channel.name}</span>
@@ -1155,7 +1155,7 @@ export function AppShell({ user }: { user: any }) {
                           e.preventDefault();
                           setChannelMenu({ channel, x: e.clientX, y: e.clientY });
                         }}
-                        className={`flex items-center px-4 py-3.5 rounded-lg text-lg cursor-pointer ${isCurrentRoom ? 'text-green-400 bg-hover' : 'text-muted hover:bg-hover hover:text-main transition-colors duration-75'}`}
+                        className={`flex items-center px-4 py-3.5 rounded-full text-lg cursor-pointer transition-colors duration-75 ${isCurrentRoom ? 'text-green-400 bg-green-500/10' : 'text-muted hover:bg-hover hover:text-main'}`}
                       >
                         <Volume2 className="w-6 h-6 mr-4 flex-shrink-0" />
                         <span className="truncate flex-1">{channel.name}</span>
