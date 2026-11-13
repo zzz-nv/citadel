@@ -245,7 +245,7 @@ function SidebarUserRowUI({ u, avatarUrl, displayName, isSpeaking, voiceAnimatio
           <span
             onMouseEnter={(e) => onLiveEnter(u, e)}
             onMouseLeave={onLiveLeave}
-            className="bg-red-500 hover:bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded uppercase cursor-pointer transition-colors"
+            className="bg-red-500 hover:bg-red-600 text-white text-[10px] font-bold px-2 py-[3px] rounded-md tracking-wide uppercase cursor-pointer transition-colors"
           >
             Live
           </span>
