@@ -150,7 +150,7 @@ export default function Login() {
       </div>
 
       {/* RIGHT SIDE: Branding */}
-      <div className="hidden lg:flex w-1/2 bg-sidebar flex-col items-center justify-center border-l border-subtle relative overflow-hidden">
+      <div className="hidden md:flex w-1/2 bg-sidebar flex-col items-center justify-center relative overflow-hidden">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-accent/5 rounded-full blur-3xl" />
         
         <div className="relative z-10 flex flex-col items-center">
