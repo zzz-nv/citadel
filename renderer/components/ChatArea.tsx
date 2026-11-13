@@ -53,6 +53,7 @@ export function ChatArea({
   const [inputText, setInputText] = useState("");
   const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -381,7 +382,8 @@ export function ChatArea({
                                 <img 
                                   src={msg.attachment_url} 
                                   alt="Attachment" 
-                                  className="max-w-[450px] max-h-[350px] rounded-lg border border-subtle object-contain" 
+                                  className="max-w-[450px] max-h-[350px] rounded-lg border border-subtle object-contain cursor-pointer hover:opacity-90 transition-opacity" 
+                                  onClick={() => setLightboxImage(msg.attachment_url!)}
                                 />
                               </div>
                             )}
@@ -445,6 +447,21 @@ export function ChatArea({
             ) : activeVoiceChannel ? (
               <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} isMuted={isMuted} isDeafened={isDeafened} userVolumes={userVolumes} />
             ) : null}
+          </div>
+        )}
+
+        {/* LIGHTBOX OVERLAY */}
+        {lightboxImage && (
+          <div 
+            className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center p-8 animate-in fade-in duration-200"
+            onClick={() => setLightboxImage(null)}
+          >
+            <img 
+              src={lightboxImage} 
+              alt="Enlarged attachment" 
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-full object-contain rounded-lg shadow-2xl animate-in zoom-in-95 duration-200 cursor-default"
+            />
           </div>
         )}
       </div>
