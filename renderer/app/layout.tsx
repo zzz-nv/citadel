@@ -13,9 +13,8 @@ const fontSans = FontSans({
 })
 
 export const metadata: Metadata = {
-  title: 'Nextron Boilerplate',
-  description:
-    'Nextron ( Next.Js + Electron ) project boilerplate in TypeScript, with TailwindCSS + Shadcn/ui, web and desktop crossbuild'
+  title: 'Citadel',
+  description: 'A private, self-hosted chat and voice application for small groups.'
 }
 
 export default function RootLayout({
@@ -29,7 +28,7 @@ export default function RootLayout({
       suppressHydrationWarning>
       <body
         className={cn(
-          'bg-background min-h-screen font-sans antialiased',
+          'bg-app min-h-screen font-sans antialiased',
           fontSans.variable
         )}>
         <ThemeProvider

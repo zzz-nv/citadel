@@ -20,6 +20,11 @@ module.exports = {
       }
     },
     extend: {
+      fontFamily: {
+        sans: ['var(--font-sans)', ...fontFamily.sans],
+        brand: ['var(--font-sans)', ...fontFamily.sans],
+        mono: [...fontFamily.mono],
+      },
       colors: {
         app: 'var(--bg-app)',
         sidebar: 'var(--bg-sidebar)',

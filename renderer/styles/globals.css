@@ -1,18 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Syncopate:wght@400;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-.font-splash {
-  font-family: 'Syncopate', sans-serif;
-}
 
 @layer base {
     :root {
     --bg-app: #0c0c10;         /* The dark canvas */
     --bg-sidebar: #16161a;     /* Layer 2: structural sidebars */
-    --bg-input: #1a1a21;       /* Layer 3: floating islands */
+    --bg-input: #24242c;       /* Layer 3: floating islands */
     --bg-hover: rgba(255, 255, 255, 0.04); 
     --text-main: #f4f4f5;      
     --text-muted: #a1a1aa;     
