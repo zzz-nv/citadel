@@ -925,6 +925,10 @@ export function AppShell({ user }: { user: any }) {
       setShowVoiceStage(true);
       return;
     }
+    // Prevent switching while the current connection is still establishing
+    if (activeVoiceChannel && connectionState !== ConnectionState.Connected) {
+      return;
+    }
     if (activeVoiceChannel) {
       setConfirmAction({
         title: "Switch Voice Channel",
@@ -947,6 +951,9 @@ export function AppShell({ user }: { user: any }) {
       setActiveVoiceChannel(null);
       setShowVoiceStage(false);
     } else if (activeVoiceChannel) {
+      // Prevent switching while the current connection is still establishing
+      if (connectionState !== ConnectionState.Connected) return;
+
       setConfirmAction({
         title: "Switch to Private Call",
         desc: `Are you sure you want to disconnect from "${getFriendlyRoomName(activeVoiceChannel)}" and start a call with "${getFriendlyRoomName(roomName)}"?`,
@@ -1163,18 +1170,27 @@ export function AppShell({ user }: { user: any }) {
                 </button>
               </div>
               <ul className="space-y-0.5">
-                {channels.filter(c => c.type === 'voice').map(channel => {
+              {channels.filter(c => c.type === 'voice').map(channel => {
                   const isCurrentRoom = activeVoiceChannel === channel.name;
+                  const isConnecting = !!activeVoiceChannel && connectionState !== ConnectionState.Connected;
+                  const isDisabled = isConnecting && !isCurrentRoom;
+
                   return (
                     <li key={channel.id} className="min-w-0">
                       <div
                         onClick={() => handleVoiceChannelClick(channel.name)}
                         onContextMenu={(e) => {
-                          if (isCurrentRoom) return;
+                          if (isCurrentRoom || isDisabled) return;
                           e.preventDefault();
                           setChannelMenu({ channel, x: e.clientX, y: e.clientY });
                         }}
-                        className={`flex items-center px-4 py-3.5 text-lg cursor-pointer transition-colors duration-75 ${isCurrentRoom ? 'rounded-full text-green-400 bg-green-500/10' : 'rounded-lg text-muted hover:bg-hover hover:text-main'}`}
+                        className={`flex items-center px-4 py-3.5 rounded-full text-lg cursor-pointer transition-colors duration-75 ${
+                          isCurrentRoom 
+                            ? 'text-green-400 bg-green-500/10' 
+                            : isDisabled
+                              ? 'text-muted opacity-50 cursor-not-allowed'
+                              : 'text-muted hover:bg-hover hover:text-main'
+                        }`}
                       >
                         <Volume2 className="w-6 h-6 mr-4 flex-shrink-0" />
                         <span className="truncate flex-1">{channel.name}</span>
