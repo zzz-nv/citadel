@@ -429,11 +429,17 @@ export function AppShell({ user }: { user: any }) {
     if (isAppReady) return;
 
     let cancelled = false;
+    
+    let minTimer: NodeJS.Timeout;
+    let maxTimer: NodeJS.Timeout;
+
     // Min display time // 1.5s
-    const minimumDisplay = new Promise<void>(resolve => setTimeout(resolve, 1500));
+    const minimumDisplay = new Promise<void>(resolve => {
+      minTimer = setTimeout(resolve, 1500);
+    });
     // Max display time // 10.0s
     const hardTimeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("timeout")), 10000)
+      maxTimer = setTimeout(() => reject(new Error("timeout")), 10000)
     );
 
     // Waits for bootstrap + prefetch + the minimum display.
@@ -462,7 +468,12 @@ export function AppShell({ user }: { user: any }) {
         if (bootStatusRef.current === 'ready') { setIsAppReady(true); return; }
         setBootError(true);
       });
-    // bootDeferred changes on retry, which re-arms the timers for the new attempt.
+    // bootDeferred changes on retry, which re arms the timers for the new attempt.
+    return () => {
+      cancelled = true;
+      clearTimeout(minTimer);
+      clearTimeout(maxTimer);
+    };
   }, [isAppReady, bootDeferred]);
 
   // Room prefetching now happens inside the bootstrap effect, from the arrays
