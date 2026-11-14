@@ -350,11 +350,9 @@ function MicInitializer({ isMuted }: { isMuted: boolean }) {
       return;
     }
 
-    if (
-      connectionState === ConnectionState.Disconnected ||
-      connectionState === ConnectionState.Reconnecting ||
-      connectionState === ConnectionState.SignalReconnecting
-    ) {
+    // Only stop the mic on a full disconnect. 
+    // If we stop it on Reconnecting, LiveKit won't rebuild the track when it reconnects.
+    if (connectionState === ConnectionState.Disconnected) {
       stopMic();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
