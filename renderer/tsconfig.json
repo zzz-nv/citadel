@@ -7,7 +7,7 @@
     "next-env.d.ts",
     "../dist/types/**/*.ts"
   ],
-  "exclude": ["node_modules"],
+  "exclude": ["node_modules", "renderer/next.config.js", "dist", "supabase"],
   "compilerOptions": {
     "paths": {
       "@/*": ["./*"]

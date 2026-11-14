@@ -32,3 +32,5 @@ project-context.txt
 # Electron test profiles
 temp-user-*
 
+supabase/.temp/
+
