@@ -150,9 +150,14 @@ export function useRoomMessages(roomId: string, user: any) {
 
       if (!ignore && !error && data) {
         const reversed = [...data].reverse(); 
-        // Route through the mutator so subscribers (and this hook) agree.
-        mutateRoomCache(roomId, () => reversed);
-        setMessages(reversed);
+        
+        // A1 FIX: Only overwrite the cache if it's empty. 
+        // If it already has messages, we keep what we have so React 19 <Activity> 
+        // doesn't wipe new messages or reset the scroll position.
+        if (!messageCache[roomId] || messageCache[roomId].length === 0) {
+          mutateRoomCache(roomId, () => reversed);
+          setMessages(reversed);
+        }
         
         setPaginationState({ roomId, hasMore: data.length === 50 });
       }
