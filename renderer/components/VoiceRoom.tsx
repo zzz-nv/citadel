@@ -92,9 +92,12 @@ export function VoiceRoom({
         token={token || ""}
         serverUrl={serverUrl}
         connect={!!token}
-        audio={true} // Pre warm the mic hardware on join
+        audio={!isMuted} // Only pre warm if joining unmuted
         video={false}
         options={{
+          publishDefaults: {
+            stopMicTrackOnMute: true, // Physically release the OS mic hardware when muted
+          },
           audioCaptureDefaults: {
             autoGainControl: true,
             noiseSuppression: true,
@@ -343,9 +346,10 @@ function MicInitializer({ isMuted }: { isMuted: boolean }) {
 
   useEffect(() => {
     if (connectionState === ConnectionState.Connected && localParticipant) {
-      // If the user joined muted, immediately mute the pre warmed track
-      if (isMuted && localParticipant.isMicrophoneEnabled) {
-        localParticipant.setMicrophoneEnabled(false).catch(console.error);
+      // If LiveKit's state disagrees with our UI state, force them to match.
+      // (isMicrophoneEnabled === isMuted means they are out of sync)
+      if (localParticipant.isMicrophoneEnabled === isMuted) {
+        localParticipant.setMicrophoneEnabled(!isMuted).catch(console.error);
       }
       return;
     }
