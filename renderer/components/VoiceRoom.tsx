@@ -92,12 +92,9 @@ export function VoiceRoom({
         token={token || ""}
         serverUrl={serverUrl}
         connect={!!token}
-        audio={!isMuted} // Only pre warm if joining unmuted
+        audio={!isMuted} // Only pre warm the mic if joining unmuted
         video={false}
         options={{
-          publishDefaults: {
-            stopMicTrackOnMute: true, // Physically release the OS mic hardware when muted
-          },
           audioCaptureDefaults: {
             autoGainControl: true,
             noiseSuppression: true,
