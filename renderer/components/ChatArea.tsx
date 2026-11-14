@@ -382,8 +382,14 @@ export function ChatArea({
                                 <img 
                                   src={msg.attachment_url} 
                                   alt="Attachment" 
-                                  className="max-w-[450px] max-h-[350px] rounded-lg border border-subtle object-contain cursor-pointer hover:opacity-90 transition-opacity" 
+                                  className="max-w-full md:max-w-[450px] max-h-[350px] rounded-lg border border-subtle object-contain cursor-pointer hover:opacity-90 transition-opacity bg-hover/50" 
                                   onClick={() => setLightboxImage(msg.attachment_url!)}
+                                  onLoad={() => {
+                                    // If the user was already at the bottom, re scroll to bottom when the image expands
+                                    if (isAtBottomRef.current) {
+                                      messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+                                    }
+                                  }}
                                 />
                               </div>
                             )}
