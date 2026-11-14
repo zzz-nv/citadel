@@ -268,12 +268,14 @@ function ConnectionObserver({
   roomName: string;
 }) {
   const state = useConnectionState();
+  const room = useRoomContext();
   const onRoomRef = useRef(onEffectiveRoomChange);
   onRoomRef.current = onEffectiveRoomChange;
 
-  // THE AUTHORITY. This is derived directly from LiveKit hooks on every render
-  // and published to presence. It is the only thing that decides "in voice".
-  const effectiveRoom = state === ConnectionState.Connected ? roomName : null;
+  // Only report the room if LiveKit is actually connected AND the room context
+  // matches the requested roomName. This prevents the instant teleport on click.
+  const isActuallyInRoom = room && room.name === roomName;
+  const effectiveRoom = (state === ConnectionState.Connected && isActuallyInRoom) ? roomName : null;
   useEffect(() => {
     onRoomRef.current(effectiveRoom);
   }, [effectiveRoom]);
