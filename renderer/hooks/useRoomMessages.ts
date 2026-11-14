@@ -73,6 +73,42 @@ export function appendRoomMessage(roomId: string, message: any) {
   mutateRoomCache(roomId, prev => [...prev, message]);
 }
 
+
+
+
+
+
+const PAGE_SIZE = 50;
+
+const msgKey = (m: any) => m.client_id || m.id;
+const msgTime = (m: any) => new Date(m.created_at).getTime();
+
+// Merge a freshly fetched newest page into the cache without losing optimistic
+// sends, realtime inserts or older paginated pages. Fetched rows win on a key
+// match because they carry the real id and the joined profile.
+function mergeFetched(cached: any[], fetched: any[]): any[] {
+  let base = cached;
+
+  // Full page with zero overlap and an older cache means we missed messages in
+  // between. Drop the stale older part so the list has no hole; newer cached
+  // rows (realtime, optimistic) are kept.
+  if (fetched.length === PAGE_SIZE && cached.length > 0) {
+    const fetchedKeys = new Set(fetched.map(msgKey));
+    if (!cached.some((m) => fetchedKeys.has(msgKey(m)))) {
+      const oldestFetched = msgTime(fetched[0]);
+      base = cached.filter((m) => msgTime(m) >= oldestFetched);
+    }
+  }
+
+  const byKey = new Map<string, any>();
+  for (const m of base) byKey.set(msgKey(m), m);
+  for (const m of fetched) byKey.set(msgKey(m), m);
+  return [...byKey.values()].sort((a, b) => msgTime(a) - msgTime(b));
+}
+
+
+
+
 export function useRoomMessages(roomId: string, user: any) {
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -140,26 +176,20 @@ export function useRoomMessages(roomId: string, user: any) {
     });
 
     // 2. Fetch newest 50 messages
-    const fetchMessages = async () => {
+      const fetchMessages = async () => {
       const { data, error } = await supabase
         .from('messages')
         .select('*, profiles(username, display_name, avatar_color, avatar_url)')
         .eq('room_id', roomId)
-        .order('created_at', { ascending: false }) 
-        .limit(50); 
+        .order('created_at', { ascending: false })
+        .limit(PAGE_SIZE);
 
       if (!ignore && !error && data) {
-        const reversed = [...data].reverse(); 
-        
-        // A1 FIX: Only overwrite the cache if it's empty. 
-        // If it already has messages, we keep what we have so React 19 <Activity> 
-        // doesn't wipe new messages or reset the scroll position.
-        if (!messageCache[roomId] || messageCache[roomId].length === 0) {
-          mutateRoomCache(roomId, () => reversed);
-          setMessages(reversed);
-        }
-        
-        setPaginationState({ roomId, hasMore: data.length === 50 });
+        const next = mutateRoomCache(roomId, (prev) =>
+          mergeFetched(prev, [...data].reverse())
+        );
+        setMessages(next);
+        setPaginationState({ roomId, hasMore: data.length === PAGE_SIZE });
       }
       if (!ignore) setLoading(false);
     };

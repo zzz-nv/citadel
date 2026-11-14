@@ -294,9 +294,15 @@ export function AppShell({ user }: { user: any }) {
   // 'pending' until bootstrap settles. Read by the splash timeout handler,
   // which needs a ref because its closure would otherwise hold stale state.
   const bootStatusRef = useRef<'pending' | 'ready' | 'failed'>('pending');
+  
   // Bootstrap reads connectivity through a ref, so the effect does not have to
   // re-run on every online/offline flip. Reboots are driven by `epoch` below,
   // which fires only after a probe confirms the network is actually back.
+
+  // True once the hard timeout has raised bootError while bootstrap was still
+  // running, so a late success knows it must lift the splash itself.
+  const splashTimedOutRef = useRef(false);
+
   const isOnlineRef = useRef(isOnline);
   isOnlineRef.current = isOnline;
 
@@ -304,6 +310,7 @@ export function AppShell({ user }: { user: any }) {
   // Used by the Retry button and by automatic recovery after reconnect.
   const reboot = useCallback(() => {
     bootStatusRef.current = 'pending';
+    splashTimedOutRef.current = false;
     setBootLoaded(false);
     setBootError(false);
     setIsAppReady(false);
@@ -394,6 +401,13 @@ export function AppShell({ user }: { user: any }) {
       setBootLoaded(true);
       bootStatusRef.current = 'ready';
 
+      // Late success after the hard timeout: clear the error and lift the splash.
+      setBootError(false);
+      if (splashTimedOutRef.current && isOnlineRef.current) {
+        splashTimedOutRef.current = false;
+        setIsAppReady(true);
+      }
+
       // Prefetch here, not in a separate effect. A separate effect would have
       // to wait for setChannels to re-render before it could see the channel
       // list, which let the splash lift before any cache was warmed. Using the
@@ -427,6 +441,7 @@ export function AppShell({ user }: { user: any }) {
   // request can never hold the splash forever.
   useEffect(() => {
     if (isAppReady) return;
+    splashTimedOutRef.current = false;
 
     let cancelled = false;
     
@@ -466,6 +481,7 @@ export function AppShell({ user }: { user: any }) {
         // safe to enter with a partially warm cache; otherwise there is
         // nothing to render and the retry screen is the only correct outcome.
         if (bootStatusRef.current === 'ready') { setIsAppReady(true); return; }
+        splashTimedOutRef.current = true;
         setBootError(true);
       });
     // bootDeferred changes on retry, which re arms the timers for the new attempt.
@@ -729,8 +745,16 @@ export function AppShell({ user }: { user: any }) {
 
   const handleCreateChannel = async () => {
     if (!newChannelName.trim() || isCreating) return;
+    
+    const sanitizedName = newChannelName.trim().toLowerCase().replace(/\s+/g, '-');
+    
+    // ':' is reserved for private room ids (dm:<id>:<id>).
+    if (sanitizedName.includes(':')) {
+      alert('Channel names cannot contain ":".');
+      return;
+    }
+    
     setIsCreating(true);
-    const sanitizedName = newChannelName.toLowerCase().replace(/\s+/g, '-');
     const { data, error } = await supabase.from('channels').insert([
       { name: sanitizedName, type: newChannelType }
     ]).select();
@@ -805,41 +829,24 @@ export function AppShell({ user }: { user: any }) {
     });
   };
 
-  const handleMuteToggle = () => {
+    const handleMuteToggle = () => {
     const newMuted = !isMuted;
-    
-    if (newMuted) playSound(SOUNDS.MUTE);
-    else playSound(SOUNDS.UNMUTE);
-
+    playSound(newMuted ? SOUNDS.MUTE : SOUNDS.UNMUTE);
     setIsMuted(newMuted);
-    localStorage.setItem('citadel_muted', String(newMuted)); 
+    localStorage.setItem('citadel_muted', String(newMuted));
     if (isDeafened) setIsDeafened(false);
-    
-    // Only talk to LiveKit if we are actually connected
-    if (localParticipantRef.current && connectionState === ConnectionState.Connected) {
-      localParticipantRef.current.setMicrophoneEnabled(!newMuted).catch(console.error);
-    }
   };
 
-   const handleDeafenToggle = () => {
+  const handleDeafenToggle = () => {
     const newDeafened = !isDeafened;
-    
-    if (newDeafened) playSound(SOUNDS.UNMUTE);
-    else playSound(SOUNDS.MUTE);
-
+    playSound(newDeafened ? SOUNDS.UNMUTE : SOUNDS.MUTE);
     if (newDeafened) {
       setMuteStateBeforeDeafen(isMuted);
       setIsMuted(true);
       setIsDeafened(true);
-      if (localParticipantRef.current && connectionState === ConnectionState.Connected) {
-        localParticipantRef.current.setMicrophoneEnabled(false).catch(console.error);
-      }
     } else {
       setIsMuted(muteStateBeforeDeafen);
       setIsDeafened(false);
-      if (localParticipantRef.current && connectionState === ConnectionState.Connected) {
-        localParticipantRef.current.setMicrophoneEnabled(!muteStateBeforeDeafen).catch(console.error);
-      }
     }
   };
 

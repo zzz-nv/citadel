@@ -15,6 +15,7 @@ import "@livekit/components-styles";
 import { supabase } from "@/lib/supabase";
 
 import { SOUNDS } from "@/lib/sounds";
+const MAX_KRISP_RETRIES = 5;
 
 export function VoiceRoom({
   roomName,
@@ -92,8 +93,8 @@ export function VoiceRoom({
         token={token || ""}
         serverUrl={serverUrl}
         connect={!!token}
-        audio={!isMuted} // Only pre warm the mic if joining unmuted
-        video={false}
+        audio={false} // Only pre warm the mic if joining unmuted
+        video={false} // MicInitializer is the single owner of mic state
         options={{
           audioCaptureDefaults: {
             autoGainControl: true,
@@ -149,85 +150,60 @@ function KrispController() {
     if (!room) return;
 
     let attachedTrack: LocalAudioTrack | null = null;
-    let attachedMediaTrack: MediaStreamTrack | null = null;
     let audioContext: AudioContext | null = null;
     let cancelled = false;
-    let retryTimeout: NodeJS.Timeout | null = null;
+    let attaching = false;
+    let rerun = false;
+    let retries = 0;
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
 
     const attach = async () => {
       if (cancelled) return;
-
-      //tiny delay to let the AudioContext settle
-      await new Promise(resolve => setTimeout(resolve, 300));
-      // Unmount (or a newer attach) may have happened during the sleep. Bail
-      // out before creating an AudioContext that cleanup already ran for.
-      if (cancelled) return;
-
-      const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track as
-        | LocalAudioTrack
-        | undefined;
-
-      if (!track) return;
-      const mediaTrack = track.mediaStreamTrack;
-      if (track === attachedTrack && mediaTrack === attachedMediaTrack) return;
-
+      if (attaching) { rerun = true; return; } // coalesce overlapping triggers
+      attaching = true;
       try {
-        if (!audioContext || audioContext.state === "closed") {
-          audioContext = new AudioContext();
-        }
-        if (audioContext.state === "suspended") {
-          await audioContext.resume();
-        }
+        await new Promise((r) => setTimeout(r, 300)); // let the AudioContext settle
+        if (cancelled) return;
+
+        const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)
+          ?.track as LocalAudioTrack | undefined;
+        if (!track || track === attachedTrack) return;
+
+        if (!audioContext || audioContext.state === "closed") audioContext = new AudioContext();
+        if (audioContext.state === "suspended") await audioContext.resume();
         if (cancelled) return;
 
         await (track as any).setAudioContext(audioContext);
-        // setAudioContext is async; if we unmounted while awaiting it, close the
-        // context we just created instead of leaving it orphaned.
-        if (cancelled) {
-          if (audioContext && audioContext.state !== "closed") {
-            audioContext.close().catch(() => {});
-          }
-          audioContext = null;
-          return;
-        }
+        if (cancelled) return;
 
         const { KrispNoiseFilter } = await import("@livekit/krisp-noise-filter");
         if (cancelled) return;
 
-        const processor = KrispNoiseFilter();
-        await track.setProcessor(processor);
-
+        await track.setProcessor(KrispNoiseFilter());
         attachedTrack = track;
-        attachedMediaTrack = mediaTrack;
-        console.log("[krisp] processor attached to", track.sid);
+        retries = 0;
       } catch (err) {
-        console.error("[krisp] attach failed, retrying in 200ms", err);
-        if (!cancelled) {
-          if (retryTimeout) clearTimeout(retryTimeout);
-          retryTimeout = setTimeout(attach, 200);
+        console.error("[krisp] attach failed", err);
+        if (!cancelled && retries++ < MAX_KRISP_RETRIES) {
+          retryTimeout = setTimeout(attach, 1000);
         }
+      } finally {
+        attaching = false;
+        if (rerun && !cancelled) { rerun = false; void attach(); }
       }
     };
 
     room.on(RoomEvent.LocalTrackPublished, attach);
-    room.on(RoomEvent.TrackUnmuted, attach);
     room.on(RoomEvent.Connected, attach);
-
     attach();
 
     return () => {
       cancelled = true;
       if (retryTimeout) clearTimeout(retryTimeout);
       room.off(RoomEvent.LocalTrackPublished, attach);
-      room.off(RoomEvent.TrackUnmuted, attach);
       room.off(RoomEvent.Connected, attach);
-
-      if (attachedTrack) {
-        attachedTrack.stopProcessor().catch(() => {});
-      }
-      if (audioContext && audioContext.state !== "closed") {
-        audioContext.close().catch(() => {});
-      }
+      attachedTrack?.stopProcessor().catch(() => {});
+      if (audioContext && audioContext.state !== "closed") audioContext.close().catch(() => {});
     };
   }, [room]);
 
@@ -327,49 +303,40 @@ function VoiceEventObserver({ playSound }: { playSound: (sound: { name: string; 
 }
 
 
+function stopMic(p: LocalParticipant | undefined) {
+  if (!p) return;
+  p.setMicrophoneEnabled(false).catch(() => {});
+  p.audioTrackPublications.forEach((pub) => {
+    try {
+      pub.track?.stop();
+      pub.track?.mediaStreamTrack?.stop();
+    } catch {}
+  });
+}
+
+// Single owner of mic state. Applies !isMuted on every (re)connect and every
+// mute change; calls are chained so rapid toggles always end on the last value.
 function MicInitializer({ isMuted }: { isMuted: boolean }) {
   const connectionState = useConnectionState();
   const { localParticipant } = useLocalParticipant();
-
-  // Physically kill the capture track when the transport is not connected. The
-  // presence socket and the audio socket are independent, so a presence blip
-  // must never leave the mic publishing into a dead room.
-  const stopMic = () => {
-    const p = localParticipant as any;
-    if (!p) return;
-    p.setMicrophoneEnabled(false).catch(() => {});
-    p.audioTrackPublications?.forEach((pub: any) => {
-      try {
-        pub.track?.stop();
-        pub.track?.mediaStreamTrack?.stop();
-      } catch {}
-    });
-  };
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
-    if (connectionState === ConnectionState.Connected && localParticipant) {
-      // If LiveKit's state disagrees with our UI state, force them to match.
-      // (isMicrophoneEnabled === isMuted means they are out of sync)
-      if (localParticipant.isMicrophoneEnabled === isMuted) {
-        localParticipant.setMicrophoneEnabled(!isMuted).catch(console.error);
-      }
+    if (!localParticipant) return;
+
+    if (connectionState === ConnectionState.Connected) {
+      queueRef.current = queueRef.current
+        .then(() => localParticipant.setMicrophoneEnabled(!isMuted))
+        .catch(console.error);
       return;
     }
 
-    // Only stop the mic on a full disconnect. 
-    // If we stop it on Reconnecting, LiveKit won't rebuild the track when it reconnects.
-    if (connectionState === ConnectionState.Disconnected) {
-      stopMic();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Reconnecting / SignalReconnecting are transient: leave the track alone.
+    if (connectionState === ConnectionState.Disconnected) stopMic(localParticipant);
   }, [connectionState, localParticipant, isMuted]);
 
-  // Unmounting is the last chance to release the mic (route change, offline
-  // teardown). LiveKit may never emit Disconnected after the tree is gone.
-  useEffect(() => {
-    return () => stopMic();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localParticipant]);
+  // Last chance to release the mic on unmount (route change, offline teardown).
+  useEffect(() => () => stopMic(localParticipant), [localParticipant]);
 
   return null;
 }
