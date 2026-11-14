@@ -202,20 +202,21 @@ export function AppShell({ user }: { user: any }) {
     ? ConnectionState.Connected
     : ConnectionState.Disconnected;
 
-  // 1 Grab both the users list AND the broadcast function
-  const { users: globalUsers, broadcastVoiceState } = useGlobalPresence(
+    const { users: globalUsers, setVoiceState } = useGlobalPresence(
     isOnline ? user : null
   );
 
-  // 2 Broadcast the voice state to the server whenever it changes
+  // The hook decides what goes over track() vs broadcast(), and debounces
+  // LiveKit blips. immediate = deliberate hang-up, no grace period.
   useEffect(() => {
-    broadcastVoiceState({
+    setVoiceState({
       voiceChannel: liveVoiceRoom,
+      immediate: !activeVoiceChannel,
       isMuted,
       isDeafened,
       isScreenSharing,
     });
-  }, [liveVoiceRoom, isMuted, isDeafened, isScreenSharing, broadcastVoiceState]);
+  }, [liveVoiceRoom, activeVoiceChannel, isMuted, isDeafened, isScreenSharing, setVoiceState]);
 
   const username = user?.user_metadata?.username || "User";
 
