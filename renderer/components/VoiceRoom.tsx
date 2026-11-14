@@ -152,6 +152,7 @@ function KrispController() {
     if (!room) return;
 
     let attachedTrack: LocalAudioTrack | null = null;
+    let attachedMediaTrack: MediaStreamTrack | null = null;
     let audioContext: AudioContext | null = null;
     let cancelled = false;
     let retryTimeout: NodeJS.Timeout | null = null;
@@ -170,7 +171,8 @@ function KrispController() {
         | undefined;
 
       if (!track) return;
-      if (track === attachedTrack) return;
+      const mediaTrack = track.mediaStreamTrack;
+      if (track === attachedTrack && mediaTrack === attachedMediaTrack) return;
 
       try {
         if (!audioContext || audioContext.state === "closed") {
@@ -199,6 +201,7 @@ function KrispController() {
         await track.setProcessor(processor);
 
         attachedTrack = track;
+        attachedMediaTrack = mediaTrack;
         console.log("[krisp] processor attached to", track.sid);
       } catch (err) {
         console.error("[krisp] attach failed, retrying in 200ms", err);
@@ -210,6 +213,7 @@ function KrispController() {
     };
 
     room.on(RoomEvent.LocalTrackPublished, attach);
+    room.on(RoomEvent.TrackUnmuted, attach);
     room.on(RoomEvent.Connected, attach);
 
     attach();
@@ -218,6 +222,7 @@ function KrispController() {
       cancelled = true;
       if (retryTimeout) clearTimeout(retryTimeout);
       room.off(RoomEvent.LocalTrackPublished, attach);
+      room.off(RoomEvent.TrackUnmuted, attach);
       room.off(RoomEvent.Connected, attach);
 
       if (attachedTrack) {
