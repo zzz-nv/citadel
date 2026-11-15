@@ -32,6 +32,7 @@ import { useGlobalPresence } from "@/hooks/useGlobalPresence";
 import { useNetworkStatus } from "@/components/providers/network-provider";
 import { clearRoomCache, prefetchRoomMessages, clearAllRoomCaches, appendRoomMessage } from "@/hooks/useRoomMessages";
 
+import imageCompression from 'browser-image-compression';
 import { initAudio, preloadSound, playSound } from "@/lib/audio"
 import { SOUNDS } from "@/lib/sounds";
 import { KeybindRecorder } from "@/components/KeybindRecorder";
@@ -191,6 +192,7 @@ export function AppShell({ user }: { user: any }) {
 
   const [settingsDisplayName, setSettingsDisplayName] = useState("");
   const [settingsAvatarUrl, setSettingsAvatarUrl] = useState<string | null>(null);
+  const [settingsAvatarColor, setSettingsAvatarColor] = useState("bg-accent");
   const [isUploading, setIsUploading] = useState(false);
 
   const [currentProfile, setCurrentProfile] = useState<any>(null);
@@ -388,6 +390,7 @@ export function AppShell({ user }: { user: any }) {
         // Pre-fill the settings
         setSettingsDisplayName(profileApi.data.display_name || "");
         setSettingsAvatarUrl(profileApi.data.avatar_url || null);
+        setSettingsAvatarColor(profileApi.data.avatar_color || "bg-accent");
       }
       if (usersApi?.data) setAllUsers(usersApi.data);
 
@@ -703,18 +706,63 @@ export function AppShell({ user }: { user: any }) {
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    
     setIsUploading(true);
-    const fileExt = file.name.split('.').pop();
-    const filePath = `${user.id}-${Math.random()}.${fileExt}`;
-    const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, file);
-    if (!uploadError) {
+    
+    try {
+      // 1. Compress the image using s-social logic
+      const compressedFile = await imageCompression(file, {
+        maxSizeMB: 0.3,
+        maxWidthOrHeight: 512,
+        useWebWorker: true,
+        fileType: 'image/jpeg',
+      });
+
+      // 2. Delete the old avatar if it exists to prevent storage bloat
+      if (settingsAvatarUrl) {
+        // Strip any query params like ?t=123 before extracting the path
+        const cleanUrl = settingsAvatarUrl.split('?')[0];
+        const oldPath = cleanUrl.split('/avatars/').pop();
+        
+        if (oldPath) {
+          const { error: deleteError } = await supabase.storage.from('avatars').remove([oldPath]);
+          if (deleteError) console.error("Failed to delete old avatar:", deleteError);
+        }
+      }
+
+      // 3. Upload the new compressed avatar with a cache-busting timestamp
+      const filePath = `${user.id}/avatar-${Date.now()}.jpg`;
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, compressedFile);
+      
+      if (uploadError) throw uploadError;
+
       const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
       setSettingsAvatarUrl(publicUrl);
-    } else {
-      console.error("Upload failed:", uploadError);
+      
+    } catch (error) {
+      console.error("Avatar upload failed:", error);
+      alert("Failed to upload avatar. Please try again.");
+    } finally {
+      setIsUploading(false);
     }
-    setIsUploading(false);
   };
+
+
+  const handleUpdateAvatarColor = async (color: string) => {
+    // 1. Update UI instantly
+    setSettingsAvatarColor(color);
+    setCurrentProfile((prev: any) => ({ ...prev, avatar_color: color }));
+
+    // 2. Save to database in the background
+    const { error } = await supabase.from('profiles')
+      .update({ avatar_color: color })
+      .eq('id', user.id);
+      
+    if (error) {
+      console.error("Failed to update avatar color:", error);
+    }
+  };
+
 
   const handleSaveProfile = async () => {
     const { error } = await supabase.from('profiles').update({
@@ -729,7 +777,7 @@ export function AppShell({ user }: { user: any }) {
     setCurrentProfile((prev: any) => ({
       ...prev,
       display_name: settingsDisplayName,
-      avatar_url: settingsAvatarUrl
+      avatar_url: settingsAvatarUrl,
     }));
     setIsSettingsOpen(false);
   };
@@ -1336,7 +1384,7 @@ export function AppShell({ user }: { user: any }) {
 
           <div className="h-[72px] bg-input flex items-center px-4 justify-between rounded-2xl border border-subtle m-3 flex-shrink-0">
             <div className="flex items-center space-x-3 min-w-0 pr-2">
-              <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center text-base font-bold text-white flex-shrink-0 overflow-hidden">
+              <div className={`w-10 h-10 rounded-full ${currentProfile?.avatar_color || 'bg-accent'} flex items-center justify-center text-base font-bold text-white flex-shrink-0 overflow-hidden`}>
                 {currentProfile?.avatar_url ? (
                   <img src={currentProfile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
@@ -1705,6 +1753,19 @@ export function AppShell({ user }: { user: any }) {
                         </div>
 
                 
+
+                        <div>
+                          <h4 className="text-lg font-medium text-main mb-4">Avatar Color</h4>
+                          <div className="flex gap-3">
+                            {['bg-accent', 'bg-red-500', 'bg-emerald-500', 'bg-amber-500', 'bg-violet-500', 'bg-rose-500'].map(color => (
+                              <button
+                                key={color}
+                                onClick={() => handleUpdateAvatarColor(color)}
+                                className={`w-10 h-10 rounded-full ${color} transition-all duration-100 ${settingsAvatarColor === color ? 'ring-2 ring-white ring-offset-2 ring-offset-sidebar scale-110' : 'hover:scale-105 opacity-80 hover:opacity-100'}`}
+                              />
+                            ))}
+                          </div>
+                        </div>
 
                         <div>
                           <h4 className="text-lg font-medium text-main mb-4">Speaking indicator animation</h4>
