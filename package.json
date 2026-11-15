@@ -51,7 +51,7 @@
     "dependencies": {
     "@livekit/components-react": "^2.9.25",
     "@livekit/components-styles": "^1.2.0",
-    "@livekit/krisp-noise-filter": "^0.4.5",
+    "@livekit/krisp-noise-filter": "^0.4.6",
     "@radix-ui/react-slot": "^1.1.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
