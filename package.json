@@ -36,7 +36,7 @@
     "next:start": "serve application_build -p 80",
     "next:test": "echo \"Error: no test specified\" && exit 1",
     "electron:dev": "nextron --electron-options=--no-sandbox",
-    "electron:dev:second": "electron . 8888 --user-data-dir=\"./temp-user-2\" --no-sandbox", 
+    "electron:dev:second": "electron . 8888 --user-data-dir=\"./temp-user-2\" --no-sandbox",
     "electron:postinstall": "electron-builder install-app-deps",
     "electron:build": "nextron build",
     "electron:build-current": "nextron build",
@@ -48,7 +48,7 @@
     "electron:build-mac-universal": "nextron build --mac --universal",
     "electron:test": "echo \"Error: no test specified\" && exit 1"
   },
-    "dependencies": {
+  "dependencies": {
     "@livekit/components-react": "^2.9.25",
     "@livekit/components-styles": "^1.2.0",
     "@livekit/krisp-noise-filter": "^0.4.5",
@@ -70,7 +70,7 @@
     "@types/node": "^22.5.4",
     "@types/react": "^19.2.0",
     "@typescript-eslint/eslint-plugin": "^8.72.2",
-    "@typescript-eslint/parser": "^8.72.0",
+    "@typescript-eslint/parser": "^8.72.2",
     "autoprefixer": "^10.6.2",
     "electron": "43.8.1",
     "electron-builder": "^25.0.5",
