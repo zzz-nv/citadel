@@ -80,7 +80,7 @@
     "eslint-plugin-import": "^2.30.0",
     "eslint-plugin-prettier": "^5.2.1",
     "eslint-plugin-tailwindcss": "^3.17.4",
-    "next": "^16.4.5",
+    "next": "^16.4.6",
     "nextron": "^9.1.0",
     "postcss": "^8.5.32",
     "prettier": "^3.3.3",
