@@ -4,7 +4,6 @@ import serve from 'electron-serve'
 import Store from 'electron-store'
 import { createWindow } from './helpers'
 
-const store = new Store()
 
 
 const isProd = process.env.NODE_ENV === 'production'
@@ -16,6 +15,9 @@ if (isProd) {
   const folderName = isSecondInstance ? 'temp-user-2' : 'temp-user-1'
   app.setPath('userData', path.join(process.cwd(), folderName))
 }
+
+// Initialize store after setting the userData path
+const store = new Store()
 
 /// Hardware Acceleration toggle
 if (store.get('disableHardwareAcceleration', false)) {
