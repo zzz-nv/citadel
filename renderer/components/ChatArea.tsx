@@ -7,6 +7,7 @@ import { VoiceStage } from "@/components/VoiceStage";
 import { PrivateStage } from "@/components/PrivateStage";
 import { useRoomMessages } from "@/hooks/useRoomMessages";
 import { supabase } from "@/lib/supabase";
+import imageCompression from 'browser-image-compression';
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
 
@@ -114,27 +115,39 @@ export function ChatArea({
     const file = e.target.files?.[0];
     if (!file) return;
     
-    if (file.size > 10 * 1024 * 1024) {
-      alert("Image must be smaller than 10MB");
+    // Only reject insanely huge files (over 25MB) that might crash the browser
+    if (file.size > 25 * 1024 * 1024) {
+      alert("Image must be smaller than 25MB");
       return;
     }
 
     setIsUploadingImage(true);
-    const fileExt = file.name.split('.').pop();
-    const filePath = `${user.id}-${Date.now()}.${fileExt}`;
-
-    const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(filePath, file);
     
-    if (uploadError) {
-      console.error("Upload failed:", uploadError);
-      alert("Failed to upload image");
-      setIsUploadingImage(false);
-      return;
-    }
+    try {
+      // Compress the image 
+      const compressedFile = await imageCompression(file, {
+        maxSizeMB: 0.5,
+        maxWidthOrHeight: 1920,
+        useWebWorker: true,
+        fileType: 'image/jpeg',
+      });
 
-    const { data: { publicUrl } } = supabase.storage.from('chat-attachments').getPublicUrl(filePath);
-    setPendingImageUrl(publicUrl)
-    setIsUploadingImage(false);
+     
+      const filePath = `${user.id}-${Date.now()}.jpg`;
+
+      const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(filePath, compressedFile);
+      
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage.from('chat-attachments').getPublicUrl(filePath);
+      setPendingImageUrl(publicUrl);
+      
+    } catch (error) {
+      console.error("Upload failed:", error);
+      alert("Failed to upload image");
+    } finally {
+      setIsUploadingImage(false);
+    }
   };
 
   return (
