@@ -34,3 +34,6 @@ temp-user-*
 
 supabase/.temp/
 
+local-temp/
+.electron-cache/
+

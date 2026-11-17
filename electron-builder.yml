@@ -10,6 +10,10 @@ files:
       - package.json
       - app
 publish: null
+win:
+  signAndEditExecutable: false
+  target:
+    - nsis
 linux:
   target:
     - deb
