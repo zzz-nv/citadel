@@ -290,8 +290,17 @@ export function ChatArea({
                 </div>
               ) : messages.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-muted">
-                  <Hash className="w-16 h-16 mb-4 opacity-20" />
-                  <p className="text-xl">Welcome to the beginning of # {roomName}</p>
+                  {isDmMode ? (
+                    <MessageSquare className="w-16 h-16 mb-4 opacity-20" />
+                  ) : (
+                    <Hash className="w-16 h-16 mb-4 opacity-20" />
+                  )}
+                  <p className="text-xl">
+                    {isDmMode 
+                      ? "Welcome to the beginning of your conversation." 
+                      : `Welcome to the beginning of # ${roomName}`
+                    }
+                  </p>
                 </div>
               ) : (
                 <div 
@@ -300,7 +309,7 @@ export function ChatArea({
                     const target = e.currentTarget;
                     isAtBottomRef.current = target.scrollHeight - target.scrollTop - target.clientHeight < 50;
                   }}
-                  className="premium-scrollbar flex-1 overflow-y-auto px-6 pb-24 pt-24 flex flex-col"
+                  className="premium-scrollbar flex-1 overflow-y-auto px-6 pb-20 pt-24 flex flex-col"
                 >
                   <div className="mt-auto flex flex-col space-y-6">
                   {hasMore && (
