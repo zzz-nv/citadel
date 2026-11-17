@@ -1365,7 +1365,7 @@ export function AppShell({ user }: { user: any }) {
             </div>
           </div>
 
-          {activeVoiceChannel && !showVoiceStage && (
+          {activeVoiceChannel && (
             <div className="px-5 py-3 bg-sidebar flex items-center gap-2 flex-shrink-0">
               <div className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${
                 connectionState === ConnectionState.Connected
