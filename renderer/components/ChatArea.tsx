@@ -311,7 +311,7 @@ export function ChatArea({
                   }}
                   className="premium-scrollbar flex-1 overflow-y-auto px-6 pb-20 pt-24 flex flex-col"
                 >
-                  <div className="mt-auto flex flex-col space-y-6">
+                  <div className="mt-auto flex flex-col gap-8">
                   {hasMore && (
                     <div className="flex justify-center pt-2">
                       <button 
@@ -377,7 +377,7 @@ export function ChatArea({
                             )}
                           </div>
                           
-                          <div className="min-w-0 flex-1">
+                          <div className="min-w-0 flex-1 -mt-1">
                             <div className="flex items-baseline space-x-2">
                               <span 
                                 onMouseDown={(e) => {
@@ -396,7 +396,7 @@ export function ChatArea({
                             </div>
                             
                             {msg.content && (
-                              <p className="text-main/90 mt-1 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                              <p className="text-main/90 mt-0.5 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
                             )}
 
                            {msg.attachment_url && msg.attachment_type === 'image' && (
