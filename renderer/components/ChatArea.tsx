@@ -395,6 +395,7 @@ export function ChatArea({
                                 <img 
                                   src={msg.attachment_url} 
                                   alt="Attachment" 
+                                  loading="lazy"
                                   className="max-w-full md:max-w-[450px] max-h-[350px] min-h-[150px] min-w-[200px] rounded-lg border border-subtle object-contain cursor-pointer hover:opacity-90 transition-opacity bg-white/5 animate-pulse-once" 
                                   onClick={() => setLightboxImage(msg.attachment_url!)}
                                   onLoad={(e) => {
