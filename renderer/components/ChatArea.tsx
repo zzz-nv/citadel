@@ -339,7 +339,7 @@ export function ChatArea({
                     const isActuallyFirst = isFirstUnread && (index === 0 || new Date(messages[index - 1].created_at) < new Date(unreadTime));
 
                     return (
-                      <div key={msg.id} className="flex flex-col min-w-0 w-full">
+                      <div key={msg.client_id || msg.id} className="flex flex-col min-w-0 w-full">
                         {isActuallyFirst && (
                           <div ref={unreadLineRef} className="flex items-center w-full py-4">
                             <div className="flex-1 h-px bg-red-500"></div>
@@ -390,15 +390,17 @@ export function ChatArea({
                               <p className="text-main/90 mt-1 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
                             )}
 
-                            {msg.attachment_url && msg.attachment_type === 'image' && (
+                           {msg.attachment_url && msg.attachment_type === 'image' && (
                               <div className="mt-2">
                                 <img 
                                   src={msg.attachment_url} 
                                   alt="Attachment" 
-                                  className="max-w-full md:max-w-[450px] max-h-[350px] rounded-lg border border-subtle object-contain cursor-pointer hover:opacity-90 transition-opacity bg-hover/50" 
+                                  className="max-w-full md:max-w-[450px] max-h-[350px] min-h-[150px] min-w-[200px] rounded-lg border border-subtle object-contain cursor-pointer hover:opacity-90 transition-opacity bg-white/5 animate-pulse-once" 
                                   onClick={() => setLightboxImage(msg.attachment_url!)}
-                                  onLoad={() => {
-                                    // If the user was already at the bottom, re scroll to bottom when the image expands
+                                  onLoad={(e) => {
+                                    // Remove the pulsing skeleton effect once loaded
+                                    e.currentTarget.classList.remove('animate-pulse-once');
+                                    // If the user was already at the bottom, re-scroll to bottom when the image expands
                                     if (isAtBottomRef.current) {
                                       messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
                                     }
