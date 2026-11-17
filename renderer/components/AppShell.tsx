@@ -204,7 +204,7 @@ export function AppShell({ user }: { user: any }) {
     ? ConnectionState.Connected
     : ConnectionState.Disconnected;
 
-    const { users: globalUsers, setVoiceState } = useGlobalPresence(
+    const { users: globalUsers, setVoiceState, patchProfile, removeProfile } = useGlobalPresence(
     isOnline ? user : null
   );
 
@@ -534,6 +534,14 @@ export function AppShell({ user }: { user: any }) {
   const allUsersRef = useRef(allUsers);
   allUsersRef.current = allUsers;
 
+  // Channels and the active voice channel for the realtime handlers, kept fresh
+  // without making the subscriptions depend on every state change.
+  const channelsRef = useRef(channels);
+  channelsRef.current = channels;
+
+  const activeVoiceChannelRef = useRef(activeVoiceChannel);
+  activeVoiceChannelRef.current = activeVoiceChannel;
+
   // Clear unread status when you LEAVE a room
   const prevActiveViewRef = useRef(activeView.name);
   useEffect(() => {
@@ -599,8 +607,116 @@ export function AppShell({ user }: { user: any }) {
     return () => { supabase.removeChannel(channel); };
   }, [user.id, isOnline]);
   
-  
-  
+  // Live profile edits. One subscription fans out to both profile stores:
+  // the hook's list (right sidebar, voice tiles) and AppShell's allUsers
+  // (DM list, profile popouts, unread-message profile lookups).
+  useEffect(() => {
+    if (!isOnline) return;
+
+    const channel = supabase
+      .channel('global_profiles')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        (payload) => {
+          if (payload.eventType === 'DELETE') {
+            const id = payload.old?.id;
+            if (!id) return;
+            setAllUsers(prev => prev.filter(u => u.id !== id));
+            removeProfile(id);
+            return;
+          }
+
+          const row = payload.new;
+          if (!row?.id) return;
+
+          patchProfile(row);
+          setAllUsers(prev => {
+            const index = prev.findIndex(u => u.id === row.id);
+            if (index === -1) return [...prev, row];
+            const next = [...prev];
+            next[index] = { ...next[index], ...row };
+            return next;
+          });
+          if (row.id === user.id) {
+            setCurrentProfile((prev) => ({ ...prev, ...row }));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user.id, isOnline, patchProfile, removeProfile]);
+
+  // Live channel list. Creating or deleting a channel anywhere lands here, so
+  // every client shows the change without a refresh. Local writes still update
+  // state optimistically; the echo is ignored because the id is already gone.
+  useEffect(() => {
+    if (!isOnline) return;
+
+    const channel = supabase
+      .channel('global_channels')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'channels' },
+        (payload) => {
+          const row = payload.new as Channel;
+          if (!row?.id) return;
+          setChannels(prev => (prev.some(c => c.id === row.id) ? prev : [...prev, row]));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'channels' },
+        (payload) => {
+          const row = payload.new as Channel;
+          if (!row?.id) return;
+          setChannels(prev => prev.map(c => (c.id === row.id ? { ...c, ...row } : c)));
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'channels' },
+        (payload) => {
+          const id = payload.old?.id;
+          if (!id) return;
+
+          // Already removed locally (our own delete, or a duplicate event).
+          const gone = channelsRef.current.find(c => c.id === id);
+          if (!gone) return;
+
+          const remaining = channelsRef.current.filter(c => c.id !== id);
+          setChannels(remaining);
+          clearRoomCache(gone.name);
+          setUnreadRooms(prev => {
+            if (!(gone.name in prev)) return prev;
+            const next = { ...prev };
+            delete next[gone.name];
+            return next;
+          });
+
+          if (activeViewRef.current.name === gone.name) {
+            const replacement = remaining.find(c => c.type === 'text');
+            setActiveView({ type: 'text', name: replacement?.name ?? '' });
+          }
+          if (activeVoiceChannelRef.current === gone.name) {
+            // Unmounting the voice room ends the LiveKit session and clears
+            // our presence entry via onEffectiveRoomChange.
+            setActiveVoiceChannel(null);
+          }
+        }
+      )
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        // Close the gap between the boot fetch and the socket coming up.
+        supabase.from('channels').select('*').order('created_at').then(({ data }) => {
+          if (data) setChannels(data);
+        });
+      });
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user.id, isOnline]);
+
   // Global Keybinds
   useEffect(() => {
     const getKeybindString = (e: KeyboardEvent) => {
@@ -752,6 +868,8 @@ export function AppShell({ user }: { user: any }) {
     // 1. Update UI instantly
     setSettingsAvatarColor(color);
     setCurrentProfile((prev: any) => ({ ...prev, avatar_color: color }));
+    setAllUsers(prev => prev.map(u => (u.id === user.id ? { ...u, avatar_color: color } : u)));
+    patchProfile({ id: user.id, avatar_color: color });
 
     // 2. Save to database in the background
     const { error } = await supabase.from('profiles')
@@ -779,6 +897,11 @@ export function AppShell({ user }: { user: any }) {
       display_name: settingsDisplayName,
       avatar_url: settingsAvatarUrl,
     }));
+    // The right sidebar renders the hook's profile list, and the DM list uses
+    // allUsers. Patch both so the name/avatar updates without a restart.
+    const patch = { display_name: settingsDisplayName, avatar_url: settingsAvatarUrl };
+    setAllUsers(prev => prev.map(u => (u.id === user.id ? { ...u, ...patch } : u)));
+    patchProfile({ id: user.id, ...patch });
     setIsSettingsOpen(false);
   };
 

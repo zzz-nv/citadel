@@ -272,6 +272,26 @@ export function useGlobalPresence(currentUser: any) {
   }, [sendSyncRequest]);
 
   // ---- Public API: called by AppShell ----
+  // Merge one profile row (or a partial patch) into the list this hook renders.
+  // Used for optimistic local saves and for the profiles realtime subscription,
+  // so the members list, voice tiles and popouts never need a restart.
+  const patchProfile = useCallback((row: any) => {
+    if (!row?.id) return;
+    setAllProfiles((prev) => {
+      const index = prev.findIndex((p) => p.id === row.id);
+      if (index === -1) return [...prev, row];
+      const merged = { ...prev[index], ...row };
+      const next = [...prev];
+      next[index] = merged;
+      return next;
+    });
+  }, []);
+
+  const removeProfile = useCallback((id: string) => {
+    if (!id) return;
+    setAllProfiles((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
   const leaveVoice = useCallback(() => {
     clearT(timersRef.current, "grace");
     clearT(timersRef.current, "flags");
@@ -574,5 +594,5 @@ export function useGlobalPresence(currentUser: any) {
       });
   }, [allProfiles, presenceMap, voiceRoomMap, voiceFlags, myVoice, currentUserId]);
 
-  return { users, setVoiceState };
+  return { users, setVoiceState, patchProfile, removeProfile };
 }
