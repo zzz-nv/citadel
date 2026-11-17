@@ -71,6 +71,12 @@ export function appendRoomMessage(roomId: string, message: any) {
 
   // Otherwise, it's a completely new message from someone else
   mutateRoomCache(roomId, prev => [...prev, message]);
+
+  // Preload the image in the background so it's instant when the user opens the room
+  if (message.attachment_url && message.attachment_type === 'image') {
+    const img = new Image();
+    img.src = message.attachment_url;
+  }
 }
 
 
