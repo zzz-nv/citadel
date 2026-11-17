@@ -386,11 +386,13 @@ export async function prefetchRoomMessages(roomId: string) {
         const reversed = [...data].reverse();
         mutateRoomCache(roomId, () => reversed);
         
-        reversed.forEach(msg => {
-          if (msg.attachment_url && msg.attachment_type === 'image') {
-            const img = new Image();
-            img.src = msg.attachment_url;
-          }
+        // Only prefetch the last slice(?) 
+        const imageMessages = reversed.filter(msg => msg.attachment_url && msg.attachment_type === 'image');
+        const recentImages = imageMessages.slice(-5); // Get the last slice(?)
+        
+        recentImages.forEach(msg => {
+          const img = new Image();
+          img.src = msg.attachment_url;
         });
       }
     }
