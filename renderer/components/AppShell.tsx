@@ -447,10 +447,6 @@ export function AppShell({ user }: { user: any }) {
 
       if (channelsApi?.data && channelsApi.data.length > 0) {
         setChannels(channelsApi.data);
-        const firstText = channelsApi.data.find((c: Channel) => c.type === 'text');
-        if (firstText && !activeView.name) {
-          setActiveView({ type: 'text', name: firstText.name });
-        }
       }
       if (profileApi?.data) {
         setCurrentProfile(profileApi.data);
@@ -1448,7 +1444,7 @@ export function AppShell({ user }: { user: any }) {
                         e.preventDefault();
                         setChannelMenu({ channel, x: e.clientX, y: e.clientY });
                       }}
-                      className={`flex items-center px-4 py-3.5 rounded-lg cursor-pointer text-lg ${isActive('text', channel.name) ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main transition-colors duration-75'}`}
+                      className={`flex items-center px-4 py-3.5 rounded-lg cursor-pointer text-lg ${isActive('text', channel.name) && !showVoiceStage ? 'bg-hover text-main' : 'text-muted hover:bg-hover hover:text-main transition-colors duration-75'}`}
                     >
                       <Hash className="w-6 h-6 mr-4 flex-shrink-0" />
                       <span className="truncate flex-1">{channel.name}</span>
@@ -1507,9 +1503,8 @@ export function AppShell({ user }: { user: any }) {
                               e.stopPropagation();
                               setActiveVoiceChannel(null);
                               setShowVoiceStage(false);
-                              const firstText = channels.find(c => c.type === 'text');
-                              if (firstText) setActiveView({ type: 'text', name: firstText.name });
-                              else setActiveView({ type: 'text', name: '' });
+                              // Leave the text view alone: closing the voice
+                              // stage reveals whatever channel was already open.
                             }}
                             className="p-1.5 rounded-lg text-red-400 hover:text-red-500 cursor-pointer ml-1 flex-shrink-0"
                           >

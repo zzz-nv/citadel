@@ -237,7 +237,7 @@ export function ChatArea({
             )
           ) : (
             <h1 className="font-semibold text-2xl text-main truncate [text-shadow:-1px_-1px_0_#000,1px_-1px_0_#000,-1px_1px_0_#000,1px_1px_0_#000]">
-              {showVoiceStage ? activeVoiceChannel : roomName || "No Channels"}
+              {showVoiceStage ? activeVoiceChannel : roomName}
             </h1>
           )}
         </div>
@@ -288,10 +288,17 @@ export function ChatArea({
               <p className="text-lg">Select a conversation to start messaging.</p>
             </div>
           ) : !roomName ? (
-            <div className="flex-1 overflow-y-auto p-10 flex flex-col items-center justify-center text-muted">
-              <Hash className="w-20 h-20 mb-4 opacity-20" />
-              <p className="text-2xl text-main font-medium mb-2">No channels yet</p>
-              <p className="text-base">Create a text channel in the sidebar to start chatting.</p>
+            <div className="flex-1 flex flex-col items-center justify-center text-center px-10">
+              <img
+                src="/images/logo.png"
+                alt="Citadel"
+                className="w-20 h-20 object-contain opacity-90 mb-6"
+                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+              />
+              <p className="text-2xl text-main font-medium mb-2">
+                Welcome, {currentProfile?.display_name || user?.user_metadata?.username || "friend"}
+              </p>
+              <p className="text-base text-muted">Pick a channel or a DM to get started.</p>
             </div>
           ) : (
             <>
