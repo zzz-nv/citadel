@@ -50,7 +50,7 @@ export function ChatArea({
   currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
   isMuted, isDeafened, isScreenSharing, unreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes
 }: ChatAreaProps) {
-  const { messages, loading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder } = useRoomMessages(roomName, user);
+  const { messages, loading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder } = useRoomMessages(roomName, user, allUsers);
   const [inputText, setInputText] = useState("");
   const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);

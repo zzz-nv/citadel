@@ -115,10 +115,18 @@ function mergeFetched(cached: any[], fetched: any[]): any[] {
 
 
 
-export function useRoomMessages(roomId: string, user: any) {
+const toMessageProfile = (p: any) => p ? {
+  username: p.username,
+  display_name: p.display_name,
+  avatar_url: p.avatar_url,
+  avatar_color: p.avatar_color || 'bg-accent'
+} : null;
+
+export function useRoomMessages(roomId: string, user: any, allUsers: any[]) {
+  const allUsersRef = useRef(allUsers);
+  allUsersRef.current = allUsers;
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentUserProfile, setCurrentUserProfile] = useState<any>(null);
 
   
   
@@ -138,20 +146,7 @@ export function useRoomMessages(roomId: string, user: any) {
   const initialMessages = isSynced ? messages : cacheSnapshot;
 
   // Get the current user's profile once so we can render optimistic messages instantly
-  useEffect(() => {
-    const fetchProfile = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('username, display_name, avatar_color, avatar_url')
-          .eq('id', user.id)
-          .single();
-        setCurrentUserProfile(data);
-      }
-    };
-    fetchProfile();
-  }, []);
+  
 
   useEffect(() => {
     if (!roomId) {
@@ -213,32 +208,30 @@ export function useRoomMessages(roomId: string, user: any) {
           table: 'messages', 
           filter: `room_id=eq.${roomId}` 
         },
-        async (payload) => {
-          const { data } = await supabase
-            .from('messages')
-            .select('*, profiles(username, display_name, avatar_color, avatar_url)')
-            .eq('id', payload.new.id)
-            .single();
+        (payload) => {
+          if (ignore) return;
           
-          if (data && !ignore) {
-            mutateRoomCache(roomId, (prev) => {
-              const existingIndex = prev.findIndex(
-                (m) => m.client_id && m.client_id === data.client_id
-              );
+          const senderProfile = allUsersRef.current.find(u => u.id === payload.new.user_id);
+          const data: any = { ...payload.new, profiles: toMessageProfile(senderProfile) };
 
-              if (existingIndex !== -1) {
-                const updated = [...prev];
-                updated[existingIndex] = data; 
-                return updated;
-              }
-              if (prev.some((m) => m.id === data.id)) {
-                // Reconcile in place so a profile-less cache entry added by the
-                // global listener is upgraded with the joined row.
-                return prev.map((m) => (m.id === data.id ? data : m));
-              }
-              return [...prev, data];
-            });
-          }
+          mutateRoomCache(roomId, (prev) => {
+            const existingIndex = prev.findIndex(
+              (m) => (m.client_id && m.client_id === data.client_id) || m.id === data.id
+            );
+
+            if (existingIndex !== -1) {
+              // Merge, don't replace: keep whichever has the richer profile data
+              const updated = [...prev];
+              const existing = updated[existingIndex];
+              updated[existingIndex] = {
+                ...existing,
+                ...data,
+                profiles: data.profiles || existing.profiles,
+              };
+              return updated;
+            }
+            return [...prev, data];
+          });
         }
       )
       .on(
@@ -249,19 +242,18 @@ export function useRoomMessages(roomId: string, user: any) {
           table: 'messages', 
           filter: `room_id=eq.${roomId}` 
         },
-        async (payload) => {
-          // Refetch so edits arrive with their joined profile columns.
-          const { data } = await supabase
-            .from('messages')
-            .select('*, profiles(username, display_name, avatar_color, avatar_url)')
-            .eq('id', payload.new.id)
-            .single();
+        (payload) => {
+          if (ignore) return;
 
-          if (data && !ignore) {
-            mutateRoomCache(roomId, (prev) =>
-              prev.map((m) => (m.id === data.id ? data : m))
-            );
-          }
+          const senderProfile = allUsersRef.current.find(u => u.id === payload.new.user_id);
+          const data: any = { ...payload.new, profiles: toMessageProfile(senderProfile) };
+
+          mutateRoomCache(roomId, (prev) =>
+            prev.map((m) => {
+              if (m.id !== data.id) return m;
+              return { ...m, ...data, profiles: data.profiles || m.profiles };
+            })
+          );
         }
       )
       .on(
@@ -301,7 +293,10 @@ export function useRoomMessages(roomId: string, user: any) {
       attachment_url: attachmentUrl || null,
       attachment_type: attachmentType || null,
       created_at: new Date().toISOString(),
-      profiles: currentUserProfile || { username: user?.user_metadata?.username || 'User', avatar_color: 'bg-accent' },
+      profiles: toMessageProfile(allUsersRef.current.find(u => u.id === user.id)) || { 
+        username: user?.user_metadata?.username || 'User', 
+        avatar_color: 'bg-accent' 
+      },
       isPending: true,
     };
 
