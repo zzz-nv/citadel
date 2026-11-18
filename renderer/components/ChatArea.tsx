@@ -66,6 +66,9 @@ export function ChatArea({
   const unreadJumpKeyRef = useRef<string | null>(null);
 
   const dmTargetId = isDmMode && roomName ? roomName.split(':').find(id => id !== 'dm' && id !== user.id) : null;
+  
+  const hasUnreadServer = Object.keys(unreadRooms).some(key => !key.startsWith('dm:'));
+  const hasUnreadDm = Object.keys(unreadRooms).some(key => key.startsWith('dm:'));
   const dmTarget = dmTargetId ? allUsers.find(u => u.id === dmTargetId) : null;
   const dmStatus = dmTargetId ? globalUsers.find(u => u.user_id === dmTargetId)?.status || 'offline' : 'offline';
   
@@ -169,8 +172,11 @@ export function ChatArea({
               }}
           className={`relative z-10 flex flex-1 items-center justify-center gap-1.5 px-4 py-2 rounded-full text-[15px] font-semibold transition-colors duration-200 ${!isDmMode ? 'text-white' : 'text-muted hover:text-main'}`}
             >
-              <Hash className="w-4 h-4 shrink-0 -mx-1" />
+            <Hash className="w-4 h-4" />
               <span>Server</span>
+              {hasUnreadServer && (
+                <div className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 shadow-sm" />
+              )}
             </button>
             
             <button
@@ -184,8 +190,11 @@ export function ChatArea({
               }}
           className={`relative z-10 flex flex-1 items-center justify-center gap-1.5 px-4 py-2 rounded-full text-[15px] font-semibold transition-colors duration-200 ${isDmMode ? 'text-white' : 'text-muted hover:text-main'}`}
             >
-              <MessageSquare className="w-4 h-4 shrink-0 -mx-1" />
+            <MessageSquare className="w-4 h-4" />
               <span>DMs</span>
+              {hasUnreadDm && (
+                <div className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 shadow-sm" />
+              )}
             </button>
           </div>
 
