@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo, useCallback, Activity } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, Activity } from "react";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import {
@@ -100,6 +100,7 @@ export function AppShell({ user }: { user: any }) {
   const [channels, setChannels] = useState<Channel[]>([]);
 
   
+    const [unreadDots, setUnreadDots] = useState<Record<string, boolean>>({});
     const [unreadRooms, setUnreadRooms] = useState<Record<string, string>>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('citadel_unread_v5'); // Bumped to v5 to wipe old data
@@ -542,12 +543,34 @@ export function AppShell({ user }: { user: any }) {
   const activeVoiceChannelRef = useRef(activeVoiceChannel);
   activeVoiceChannelRef.current = activeVoiceChannel;
 
-  // Clear unread status when you LEAVE a room
+  // 1. Clear the notification dot AND unread line when you OPEN or LEAVE a room
+  useLayoutEffect(() => {
+    if (!activeView.name) return;
+    
+    // Clear the dot immediately
+    setUnreadDots(prev => {
+      if (!prev[activeView.name]) return prev;
+      const next = { ...prev };
+      delete next[activeView.name];
+      return next;
+    });
+
+    // Clear the unread line for the PREVIOUS room when leaving
+    const leavingRoom = prevActiveViewRef.current;
+    if (leavingRoom && leavingRoom !== activeView.name) {
+      setUnreadRooms(prev => {
+        if (!prev[leavingRoom]) return prev;
+        const next = { ...prev };
+        delete next[leavingRoom];
+        return next;
+      });
+    }
+    prevActiveViewRef.current = activeView.name;
+  }, [activeView.name]);
+
+  // 2. Clear the unread LINE when you LEAVE the room
   const prevActiveViewRef = useRef(activeView.name);
   useEffect(() => {
-    // Capture the room being left BEFORE the ref is reassigned. The state
-    // updater below runs later (during render), so reading the ref inside it
-    // would see the new room and delete the unread line we just opened.
     const leavingRoom = prevActiveViewRef.current;
     prevActiveViewRef.current = activeView.name;
 
@@ -591,13 +614,15 @@ export function AppShell({ user }: { user: any }) {
             });
           }
 
+          // Ignore your own messages completely
+          if (newMsg.user_id === user.id) return;
+
           if (activeViewRef.current.name === newMsg.room_id) return;
-          
-          if (newMsg.attachment_type === 'system_call') return;
+
+          setUnreadDots(prev => ({ ...prev, [newMsg.room_id]: true }));
 
           setUnreadRooms(prev => {
             if (prev[newMsg.room_id]) return prev;
-            // Store the timestamp of the oldest unread message in this room
             return { ...prev, [newMsg.room_id]: newMsg.created_at };
           });
         }
@@ -1577,6 +1602,8 @@ export function AppShell({ user }: { user: any }) {
                 onDeafenToggle={handleDeafenToggle}
                 onScreenShareToggle={handleScreenShareToggle}
                 unreadRooms={unreadRooms}
+                unreadDots={unreadDots}
+                setUnreadRooms={setUnreadRooms}
                 onUserContextMenu={openUserContextMenu}
                 userVolumes={userVolumes}
               />
@@ -1613,6 +1640,8 @@ export function AppShell({ user }: { user: any }) {
                 onDeafenToggle={handleDeafenToggle}
                 onScreenShareToggle={handleScreenShareToggle}
                 unreadRooms={unreadRooms}
+                unreadDots={unreadDots}
+                setUnreadRooms={setUnreadRooms}
                 onJoinDMVoice={() => handleJoinDMVoice(dmRoom)}
                 onUserContextMenu={openUserContextMenu}
                 userVolumes={userVolumes}

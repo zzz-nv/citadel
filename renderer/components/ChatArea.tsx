@@ -36,6 +36,8 @@ type ChatAreaProps = {
   isDeafened: boolean;
   isScreenSharing: boolean;
   unreadRooms: Record<string, string>;
+  unreadDots: Record<string, boolean>;
+  setUnreadRooms: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   onMuteToggle: () => void;
   onDeafenToggle: () => void;
   onScreenShareToggle: () => void;
@@ -48,7 +50,7 @@ export function ChatArea({
   roomName, isDmMode, isActive, forceEmptyState, user, channels, setActiveView, allUsers,
   showVoiceStage, setShowVoiceStage, activeVoiceChannel, setActiveVoiceChannel, activeScreenShareId,
   currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
-  isMuted, isDeafened, isScreenSharing, unreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes
+  isMuted, isDeafened, isScreenSharing, unreadRooms, unreadDots, setUnreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes
 }: ChatAreaProps) {
   const { messages, loading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder } = useRoomMessages(roomName, user, allUsers);
   const [inputText, setInputText] = useState("");
@@ -67,8 +69,8 @@ export function ChatArea({
 
   const dmTargetId = isDmMode && roomName ? roomName.split(':').find(id => id !== 'dm' && id !== user.id) : null;
   
-  const hasUnreadServer = Object.keys(unreadRooms).some(key => !key.startsWith('dm:'));
-  const hasUnreadDm = Object.keys(unreadRooms).some(key => key.startsWith('dm:'));
+  const hasUnreadServer = Object.keys(unreadDots).some(key => !key.startsWith('dm:') && key !== roomName);
+  const hasUnreadDm = Object.keys(unreadDots).some(key => key.startsWith('dm:') && key !== roomName);
   const dmTarget = dmTargetId ? allUsers.find(u => u.id === dmTargetId) : null;
   const dmStatus = dmTargetId ? globalUsers.find(u => u.user_id === dmTargetId)?.status || 'offline' : 'offline';
   
@@ -110,6 +112,14 @@ export function ChatArea({
     setInputText("");
     setPendingImageUrl(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    
+    // Clear the unread line for this room
+    setUnreadRooms(prev => {
+      if (!prev[roomName]) return prev;
+      const next = { ...prev };
+      delete next[roomName];
+      return next;
+    });
     
     await sendMessage(textToSend, imageToSend || undefined, imageToSend ? 'image' : undefined);
   };
