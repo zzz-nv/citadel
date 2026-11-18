@@ -366,6 +366,20 @@ export function ChatArea({
                     const isFirstUnread = unreadTime && new Date(msg.created_at) >= new Date(unreadTime);
                     const isActuallyFirst = isFirstUnread && (index === 0 || new Date(messages[index - 1].created_at) < new Date(unreadTime));
 
+                    if (msg.attachment_type === 'system_call') {
+                      const isStart = msg.content?.includes('started');
+                      const color = isStart ? 'text-green-500' : 'text-red-400';
+                      return (
+                        <div key={msg.client_id || msg.id} className="flex items-center w-full py-1.5">
+                          <div className="flex-1 h-px bg-input"></div>
+                          <span className={`px-3 text-xs font-medium ${color}`}>
+                            {msg.content}
+                          </span>
+                          <div className="flex-1 h-px bg-input"></div>
+                        </div>
+                      );
+                    }
+
                     return (
                       <div key={msg.client_id || msg.id} className="flex flex-col min-w-0 w-full">
                         {isActuallyFirst && (

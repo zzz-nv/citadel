@@ -223,6 +223,72 @@ export function AppShell({ user }: { user: any }) {
 
   const username = user?.user_metadata?.username || "User";
 
+  // Live presence for the call-message effect, without resubscribing it.
+  const globalUsersRef = useRef<any[]>(globalUsers);
+  globalUsersRef.current = globalUsers;
+  const liveVoiceRoomRef = useRef<string | null>(liveVoiceRoom);
+  liveVoiceRoomRef.current = liveVoiceRoom;
+  const callEndTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  // One call line per DM call, not one per participant. The first person in the
+  // call writes "started"; the last to leave writes "ended" after presence has
+  // had a moment to settle. Nobody in between writes anything.
+  useEffect(() => {
+    const room = liveVoiceRoom;
+    if (!room || !room.startsWith('dm:')) return;
+
+    // Rejoining the same call within the settle window cancels its "ended".
+    const pendingEnd = callEndTimersRef.current[room];
+    if (pendingEnd) {
+      clearTimeout(pendingEnd);
+      delete callEndTimersRef.current[room];
+    }
+
+    const othersPresent = () =>
+      globalUsersRef.current.some((u) => u.user_id !== user.id && u.voiceChannel === room);
+
+    // The insert promised by supabase-js only actually fires when awaited.
+    // Jitter first so near-simultaneous clients don't all write the same line,
+    // then skip if someone already logged it (both leaving together, etc).
+    const logCallEvent = async (content: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 250 + Math.random() * 500));
+
+      const since = new Date(Date.now() - 6000).toISOString();
+      const { data: existing } = await supabase
+        .from('messages')
+        .select('id')
+        .eq('room_id', room)
+        .eq('attachment_type', 'system_call')
+        .eq('content', content)
+        .gte('created_at', since)
+        .limit(1);
+
+      if (existing && existing.length > 0) return;
+
+      const { error } = await supabase.from('messages').insert({
+        room_id: room,
+        user_id: user.id,
+        content,
+        attachment_type: 'system_call',
+      });
+      if (error) console.error('CALL EVENT INSERT FAILED:', error);
+    };
+
+    // Only the first person into an empty call logs the start.
+    if (!othersPresent()) void logCallEvent('Call started');
+
+    return () => {
+      // Wait for presence to settle so a near-simultaneous leave still logs
+      // exactly one "ended", from whoever saw the room go empty.
+      callEndTimersRef.current[room] = setTimeout(() => {
+        delete callEndTimersRef.current[room];
+        if (liveVoiceRoomRef.current === room) return; // rejoined
+        if (othersPresent()) return; // the call still has people in it
+        void logCallEvent('Call has ended');
+      }, 2500);
+    };
+  }, [liveVoiceRoom, user.id]);
+
   useEffect(() => {
     setMounted(true);
     // Initialize audio context and preload all UI sounds
@@ -597,22 +663,21 @@ export function AppShell({ user }: { user: any }) {
         (payload) => {
           const newMsg = payload.new;
 
-          if (newMsg.attachment_type !== 'system_call') {
-            // Warm the room cache so clicking the channel renders instantly
-            // instead of waiting for the Supabase round-trip.
-            const profile = allUsersRef.current.find((u: any) => u.id === newMsg.user_id);
-            appendRoomMessage(newMsg.room_id, {
-              ...newMsg,
-              profiles: profile
-                ? {
-                    username: profile.username,
-                    display_name: profile.display_name ?? null,
-                    avatar_url: profile.avatar_url ?? null,
-                    avatar_color: profile.avatar_color ?? 'bg-accent',
-                  }
-                : null,
-            });
-          }
+          // Warm the room cache so clicking the channel renders instantly
+          // instead of waiting for the Supabase round-trip. System call lines
+          // are cached too, otherwise they pop in after the room opens.
+          const profile = allUsersRef.current.find((u: any) => u.id === newMsg.user_id);
+          appendRoomMessage(newMsg.room_id, {
+            ...newMsg,
+            profiles: profile
+              ? {
+                  username: profile.username,
+                  display_name: profile.display_name ?? null,
+                  avatar_url: profile.avatar_url ?? null,
+                  avatar_color: profile.avatar_color ?? 'bg-accent',
+                }
+              : null,
+          });
 
           // Ignore your own messages completely
           if (newMsg.user_id === user.id) return;
