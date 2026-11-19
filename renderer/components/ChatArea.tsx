@@ -436,7 +436,7 @@ export function ChatArea({
                             </div>
                             
                             {msg.content && (
-                              <p className="text-main/90 mt-0.5 text-[17px] leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                              <p className={`mt-0.5 text-[17px] leading-relaxed break-words whitespace-pre-wrap transition-colors duration-200 ${msg.isPending ? 'text-muted' : 'text-main/90'}`}>{msg.content}</p>
                             )}
 
                            {msg.attachment_url && msg.attachment_type === 'image' && (

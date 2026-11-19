@@ -234,6 +234,7 @@ export function useRoomMessages(roomId: string, user: any, allUsers: any[]) {
                 ...existing,
                 ...data,
                 profiles: data.profiles || existing.profiles,
+                isPending: false,
               };
               return updated;
             }
@@ -312,7 +313,7 @@ export function useRoomMessages(roomId: string, user: any, allUsers: any[]) {
     mutateRoomCache(roomId, (prev) => [...prev, optimisticMessage]);
     setMessages(messageCache[roomId] ?? []);
 
-    await supabase.from('messages').insert({
+    const { error } = await supabase.from('messages').insert({
       room_id: roomId,
       user_id: user.id,
       content: content || null,
@@ -320,6 +321,15 @@ export function useRoomMessages(roomId: string, user: any, allUsers: any[]) {
       attachment_type: attachmentType || null,
       client_id: clientId,
     });
+
+    // Resolved = the row is in the database, so the message can turn solid.
+    // A failure stays pending on purpose: it disappears with the room cache
+    // instead of parking an error state in the conversation.
+    if (!error) {
+      mutateRoomCache(roomId, (prev) =>
+        prev.map((m) => (m.client_id === clientId ? { ...m, isPending: false } : m))
+      );
+    }
   };
 
     // 5. Function to load older messages (Pagination)
