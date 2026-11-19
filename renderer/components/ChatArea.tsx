@@ -104,6 +104,26 @@ export function ChatArea({
     }
   }, [messages, roomName, loading, isActive, unreadRooms]);
 
+  const hasMessages = messages.length > 0;
+
+  // Keep the view pinned to the bottom whenever the chat box changes size —
+  // stage mount, window resize, images finishing load. Only when the user was
+  // already at the bottom, so reading back is never interrupted.
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const pin = () => {
+      if (isAtBottomRef.current) el.scrollTop = el.scrollHeight;
+    };
+
+    const observer = new ResizeObserver(pin);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+
+    return () => observer.disconnect();
+  }, [roomName, loading, hasMessages, isActive]);
+
   const handleSendMessage = async () => {
     if (!inputText.trim() && !pendingImageUrl) return;
     const textToSend = inputText;
@@ -292,13 +312,13 @@ export function ChatArea({
               <img
                 src="/images/logo.png"
                 alt="Citadel"
-                className="w-20 h-20 object-contain opacity-90 mb-6"
+                className="w-24 h-24 object-contain opacity-90 mb-6"
                 onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
               />
-              <p className="text-2xl text-main font-medium mb-2">
+              <p className="text-3xl text-main font-medium mb-2">
                 Welcome, {currentProfile?.display_name || user?.user_metadata?.username || "friend"}
               </p>
-              <p className="text-base text-muted">Pick a channel or a DM to get started.</p>
+              <p className="text-lg text-muted">Pick a channel or a DM to get started.</p>
             </div>
           ) : (
             <>
