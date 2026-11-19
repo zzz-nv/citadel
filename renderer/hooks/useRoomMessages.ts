@@ -85,6 +85,11 @@ export function appendRoomMessage(roomId: string, message: any) {
 
 
 const PAGE_SIZE = 50;
+// DMs also collect call lines ("system_call"). They get 20 extra slots so a
+// call-heavy DM keeps roughly a full screen of actual conversation: 50 + 20.
+const DM_PAGE_SIZE = 70;
+
+const pageSizeFor = (roomId: string) => roomId.startsWith('dm:') ? DM_PAGE_SIZE : PAGE_SIZE;
 
 const msgKey = (m: any) => m.client_id || m.id;
 const msgTime = (m: any) => new Date(m.created_at).getTime();
@@ -92,13 +97,13 @@ const msgTime = (m: any) => new Date(m.created_at).getTime();
 // Merge a freshly fetched newest page into the cache without losing optimistic
 // sends, realtime inserts or older paginated pages. Fetched rows win on a key
 // match because they carry the real id and the joined profile.
-function mergeFetched(cached: any[], fetched: any[]): any[] {
+function mergeFetched(cached: any[], fetched: any[], pageSize = PAGE_SIZE): any[] {
   let base = cached;
 
   // Full page with zero overlap and an older cache means we missed messages in
   // between. Drop the stale older part so the list has no hole; newer cached
   // rows (realtime, optimistic) are kept.
-  if (fetched.length === PAGE_SIZE && cached.length > 0) {
+  if (fetched.length === pageSize && cached.length > 0) {
     const fetchedKeys = new Set(fetched.map(msgKey));
     if (!cached.some((m) => fetchedKeys.has(msgKey(m)))) {
       const oldestFetched = msgTime(fetched[0]);
@@ -176,21 +181,23 @@ export function useRoomMessages(roomId: string, user: any, allUsers: any[]) {
       if (!ignore) setMessages(messageCache[roomId] ?? []);
     });
 
-    // 2. Fetch newest 50 messages
+    // 2. Fetch newest page (50 for channels, 70 for DMs so call lines don't
+    // push conversation out of the window)
       const fetchMessages = async () => {
+      const pageSize = pageSizeFor(roomId);
       const { data, error } = await supabase
         .from('messages')
         .select('*, profiles(username, display_name, avatar_color, avatar_url)')
         .eq('room_id', roomId)
         .order('created_at', { ascending: false })
-        .limit(PAGE_SIZE);
+        .limit(pageSize);
 
       if (!ignore && !error && data) {
         const next = mutateRoomCache(roomId, (prev) =>
-          mergeFetched(prev, [...data].reverse())
+          mergeFetched(prev, [...data].reverse(), pageSize)
         );
         setMessages(next);
-        setPaginationState({ roomId, hasMore: data.length === PAGE_SIZE });
+        setPaginationState({ roomId, hasMore: data.length === pageSize });
       }
       if (!ignore) setLoading(false);
     };
@@ -329,10 +336,10 @@ export function useRoomMessages(roomId: string, user: any, allUsers: any[]) {
       .eq('room_id', roomId)
       .lt('created_at', oldestMessage.created_at) // Fetch older than the current oldest
       .order('created_at', { ascending: false })
-      .limit(50);
+      .limit(pageSizeFor(roomId));
 
     if (!error && data) {
-      setPaginationState({ roomId, hasMore: data.length === 50 });
+      setPaginationState({ roomId, hasMore: data.length === pageSizeFor(roomId) });
       
       const reversed = [...data].reverse();
 
@@ -372,7 +379,7 @@ export async function prefetchRoomMessages(roomId: string) {
       .select('*, profiles(username, display_name, avatar_color, avatar_url)')
       .eq('room_id', roomId)
       .order('created_at', { ascending: false })
-      .limit(50); 
+      .limit(pageSizeFor(roomId)); 
       
     if (!error && data) {
       // Skip if a live fetch/cache won the race while we were in flight: its
