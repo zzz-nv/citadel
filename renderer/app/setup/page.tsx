@@ -615,6 +615,8 @@ export default function Setup() {
                   secret={livekitSecret}
                   setSecret={setLivekitSecret}
                   onSave={handleSecrets}
+                  allowSkip={repair}
+                  onSkip={() => setStep(5)}
                 />
               )}
 
@@ -895,6 +897,8 @@ function StepSecrets({
   secret,
   setSecret,
   onSave,
+  allowSkip,
+  onSkip,
 }: {
   busy: boolean;
   url: string;
@@ -904,6 +908,8 @@ function StepSecrets({
   secret: string;
   setSecret: (value: string) => void;
   onSave: () => void;
+  allowSkip: boolean;
+  onSkip: () => void;
 }) {
   return (
     <div>
@@ -945,6 +951,15 @@ function StepSecrets({
       <PrimaryButton onClick={onSave} busy={busy}>
         Save to Supabase
       </PrimaryButton>
+
+      {allowSkip && (
+        <button
+          onClick={onSkip}
+          className="mt-6 block text-sm text-muted transition-colors hover:text-main"
+        >
+          Keep the existing LiveKit secrets and continue
+        </button>
+      )}
     </div>
   );
 }
