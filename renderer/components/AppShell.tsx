@@ -12,6 +12,7 @@ import {
 import { ConnectionState, LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 import { uploadImage, deleteFiles } from "@/lib/storage";
+import { isDevNewInstall, setDevNewInstall } from "@/lib/config";
 
 
 const LOGO_FALLBACK =
@@ -168,6 +169,9 @@ export function AppShell({ user }: { user: any }) {
     }
   }, []);
   const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "audio" | "notifications" | "developer" | "about">("account");  const [settingsSearch, setSettingsSearch] = useState("");
+  const [devNewInstall, setDevNewInstallState] = useState(() =>
+    typeof window !== "undefined" ? isDevNewInstall() : false
+  );
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
   
   const [profilePopout, setProfilePopout] = useState<{ user: any; left: number; top: number; direction: 'left' | 'right'; zone: 'chat' | 'sidebar' } | null>(null);
@@ -2160,6 +2164,29 @@ export function AppShell({ user }: { user: any }) {
                         >
                           <RotateCw className="w-5 h-5" /> Restart App
                         </button>
+
+                        {process.env.NODE_ENV === 'development' && (
+                          <div className="bg-input border border-subtle rounded-lg p-4 flex items-center justify-between">
+                            <div>
+                              <h4 className="text-main font-medium mb-1">Pretend this is a new install</h4>
+                              <p className="text-sm text-muted">
+                                Ignores saved settings and the .env fallback, then reopens the
+                                setup wizard on reload.
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => {
+                                const next = !devNewInstall;
+                                setDevNewInstall(next);
+                                setDevNewInstallState(next);
+                                setTimeout(() => window.location.reload(), 100);
+                              }}
+                              className={`w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ${devNewInstall ? 'bg-accent' : 'bg-sidebar border border-subtle'}`}
+                            >
+                              <div className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${devNewInstall ? 'translate-x-6' : 'translate-x-0'}`} />
+                            </button>
+                          </div>
+                        )}
 
                         <button 
                           onClick={() => {
