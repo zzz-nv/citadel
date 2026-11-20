@@ -1,5 +1,5 @@
 import path from 'path'
-import { app, ipcMain, session, desktopCapturer } from 'electron'
+import { app, ipcMain, session, desktopCapturer, shell } from 'electron'
 import serve from 'electron-serve'
 import Store from 'electron-store'
 import { createWindow } from './helpers'
@@ -43,6 +43,20 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
     ipcMain.handle('relaunch-app', () => {
       app.relaunch()
       app.exit(0)
+    })
+
+    // Setup screens link to Supabase and LiveKit. Opening those in the app
+    // window would navigate away from Citadel, so send them to the browser.
+    ipcMain.handle('open-external', (_event, url: unknown) => {
+      if (typeof url !== 'string') return false
+      try {
+        const parsed = new URL(url)
+        if (parsed.protocol !== 'https:') return false
+        void shell.openExternal(parsed.toString())
+        return true
+      } catch {
+        return false
+      }
     })
 
     // Setup wizard: Supabase Management API, in the main process only.
