@@ -175,6 +175,7 @@ export function AppShell({ user }: { user: any }) {
     typeof window !== "undefined" ? isDevNewInstall() : false
   );
   const [inviteCopied, setInviteCopied] = useState(false);
+  const [invitePopup, setInvitePopup] = useState(false);
   const [showReset, setShowReset] = useState(false);
   const [resetText, setResetText] = useState("");
   const [resetAck, setResetAck] = useState(false);
@@ -967,6 +968,20 @@ export function AppShell({ user }: { user: any }) {
         supabaseKey: inviteConfig.supabaseKey,
       })
     : "";
+
+  useEffect(() => {
+    // One-time introduction of the invite code, owners only. Members never see
+    // it — though note it is derived from their own settings, so this is
+    // presentation, not a permission boundary.
+    if (currentProfile?.role !== "owner") return;
+
+    try {
+      if (localStorage.getItem("citadel_invite_seen_v1") === "1") return;
+      setInvitePopup(true);
+    } catch {
+      // Storage unavailable: skip the popup, Settings still has the code.
+    }
+  }, [currentProfile]);
 
   const handleResetDevice = async () => {
     try {
@@ -1968,6 +1983,7 @@ export function AppShell({ user }: { user: any }) {
                         <button onClick={handleSaveProfile} className="bg-accent hover:opacity-90 text-white font-semibold py-2.5 px-8 rounded-lg transition-all duration-75">Save Changes</button>
                       </div>
 
+                      {currentProfile?.role === "owner" && (
                       <div className="mt-14 border-t border-subtle pt-10">
                         <h4 className="text-lg font-semibold text-main mb-2">Invite a friend</h4>
                         <p className="text-sm text-muted mb-4 max-w-xl">
@@ -1991,6 +2007,7 @@ export function AppShell({ user }: { user: any }) {
                           {inviteCopied ? "Copied" : "Copy invite code"}
                         </button>
                       </div>
+                      )}
 
                       <div className="mt-14 rounded-xl border border-red-500/30 bg-red-500/5 p-6">
                         <h4 className="text-lg font-semibold text-red-400 mb-2">Danger zone</h4>
@@ -2507,6 +2524,52 @@ export function AppShell({ user }: { user: any }) {
 
 
 
+
+        {invitePopup && (
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center">
+            <div className="bg-sidebar w-[520px] rounded-xl border border-subtle shadow-2xl p-6">
+              <h2 className="text-xl font-bold text-main mb-2">
+                This is how your friends can join
+              </h2>
+              <p className="text-sm text-muted mb-4 leading-relaxed">
+                Send them this code. They choose &quot;Join a Citadel&quot; on first launch and
+                paste it in. You can always find it again in Settings → Invite a friend.
+              </p>
+
+              <div className="mb-5 break-all rounded-lg border border-subtle bg-input p-4 font-mono text-xs leading-relaxed text-muted">
+                {inviteCode}
+              </div>
+
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={async () => {
+                    if (!inviteCode) return;
+                    if (await copyText(inviteCode)) {
+                      setInviteCopied(true);
+                      setTimeout(() => setInviteCopied(false), 2000);
+                    }
+                  }}
+                  className="px-4 py-2.5 text-sm font-medium text-accent hover:opacity-80"
+                >
+                  {inviteCopied ? "Copied" : "Copy code"}
+                </button>
+                <button
+                  onClick={() => {
+                    try {
+                      localStorage.setItem("citadel_invite_seen_v1", "1");
+                    } catch {
+                      // Ignore; it will simply show next launch.
+                    }
+                    setInvitePopup(false);
+                  }}
+                  className="px-4 py-2.5 text-sm font-bold text-main hover:text-accent"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {showReset && (
           <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center">
