@@ -3,6 +3,7 @@ import { app, ipcMain, session, desktopCapturer } from 'electron'
 import serve from 'electron-serve'
 import Store from 'electron-store'
 import { createWindow } from './helpers'
+import { clearManagementSession, registerManagementHandlers } from './management'
 
 
 
@@ -43,6 +44,9 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
       app.relaunch()
       app.exit(0)
     })
+
+    // Setup wizard: Supabase Management API, in the main process only.
+    registerManagementHandlers()
 
     ipcMain.handle('get-sources', async () => {
       const sources = await desktopCapturer.getSources({
@@ -134,5 +138,6 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 })()
 
 app.on('window-all-closed', () => {
+  clearManagementSession()
   app.quit()
 })
