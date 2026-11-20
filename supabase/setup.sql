@@ -27,6 +27,25 @@ create table if not exists public.profiles (
     check (display_name is null or char_length(display_name) <= 32)
 );
 
+-- Ownership. The first account to exist becomes the owner; everyone after
+-- that is a member. Added separately so an existing project picks it up too.
+alter table public.profiles
+  add column if not exists role text not null default 'member';
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_catalog.pg_constraint
+    where conname = 'profiles_role_check'
+      and conrelid = 'public.profiles'::regclass
+  ) then
+    alter table public.profiles
+      add constraint profiles_role_check check (role in ('owner', 'member'));
+  end if;
+end;
+$$;
+
 create table if not exists public.channels (
   id          uuid primary key default gen_random_uuid(),
   name        text not null,
@@ -158,6 +177,12 @@ create policy "Users can update own profile"
   using ((select auth.uid()) = id)
   with check ((select auth.uid()) = id);
 
+-- Members may edit their own display fields, but never their role. Column-level
+-- grants are the enforcement: a hand-crafted request that sets role fails.
+revoke update on public.profiles from authenticated;
+grant update (display_name, avatar_url, avatar_color)
+  on public.profiles to authenticated;
+
 -- -------------------------------------------------------------- storage ---
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -191,14 +216,19 @@ security definer
 set search_path = ''
 as $$
 begin
-  insert into public.profiles (id, username, avatar_color)
+  insert into public.profiles (id, username, avatar_color, role)
   values (
     new.id,
     coalesce(
       nullif(trim(new.raw_user_meta_data ->> 'username'), ''),
       'user-' || left(new.id::text, 8)
     ),
-    'bg-accent'
+    'bg-accent',
+    -- First account in the space owns it.
+    case
+      when exists (select 1 from public.profiles) then 'member'
+      else 'owner'
+    end
   );
   return new;
 end;
@@ -289,6 +319,8 @@ declare
   has_rls           boolean;
   has_policies      boolean;
   has_general       boolean;
+  has_roles         boolean;
+  has_users         boolean;
 begin
   select count(*) = 3 into has_tables
   from pg_catalog.pg_class c
@@ -344,6 +376,18 @@ begin
     select 1 from public.channels where name = 'general' and type = 'text'
   ) into has_general;
 
+  select exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'profiles'
+      and column_name = 'role'
+  ) into has_roles;
+
+  -- Not part of "ok": used by the wizard to refuse a project that is already
+  -- somebody's Citadel.
+  select exists (select 1 from auth.users) into has_users;
+
   return jsonb_build_object(
     'ok', coalesce(has_tables, false)
           and coalesce(has_realtime, false)
@@ -352,7 +396,8 @@ begin
           and coalesce(has_signup, false)
           and coalesce(has_rls, false)
           and coalesce(has_policies, false)
-          and coalesce(has_general, false),
+          and coalesce(has_general, false)
+          and coalesce(has_roles, false),
     'tables', coalesce(has_tables, false),
     'realtime', coalesce(has_realtime, false),
     'system_call', coalesce(has_system_call, false),
@@ -360,7 +405,9 @@ begin
     'signup_trigger', coalesce(has_signup, false),
     'rls', coalesce(has_rls, false),
     'policies', coalesce(has_policies, false),
-    'general_channel', coalesce(has_general, false)
+    'general_channel', coalesce(has_general, false),
+    'roles', coalesce(has_roles, false),
+    'users', coalesce(has_users, false)
   );
 end;
 $$;

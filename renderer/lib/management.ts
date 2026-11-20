@@ -32,6 +32,8 @@ export type SetupCheck = {
   rls: boolean;
   policies: boolean;
   general_channel: boolean;
+  roles: boolean;
+  users: boolean;
 };
 
 export type DeployedFunction = {
