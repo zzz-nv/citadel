@@ -3,22 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { Room } from "livekit-client";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Check,
-  ChevronRight,
-  Loader2,
-  ShieldCheck,
-} from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, Loader2 } from "lucide-react";
 import {
   isDevNewInstall,
+  isRepairMode,
   isSetupComplete,
   markSetupComplete,
   readStoredConfig,
   saveConfig,
   setDevNewInstall,
+  setRepairMode,
 } from "@/lib/config";
 import {
   hasManagementBridge,
@@ -27,7 +21,6 @@ import {
   type MgmtProject,
   type SetupCheck,
 } from "@/lib/management";
-import { encodeInvite } from "@/lib/invite";
 import {
   LIVEKIT_TOKEN_SOURCE,
   SETUP_SQL,
@@ -36,7 +29,6 @@ import {
 import { ChooseScreen } from "@/components/setup/ChooseScreen";
 import { JoinFlow } from "@/components/setup/JoinFlow";
 import {
-  AccountForm,
   CopyButton,
   Field,
   LinkChip,
@@ -46,18 +38,41 @@ import {
 } from "@/components/setup/ui";
 
 const STEPS = [
-  { id: 1, title: "Database", hint: "Connect your project" },
-  { id: 2, title: "Schema", hint: "Create the tables" },
-  { id: 3, title: "Functions", hint: "Deploy the two functions" },
-  { id: 4, title: "Voice keys", hint: "Add your LiveKit keys" },
-  { id: 5, title: "Sign-ups", hint: "Allow accounts without email" },
-  { id: 6, title: "Account", hint: "Create your login" },
-  { id: 7, title: "Final test", hint: "Check voice and images" },
+  {
+    id: 1,
+    title: "Database",
+    hint: "Connect your project",
+    description:
+      "Link this computer to a Supabase project. Citadel does the database work for you.",
+  },
+  {
+    id: 2,
+    title: "Schema",
+    hint: "Create the tables",
+    description:
+      "Creates the tables, buckets, policies and triggers, then checks every one of them.",
+  },
+  {
+    id: 3,
+    title: "Functions",
+    hint: "Deploy the two functions",
+    description: "Deploys the two functions the app uses for voice and images.",
+  },
+  {
+    id: 4,
+    title: "Voice keys",
+    hint: "Add your LiveKit keys",
+    description:
+      "Stores your LiveKit keys inside Supabase. They are never saved on this computer.",
+  },
+  {
+    id: 5,
+    title: "Sign-ups",
+    hint: "Allow accounts without email",
+    description:
+      "Turns off email confirmation so accounts need only a username and password.",
+  },
 ];
-
-// 1x1 transparent PNG, used once to prove uploads work.
-const TEST_PNG =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 type StepStatus = "idle" | "busy" | "ok" | "fail";
 type Flow = "choose" | "host" | "join";
@@ -71,8 +86,8 @@ export default function Setup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const [finished, setFinished] = useState(false);
   const [devNewInstall, setDevNewInstallState] = useState(false);
+  const [repair, setRepair] = useState(false);
   const [showSql, setShowSql] = useState(false);
 
   const [token, setToken] = useState("");
@@ -88,17 +103,17 @@ export default function Setup() {
   const [livekitKey, setLivekitKey] = useState("");
   const [livekitSecret, setLivekitSecret] = useState("");
 
-  const [voiceState, setVoiceState] = useState<StepStatus>("idle");
-  const [voiceError, setVoiceError] = useState("");
-  const [imageState, setImageState] = useState<StepStatus>("idle");
-  const [imageError, setImageError] = useState("");
-
   const clientRef = useRef<SupabaseClient | null>(null);
 
   useEffect(() => {
     setMounted(true);
     setDevNewInstallState(isDevNewInstall());
-    if (isSetupComplete()) router.replace("/");
+
+    const repairing = isRepairMode();
+    setRepair(repairing);
+    if (repairing) setFlow("host");
+
+    if (isSetupComplete() && !repairing) router.replace("/");
   }, [router]);
 
   const run = async (action: () => Promise<void>) => {
@@ -111,20 +126,6 @@ export default function Setup() {
       setError(err?.message || "Something went wrong. Try that step again.");
     } finally {
       setBusy(false);
-    }
-  };
-
-  const invalidateFrom = (fromStep: number) => {
-    if (fromStep <= 2) setChecks(null);
-    if (fromStep <= 3) {
-      setFunctionState({});
-      setRemoteFunctions([]);
-    }
-    if (fromStep <= 7) {
-      setVoiceState("idle");
-      setImageState("idle");
-      setVoiceError("");
-      setImageError("");
     }
   };
 
@@ -164,10 +165,13 @@ export default function Setup() {
         return;
       }
 
-      const health = await fetch(`${keys.data.url}/auth/v1/health`, {
+      const url = keys.data.url;
+      const key = keys.data.key;
+
+      const health = await fetch(`${url}/auth/v1/health`, {
         method: "GET",
         cache: "no-store",
-        headers: { apikey: keys.data.key },
+        headers: { apikey: key },
       }).catch(() => null);
 
       if (!health || !health.ok) {
@@ -177,10 +181,30 @@ export default function Setup() {
         return;
       }
 
-      saveConfig({ supabaseUrl: keys.data.url, supabaseKey: keys.data.key });
-      clientRef.current = createClient(keys.data.url, keys.data.key);
-      setProjectUrl(keys.data.url);
-      invalidateFrom(2);
+      // Refuse a project that is already somebody's Citadel. A half-finished
+      // setup (schema but no accounts) can be continued.
+      const probe = createClient(url, key);
+      let existing: SetupCheck | null = null;
+      try {
+        const { data, error: checkError } = await probe.rpc("setup_check");
+        if (!checkError && data) existing = data as SetupCheck;
+      } catch {
+        // No setup_check function yet: fresh project.
+      }
+
+      const stored = readStoredConfig();
+      const isThisDevice = stored?.supabaseUrl === url;
+
+      if (existing?.ok && existing.users && !((repair || isDevNewInstall()) && isThisDevice)) {
+        setError(
+          "This project is already a Citadel with accounts. Ask its owner for an invite code."
+        );
+        return;
+      }
+
+      saveConfig({ supabaseUrl: url, supabaseKey: key });
+      clientRef.current = probe;
+      setProjectUrl(url);
       setStep(2);
     });
 
@@ -202,7 +226,6 @@ export default function Setup() {
 
   const applyChecks = (result: SetupCheck): boolean => {
     setChecks(result);
-
     if (result?.ok) return true;
 
     const missing = Object.entries(result ?? {})
@@ -234,7 +257,6 @@ export default function Setup() {
           ? "Applied in parts, because the script was too large for one call."
           : ""
       );
-      invalidateFrom(3);
       setStep(3);
     });
 
@@ -242,7 +264,6 @@ export default function Setup() {
     run(async () => {
       const result2 = await readChecks();
       if (!result2 || !applyChecks(result2)) return;
-      invalidateFrom(3);
       setStep(3);
     });
 
@@ -282,7 +303,6 @@ export default function Setup() {
         return;
       }
 
-      invalidateFrom(4);
       setStep(4);
     });
 
@@ -311,7 +331,6 @@ export default function Setup() {
       }
 
       setLivekitSecret("");
-      invalidateFrom(5);
       setStep(5);
     });
 
@@ -326,99 +345,15 @@ export default function Setup() {
         setError("Supabase saved the change but still reports email confirmation as required.");
         return;
       }
-      invalidateFrom(6);
-      setStep(6);
-    });
 
-  const finish = async () => {
-    if (isDevNewInstall()) setDevNewInstall(false);
-    const stored = readStoredConfig();
-    if (stored) markSetupComplete(stored.supabaseUrl);
-    await mgmt.disconnect();
-    setFinished(true);
-  };
+      const stored = readStoredConfig();
+      if (isDevNewInstall()) setDevNewInstall(false);
+      if (stored) markSetupComplete(stored.supabaseUrl);
+      setRepairMode(false);
 
-  const handleTests = () =>
-    run(async () => {
-      const client = clientRef.current;
-      if (!client) {
-        setError("Lost the connection details. Go back to step 1.");
-        return;
-      }
-
-      let voiceOk = false;
-      setVoiceState("busy");
-      setVoiceError("");
-      try {
-        const { data, error: fnError } = await client.functions.invoke(
-          "livekit-token",
-          { body: { roomName: `setup-test-${Date.now()}` } }
-        );
-        if (fnError) throw fnError;
-        if (!data?.token || !data?.url) {
-          throw new Error("The function returned no token or URL. Check the LiveKit secrets.");
-        }
-
-        // Minting only proves the secrets exist. Connecting proves they are
-        // right, because the LiveKit server verifies the signature.
-        const room = new Room();
-        try {
-          await room.connect(data.url, data.token);
-        } finally {
-          await room.disconnect().catch(() => {});
-        }
-        voiceOk = true;
-        setVoiceState("ok");
-      } catch (err: any) {
-        setVoiceState("fail");
-        setVoiceError(err?.message || "Voice did not connect.");
-      }
-
-      let imageOk = false;
-      setImageState("busy");
-      setImageError("");
-      try {
-        const signed = await client.functions.invoke("storage-sign", {
-          body: {
-            action: "upload",
-            bucket: "chat-attachments",
-            contentType: "image/png",
-          },
-        });
-        if (signed.error) throw signed.error;
-        if (!signed.data?.path || !signed.data?.token) {
-          throw new Error(signed.data?.error || "The function returned no upload slot.");
-        }
-
-        const bytes = Uint8Array.from(atob(TEST_PNG), (char) => char.charCodeAt(0));
-        const blob = new Blob([bytes], { type: "image/png" });
-
-        const { error: uploadError } = await client.storage
-          .from("chat-attachments")
-          .uploadToSignedUrl(signed.data.path, signed.data.token, blob, {
-            contentType: "image/png",
-          });
-        if (uploadError) throw uploadError;
-
-        const removed = await client.functions.invoke("storage-sign", {
-          body: {
-            action: "delete",
-            bucket: "chat-attachments",
-            paths: [signed.data.path],
-          },
-        });
-        if (removed.error) throw removed.error;
-
-        imageOk = true;
-        setImageState("ok");
-      } catch (err: any) {
-        setImageState("fail");
-        setImageError(err?.message || "Image upload failed.");
-      }
-
-      if (voiceOk && imageOk) {
-        await finish();
-      }
+      // Full reload: the app builds its Supabase client from localStorage, so a
+      // soft route change would leave it empty on the login screen.
+      window.location.replace("/login");
     });
 
   if (!mounted) {
@@ -427,10 +362,6 @@ export default function Setup() {
         <Loader2 className="h-8 w-8 animate-spin text-accent" />
       </div>
     );
-  }
-
-  if (finished) {
-    return <Finished />;
   }
 
   if (flow === "choose") {
@@ -466,191 +397,181 @@ export default function Setup() {
     );
   }
 
+  const current = STEPS[step - 1];
+
   return (
-    <div className="flex min-h-screen w-full overflow-hidden bg-app font-sans text-main">
-      <aside className="flex w-[320px] flex-shrink-0 flex-col border-r border-subtle bg-sidebar px-8 py-10">
-        <div className="mb-10 flex items-center gap-3">
-          <img
-            src="/images/logo.png"
-            alt=""
-            className="h-11 w-11 object-contain"
-            onError={(event) => {
-              (event.currentTarget as HTMLImageElement).style.display = "none";
-            }}
-          />
-          <div>
-            <p className="text-base font-semibold">Citadel</p>
-            <p className="text-sm text-muted">First-time setup</p>
+    <div className="min-h-screen w-full bg-app font-sans text-main">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1320px]">
+        <aside className="flex w-[340px] flex-shrink-0 flex-col border-r border-subtle bg-sidebar px-10 py-12">
+          <div className="mb-12 flex items-center gap-3">
+            <img
+              src="/images/logo.png"
+              alt=""
+              className="h-12 w-12 object-contain"
+              onError={(event) => {
+                (event.currentTarget as HTMLImageElement).style.display = "none";
+              }}
+            />
+            <div>
+              <p className="text-lg font-semibold">Citadel</p>
+              <p className="text-sm text-muted">First-time setup</p>
+            </div>
           </div>
-        </div>
 
-        <ol className="flex flex-col gap-1">
-          {STEPS.map((item) => {
-            const status = step > item.id ? "done" : step === item.id ? "active" : "todo";
+          <ol className="flex flex-col gap-1">
+            {STEPS.map((item) => {
+              const status = step > item.id ? "done" : step === item.id ? "active" : "todo";
 
-            return (
-              <li
-                key={item.id}
-                className={`flex items-center gap-3 rounded-xl px-3 py-3 ${
-                  status === "active" ? "bg-hover" : ""
-                }`}
-              >
-                <span
-                  className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border text-sm font-semibold ${
-                    status === "done"
-                      ? "border-accent bg-accent text-white"
-                      : status === "active"
-                        ? "border-accent text-accent"
-                        : "border-subtle text-muted"
+              return (
+                <li
+                  key={item.id}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-3 ${
+                    status === "active" ? "bg-hover" : ""
                   }`}
                 >
-                  {status === "done" ? <Check className="h-4 w-4" /> : item.id}
-                </span>
-                <span className="min-w-0">
                   <span
-                    className={`block text-[15px] ${
-                      status === "todo" ? "text-muted" : "text-main"
+                    className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border text-sm font-semibold ${
+                      status === "done"
+                        ? "border-accent bg-accent text-white"
+                        : status === "active"
+                          ? "border-accent text-accent"
+                          : "border-subtle text-muted"
                     }`}
                   >
-                    {item.title}
+                    {status === "done" ? <Check className="h-4 w-4" /> : item.id}
                   </span>
-                  <span className="block truncate text-sm text-muted">{item.hint}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+                  <span className="min-w-0">
+                    <span
+                      className={`block text-base ${
+                        status === "todo" ? "text-muted" : "text-main"
+                      }`}
+                    >
+                      {item.title}
+                    </span>
+                    <span className="block truncate text-sm text-muted">{item.hint}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
 
-        <p className="mt-auto text-sm leading-relaxed text-muted">
-          Citadel will not open until every step passes.
-        </p>
-      </aside>
+          <p className="mt-auto text-sm leading-relaxed text-muted">
+            After these five steps you sign in, and Citadel runs one last check
+            before opening.
+          </p>
+        </aside>
 
-      <main className="flex min-w-0 flex-1 justify-center overflow-y-auto px-14 py-12">
-        <div className="w-full max-w-2xl pb-16">
-          <div className="mb-8 flex items-center gap-5">
-            <button
-              onClick={goBack}
-              disabled={busy}
-              className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-main disabled:opacity-50"
-            >
-              <ArrowLeft className="h-4 w-4" /> Back
-            </button>
-            <span className="text-sm text-muted">
-              Step {step} of {STEPS.length}
-            </span>
-          </div>
-
-          <h1 className="mb-2 text-3xl font-semibold text-main">{STEPS[step - 1].title}</h1>
-          {projectUrl && step > 1 && (
-            <p className="mb-8 text-sm text-muted">{projectUrl}</p>
-          )}
-          {!projectUrl && <div className="mb-8" />}
-
-          {devNewInstall && (
-            <div className="mb-6 rounded-xl border border-yellow-500/40 bg-yellow-500/10 px-4 py-3 text-sm text-yellow-300">
-              Pretend-new-install mode is on, so saved settings are ignored.
+        <main className="flex min-w-0 flex-1 justify-center px-16 py-14">
+          <div className="w-full max-w-3xl pb-16">
+            <div className="mb-10 flex items-center gap-5">
               <button
-                className="ml-2 underline"
-                onClick={() => {
-                  setDevNewInstall(false);
-                  setDevNewInstallState(false);
-                }}
+                onClick={goBack}
+                disabled={busy}
+                className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-main disabled:opacity-50"
               >
-                Turn it off
+                <ArrowLeft className="h-4 w-4" /> Back
               </button>
+              <span className="text-sm text-muted">
+                Step {step} of {STEPS.length}
+              </span>
             </div>
-          )}
 
-          {error && (
-            <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-500/50 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-              <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
+            {repair && (
+              <div className="mb-8 rounded-xl border border-yellow-500/40 bg-yellow-500/10 px-5 py-4 text-sm leading-relaxed text-yellow-300">
+                Repair mode. This device is already connected to a Citadel, so this
+                project is allowed even though it has accounts.
+              </div>
+            )}
 
-          {note && (
-            <div className="mb-6 rounded-xl border border-subtle bg-input px-4 py-3 text-sm text-muted">
-              {note}
-            </div>
-          )}
-
-          {step === 1 && (
-            <StepDatabase
-              token={token}
-              setToken={setToken}
-              busy={busy}
-              projects={projects}
-              selectedRef={selectedRef}
-              setSelectedRef={setSelectedRef}
-              onConnect={handleConnect}
-              onContinue={handlePickProject}
-            />
-          )}
-
-          {step === 2 && (
-            <StepSchema
-              busy={busy}
-              checks={checks}
-              showSql={showSql}
-              onToggleSql={() => setShowSql((value) => !value)}
-              onRun={handleSchema}
-              onRecheck={handleRecheck}
-            />
-          )}
-
-          {step === 3 && (
-            <StepFunctions
-              busy={busy}
-              state={functionState}
-              remote={remoteFunctions}
-              onRun={handleFunctions}
-            />
-          )}
-
-          {step === 4 && (
-            <StepSecrets
-              busy={busy}
-              url={livekitUrl}
-              setUrl={setLivekitUrl}
-              apiKey={livekitKey}
-              setApiKey={setLivekitKey}
-              secret={livekitSecret}
-              setSecret={setLivekitSecret}
-              onSave={handleSecrets}
-            />
-          )}
-
-          {step === 5 && <StepAuth busy={busy} onRun={handleAutoconfirm} />}
-
-          {step === 6 && (
-            <>
-              {clientRef.current ? (
-                <AccountForm
-                  client={clientRef.current}
-                  onSuccess={() => {
-                    invalidateFrom(7);
-                    setStep(7);
+            {devNewInstall && (
+              <div className="mb-8 rounded-xl border border-yellow-500/40 bg-yellow-500/10 px-5 py-4 text-sm text-yellow-300">
+                Pretend-new-install mode is on, so saved settings are ignored.
+                <button
+                  className="ml-2 underline"
+                  onClick={() => {
+                    setDevNewInstall(false);
+                    setDevNewInstallState(false);
                   }}
-                />
-              ) : (
-                <p className="text-muted">Go back to step 1 and connect a project first.</p>
-              )}
-            </>
-          )}
+                >
+                  Turn it off
+                </button>
+              </div>
+            )}
 
-          {step === 7 && (
-            <StepTests
-              busy={busy}
-              voiceState={voiceState}
-              voiceError={voiceError}
-              imageState={imageState}
-              imageError={imageError}
-              onRun={handleTests}
-            />
-          )}
-        </div>
-      </main>
+            <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
+              <h1 className="mb-3 text-4xl font-semibold text-main">{current.title}</h1>
+              <p className="mb-10 max-w-2xl text-lg leading-relaxed text-muted">
+                {current.description}
+              </p>
+
+              {projectUrl && step > 1 && (
+                <p className="-mt-6 mb-8 font-mono text-sm text-muted">{projectUrl}</p>
+              )}
+
+              {error && (
+                <div className="mb-8 flex items-start gap-3 rounded-xl border border-red-500/50 bg-red-500/10 px-5 py-4 text-base text-red-400">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {note && (
+                <div className="mb-8 rounded-xl border border-subtle bg-input px-5 py-4 text-base text-muted">
+                  {note}
+                </div>
+              )}
+
+              {step === 1 && (
+                <StepDatabase
+                  token={token}
+                  setToken={setToken}
+                  busy={busy}
+                  projects={projects}
+                  selectedRef={selectedRef}
+                  setSelectedRef={setSelectedRef}
+                  onConnect={handleConnect}
+                  onContinue={handlePickProject}
+                />
+              )}
+
+              {step === 2 && (
+                <StepSchema
+                  busy={busy}
+                  checks={checks}
+                  showSql={showSql}
+                  onToggleSql={() => setShowSql((value) => !value)}
+                  onRun={handleSchema}
+                  onRecheck={handleRecheck}
+                />
+              )}
+
+              {step === 3 && (
+                <StepFunctions
+                  busy={busy}
+                  state={functionState}
+                  remote={remoteFunctions}
+                  onRun={handleFunctions}
+                />
+              )}
+
+              {step === 4 && (
+                <StepSecrets
+                  busy={busy}
+                  url={livekitUrl}
+                  setUrl={setLivekitUrl}
+                  apiKey={livekitKey}
+                  setApiKey={setLivekitKey}
+                  secret={livekitSecret}
+                  setSecret={setLivekitSecret}
+                  onSave={handleSecrets}
+                />
+              )}
+
+              {step === 5 && <StepAuth busy={busy} onRun={handleAutoconfirm} />}
+            </div>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
@@ -676,12 +597,7 @@ function StepDatabase({
 }) {
   return (
     <div>
-      <p className="mb-8 text-base leading-relaxed text-muted">
-        Citadel creates the tables, buckets and functions in your Supabase
-        project. It needs a token once, so it can do that for you.
-      </p>
-
-      <div className="mb-8 rounded-xl border border-subtle bg-sidebar p-5 text-sm leading-relaxed">
+      <div className="mb-8 rounded-xl border border-subtle bg-sidebar p-6 text-base leading-relaxed">
         <p className="text-main">
           Create a token at{" "}
           <LinkChip href="https://supabase.com/dashboard/account/tokens">
@@ -693,7 +609,10 @@ function StepDatabase({
         </p>
         <p className="mt-2 text-muted">
           Need a project?{" "}
-          <LinkChip href="https://supabase.com/dashboard/projects">Create a blank one</LinkChip>.
+          <LinkChip href="https://supabase.com/dashboard/projects">
+            Create a blank one
+          </LinkChip>
+          .
         </p>
       </div>
 
@@ -715,20 +634,20 @@ function StepDatabase({
 
       {projects.length > 0 && (
         <>
-          <div className="mt-10 mb-3 text-sm font-semibold text-main">Pick the project</div>
+          <div className="mt-12 mb-4 text-base font-semibold text-main">Pick the project</div>
           <div className="grid gap-2">
             {projects.map((project) => (
               <button
                 key={project.ref}
                 onClick={() => setSelectedRef(project.ref)}
-                className={`flex items-center justify-between rounded-xl border px-5 py-4 text-left transition-colors ${
+                className={`flex items-center justify-between rounded-xl border px-6 py-5 text-left transition-colors ${
                   selectedRef === project.ref
                     ? "border-accent bg-accent/10"
                     : "border-subtle bg-input hover:border-muted"
                 }`}
               >
                 <span>
-                  <span className="block text-base text-main">{project.name}</span>
+                  <span className="block text-lg text-main">{project.name}</span>
                   <span className="block font-mono text-xs text-muted">{project.ref}</span>
                 </span>
                 <span className="text-xs text-muted">{project.status}</span>
@@ -736,7 +655,7 @@ function StepDatabase({
             ))}
           </div>
 
-          <div className="mt-6">
+          <div className="mt-8">
             <PrimaryButton onClick={onContinue} disabled={!selectedRef} busy={busy}>
               Use this project
             </PrimaryButton>
@@ -772,19 +691,14 @@ function StepSchema({
         ["Row-level security", checks.rls],
         ["Policies", checks.policies],
         ["#general channel", checks.general_channel],
+        ["Owner role", checks.roles],
       ]
     : [];
 
   return (
     <div>
-      <p className="mb-8 text-base leading-relaxed text-muted">
-        Creates the three tables, both storage buckets, the policies, the
-        sign-up trigger and the realtime publication — then checks every one of
-        them.
-      </p>
-
       {checks && (
-        <div className="mb-8 grid gap-2 rounded-xl border border-subtle bg-input p-5 text-base">
+        <div className="mb-8 grid gap-2 rounded-xl border border-subtle bg-input p-6 text-base">
           {rows.map(([label, ok]) => (
             <div key={label as string} className="flex items-center justify-between">
               <span className="text-muted">{label}</span>
@@ -813,18 +727,18 @@ function StepSchema({
       </div>
 
       {showSql && (
-        <div className="mt-8">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="text-sm text-muted">
+        <div className="mt-10">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
               If the automatic step fails, paste this into the{" "}
               <LinkChip href="https://supabase.com/dashboard/project/_/sql/new">
                 Supabase SQL editor
               </LinkChip>
               , run it, then press Check again.
             </p>
-            <CopyButton value={SETUP_SQL} label="Copy SQL" compact />
+            <CopyButton value={SETUP_SQL} label="Copy SQL" />
           </div>
-          <pre className="max-h-72 overflow-auto rounded-xl border border-subtle bg-input p-5 text-xs leading-relaxed text-muted">
+          <pre className="max-h-80 overflow-auto rounded-xl border border-subtle bg-input p-6 text-xs leading-relaxed text-muted">
             {SETUP_SQL}
           </pre>
         </div>
@@ -851,12 +765,7 @@ function StepFunctions({
 
   return (
     <div>
-      <p className="mb-8 text-base leading-relaxed text-muted">
-        Deploys both functions with JWT verification off, because they check the
-        signed-in user themselves.
-      </p>
-
-      <div className="mb-8 grid gap-2 rounded-xl border border-subtle bg-input p-5">
+      <div className="mb-8 grid gap-2 rounded-xl border border-subtle bg-input p-6">
         {rows.map(([slug, label]) => {
           const status = state[slug] ?? "idle";
           return (
@@ -923,16 +832,10 @@ function StepSecrets({
 }) {
   return (
     <div>
-      <p className="mb-4 text-base leading-relaxed text-muted">
-        Copy these from{" "}
-        <LinkChip href="https://cloud.livekit.io">cloud.livekit.io</LinkChip> →
-        Settings → Keys. They are sent to Supabase as function secrets and are
-        not saved by Citadel.
-      </p>
-
-      <div className="mb-8 rounded-xl border border-subtle bg-sidebar p-5 text-sm text-muted">
-        Lost your secret? Create a new key in LiveKit. The old key keeps working
-        for any other Citadel that already uses it.
+      <div className="mb-8 rounded-xl border border-subtle bg-sidebar p-6 text-base leading-relaxed text-muted">
+        Copy these from <LinkChip href="https://cloud.livekit.io">cloud.livekit.io</LinkChip> →
+        Settings → Keys. Lost your secret? Create a new key; the old one keeps
+        working for any other Citadel that already uses it.
       </div>
 
       <Field label="LiveKit URL">
@@ -974,124 +877,14 @@ function StepSecrets({
 function StepAuth({ busy, onRun }: { busy: boolean; onRun: () => void }) {
   return (
     <div>
-      <p className="mb-8 text-base leading-relaxed text-muted">
-        Citadel accounts use a username and password, so no email is ever sent.
-        This turns off Supabase&apos;s &quot;Confirm email&quot; requirement.
-      </p>
+      <div className="mb-8 rounded-xl border border-subtle bg-sidebar p-6 text-base leading-relaxed text-muted">
+        After this you will create your account on the normal Citadel sign-in
+        screen. The first account becomes the owner of this Citadel.
+      </div>
 
       <PrimaryButton onClick={onRun} busy={busy}>
         Allow sign-ups without email
       </PrimaryButton>
-    </div>
-  );
-}
-
-function StepTests({
-  busy,
-  voiceState,
-  voiceError,
-  imageState,
-  imageError,
-  onRun,
-}: {
-  busy: boolean;
-  voiceState: StepStatus;
-  voiceError: string;
-  imageState: StepStatus;
-  imageError: string;
-  onRun: () => void;
-}) {
-  const row = (label: string, state: StepStatus, message: string) => (
-    <div className="flex items-start justify-between gap-4 border-b border-subtle py-4 last:border-b-0">
-      <span className="text-base text-main">{label}</span>
-      <span className="text-right text-base">
-        <span
-          className={
-            state === "ok"
-              ? "text-green-400"
-              : state === "fail"
-                ? "text-red-400"
-                : state === "busy"
-                  ? "text-accent"
-                  : "text-muted"
-          }
-        >
-          {state === "ok"
-            ? "passed"
-            : state === "fail"
-              ? "failed"
-              : state === "busy"
-                ? "testing…"
-                : "not tested"}
-        </span>
-        {message && <span className="mt-1 block text-sm text-red-400">{message}</span>}
-      </span>
-    </div>
-  );
-
-  return (
-    <div>
-      <p className="mb-8 text-base leading-relaxed text-muted">
-        Voice connects to a throwaway room, which proves the LiveKit keys are
-        correct. Images upload a single pixel and delete it again.
-      </p>
-
-      <div className="mb-8 rounded-xl border border-subtle bg-input px-5">
-        {row("Voice", voiceState, voiceError)}
-        {row("Image upload", imageState, imageError)}
-      </div>
-
-      <PrimaryButton onClick={onRun} busy={busy}>
-        Run the final test
-      </PrimaryButton>
-    </div>
-  );
-}
-
-function Finished() {
-  const stored = readStoredConfig();
-  const code = stored
-    ? encodeInvite({ supabaseUrl: stored.supabaseUrl, supabaseKey: stored.supabaseKey })
-    : "";
-
-  return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-app p-10 text-main">
-      <div className="w-full max-w-2xl">
-        <div className="mb-4 flex items-center gap-3">
-          <ShieldCheck className="h-9 w-9 text-green-400" />
-          <h1 className="text-3xl font-semibold">Setup complete</h1>
-        </div>
-
-        <p className="mb-8 text-base leading-relaxed text-muted">
-          Your backend is ready and this computer is connected to it.
-        </p>
-
-        <div className="mb-8 rounded-xl border border-yellow-500/40 bg-yellow-500/10 px-5 py-4 text-sm leading-relaxed text-yellow-300">
-          Delete your Supabase access token now at{" "}
-          <LinkChip href="https://supabase.com/dashboard/account/tokens">
-            supabase.com/dashboard/account/tokens
-          </LinkChip>
-          . Citadel never saved it, but it still exists on Supabase.
-        </div>
-
-        <div className="mb-10 rounded-xl border border-subtle bg-sidebar p-6">
-          <h2 className="mb-2 text-lg font-semibold">This is how your friends can join</h2>
-          <p className="mb-4 text-sm leading-relaxed text-muted">
-            Send them this code. They choose &quot;Join a Citadel&quot; on first launch and
-            paste it in. You can find it again in Settings → Invite a friend.
-          </p>
-
-          <div className="mb-4 break-all rounded-lg border border-subtle bg-input px-4 py-3 font-mono text-xs leading-relaxed text-muted">
-            {code}
-          </div>
-
-          <CopyButton value={code} label="Copy invite code" />
-        </div>
-
-        <PrimaryButton onClick={() => window.location.replace("/")}>
-          Open Citadel <ChevronRight className="h-4 w-4" />
-        </PrimaryButton>
-      </div>
     </div>
   );
 }

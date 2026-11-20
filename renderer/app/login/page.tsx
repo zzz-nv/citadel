@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase"; 
-import { isSetupComplete } from "@/lib/config";
+import { readStoredConfig } from "@/lib/config";
 
 export default function Login() {
   const router = useRouter();
@@ -16,9 +16,17 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Same hard gate as the main page: no sign-in before setup is finished.
   useEffect(() => {
-    if (!isSetupComplete() || !supabase) router.replace("/setup");
+    // A backend is required; a finished setup is not. This screen is part of
+    // the setup flow now.
+    if (!readStoredConfig() || !supabase) {
+      router.replace("/setup");
+      return;
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) router.replace("/");
+    });
   }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -52,7 +60,7 @@ export default function Login() {
       }
 
       // If successful, go to the main chat UI
-      router.push("/");
+      router.replace("/");
       
     } catch (error: any) {
       // Show the error message (e.g., "Invalid login credentials")

@@ -14,6 +14,8 @@ export type SetupConfig = {
 
 export const CONFIG_KEY = "setup_config_v1";
 export const COMPLETE_KEY = "setup_complete_v1";
+export const VERIFIED_KEY = "setup_verified_v1";
+export const REPAIR_KEY = "setup_repair_v1";
 export const DEV_NEW_INSTALL_KEY = "setup_dev_new_install_v1";
 
 const isDevelopment = process.env.NODE_ENV === "development";
@@ -126,6 +128,8 @@ export function clearConfig(): void {
 
   localStorage.removeItem(CONFIG_KEY);
   localStorage.removeItem(COMPLETE_KEY);
+  localStorage.removeItem(VERIFIED_KEY);
+  localStorage.removeItem(REPAIR_KEY);
 }
 
 /**
@@ -151,4 +155,56 @@ export function markSetupComplete(url: string): void {
   };
 
   localStorage.setItem(COMPLETE_KEY, JSON.stringify(record));
+}
+
+/**
+ * True once the first run passed the voice and upload check. The app does not
+ * open before this — it is the last gate.
+ */
+export function isSetupVerified(): boolean {
+  if (isDevNewInstall()) return false;
+
+  const stored = readStoredConfig();
+  if (!stored) return false;
+
+  const done = readJson<SetupComplete>(VERIFIED_KEY);
+  return !!done && trimUrl(done.url) === stored.supabaseUrl;
+}
+
+export function markSetupVerified(url: string): void {
+  if (typeof window === "undefined") return;
+
+  const record: SetupComplete = {
+    url: trimUrl(url),
+    verifiedAt: new Date().toISOString(),
+  };
+
+  localStorage.setItem(VERIFIED_KEY, JSON.stringify(record));
+}
+
+export function clearSetupVerified(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(VERIFIED_KEY);
+}
+
+/**
+ * Set by the check page when it fails, so the wizard may run against a project
+ * that already has accounts — the one exception to the "already a Citadel"
+ * guard. Only for the project this device is already configured with.
+ */
+export function isRepairMode(): boolean {
+  if (typeof window === "undefined") return false;
+
+  try {
+    return localStorage.getItem(REPAIR_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setRepairMode(on: boolean): void {
+  if (typeof window === "undefined") return;
+
+  if (on) localStorage.setItem(REPAIR_KEY, "1");
+  else localStorage.removeItem(REPAIR_KEY);
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { isSetupComplete } from "@/lib/config";
+import { isSetupComplete, isSetupVerified, readStoredConfig } from "@/lib/config";
 import { Loader2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 
@@ -13,27 +13,37 @@ export default function Home() {
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
-    // Hard gate: nothing inside the app runs until setup finished on this
-    // computer. No skip, no "later".
-    if (!isSetupComplete() || !supabase) {
+    const config = readStoredConfig();
+
+    // Hard gate, in order: a backend, a finished setup, a session, and the
+    // one-time voice/upload check. Nothing inside the app runs before all four.
+    if (!config || !isSetupComplete() || !supabase) {
       router.replace("/setup");
       return;
     }
 
-    // Check active session
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) {
-        router.push("/login");
-      } else {
-        setUser(session.user);
+        router.replace("/login");
+        return;
       }
+      if (!isSetupVerified()) {
+        router.replace("/setup/check");
+        return;
+      }
+      setUser(session.user);
       setLoading(false);
     });
 
     // Listen for logout events
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) router.push("/login");
-      else setUser(session.user);
+      if (!session) {
+        router.replace("/login");
+      } else if (!isSetupVerified()) {
+        router.replace("/setup/check");
+      } else {
+        setUser(session.user);
+      }
     });
 
     return () => subscription.unsubscribe();
