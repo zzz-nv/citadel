@@ -13,6 +13,7 @@ import { ConnectionState, LocalAudioTrack, LocalParticipant, RoomEvent, Track } 
 
 import "@livekit/components-styles";
 import { supabase } from "@/lib/supabase";
+import { loadConfig } from "@/lib/config";
 
 import { SOUNDS } from "@/lib/sounds";
 const MAX_KRISP_RETRIES = 5;
@@ -43,8 +44,8 @@ export function VoiceRoom({
   children: React.ReactNode;
 }) {
   const [token, setToken] = useState<string | null>(null);
+  const [serverUrl, setServerUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const serverUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL!;
 
   // Stable ref so the unmount cleanup can clear the live room without listing
   // the callback in the effect deps (AppShell passes it inline).
@@ -54,6 +55,7 @@ export function VoiceRoom({
   useEffect(() => {
     let isMounted = true;
     setToken(null);
+    setServerUrl(null);
     setError(null);
 
     if (!roomName) return;
@@ -65,7 +67,21 @@ export function VoiceRoom({
           { body: { roomName } }
         );
         if (fnError) throw fnError;
-        if (isMounted) setToken(data.token);
+
+        // The function owns the URL, so changing LiveKit projects never needs
+        // a rebuild. The other two are only fallbacks for an older deployment.
+        const url: string | null =
+          data.url ||
+          loadConfig()?.livekitUrl ||
+          process.env.NEXT_PUBLIC_LIVEKIT_URL ||
+          null;
+
+        if (!url) throw new Error("Voice server is not configured");
+
+        if (isMounted) {
+          setToken(data.token);
+          setServerUrl(url);
+        }
       } catch (err: any) {
         if (isMounted) setError(err.message || "Failed to connect");
       }
@@ -91,8 +107,8 @@ export function VoiceRoom({
 
       <LiveKitRoom
         token={token || ""}
-        serverUrl={serverUrl}
-        connect={!!token}
+        serverUrl={serverUrl ?? ""}
+        connect={!!token && !!serverUrl}
         audio={false} // Only pre warm the mic if joining unmuted
         video={false} // MicInitializer is the single owner of mic state
         options={{

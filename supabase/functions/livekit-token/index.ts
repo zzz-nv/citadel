@@ -7,6 +7,9 @@ import { createClient } from 'npm:@supabase/supabase-js@^2'
 
 const LIVEKIT_API_KEY = Deno.env.get('LIVEKIT_API_KEY')
 const LIVEKIT_API_SECRET = Deno.env.get('LIVEKIT_API_SECRET')
+// Returned to the client alongside the token so the app never needs the URL
+// compiled in. Set with `supabase secrets set LIVEKIT_URL=wss://...`.
+const LIVEKIT_URL = Deno.env.get('LIVEKIT_URL')
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -123,8 +126,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const claims = decodeJwtPayload(token)
 
     // This is the key diagnostic line: `video.room` must equal the room the
-    // client asked for, and `iss` must be the API key of the project that
-    // NEXT_PUBLIC_LIVEKIT_URL points at.
+    // client asked for, and `iss` must be the API key of the LiveKit project
+    // LIVEKIT_URL points at.
     console.log('[livekit-token] minted token', {
       roomNameFromRequest: roomName,
       grant,
@@ -142,7 +145,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // Uncomment for a one-off deep dive (prints a usable 2h credential to logs):
     // console.log('[livekit-token] full token', token)
 
-    return json({ token, identity: at.identity, roomName })
+    return json({ token, url: LIVEKIT_URL ?? null, identity: at.identity, roomName })
   } catch (err) {
     console.error('[livekit-token] failed to mint token:', err)
     return json({ error: err.message }, 500)
