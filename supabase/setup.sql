@@ -415,6 +415,11 @@ $$;
 revoke all on function public.setup_check() from public;
 grant execute on function public.setup_check() to anon, authenticated;
 
+-- Tell PostgREST to pick the function up now instead of on its next poll.
+-- Without this, the first check right after setup can hit a stale schema
+-- cache and report "could not find the function ... in the schema cache".
+notify pgrst, 'reload schema';
+
 commit;
 
 -- ---------------------------------------------------------------------------

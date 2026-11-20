@@ -215,13 +215,26 @@ export default function Setup() {
       return null;
     }
 
-    const { data, error: rpcError } = await client.rpc("setup_check");
-    if (rpcError) {
-      setError(`The check failed: ${rpcError.message}`);
-      return null;
+    // Right after setup.sql runs, PostgREST may still be serving an old schema
+    // cache. It is a timing issue, not a failure, so give it a few seconds.
+    let lastMessage = "";
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const { data, error: rpcError } = await client.rpc("setup_check");
+      if (!rpcError) return data as SetupCheck;
+
+      lastMessage = rpcError.message;
+
+      const staleCache =
+        rpcError.code === "PGRST202" ||
+        /schema cache|could not find the function/i.test(rpcError.message);
+
+      if (!staleCache) break;
+      await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
     }
 
-    return data as SetupCheck;
+    setError(`The check failed: ${lastMessage}`);
+    return null;
   };
 
   const applyChecks = (result: SetupCheck): boolean => {
