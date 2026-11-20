@@ -45,20 +45,6 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
       app.exit(0)
     })
 
-    // Setup screens link to Supabase and LiveKit. Opening those in the app
-    // window would navigate away from Citadel, so send them to the browser.
-    ipcMain.handle('open-external', (_event, url: unknown) => {
-      if (typeof url !== 'string') return false
-      try {
-        const parsed = new URL(url)
-        if (parsed.protocol !== 'https:') return false
-        void shell.openExternal(parsed.toString())
-        return true
-      } catch {
-        return false
-      }
-    })
-
     // Setup wizard: Supabase Management API, in the main process only.
     registerManagementHandlers()
 
@@ -112,6 +98,24 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
     
     mainWindow.removeMenu();
+
+    // Any https link (Supabase, LiveKit) opens in the system browser instead
+    // of replacing the app window. Same-window navigation away is blocked so a
+    // stray link can never take over the app.
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+      if (url.startsWith('https://')) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
+
+    mainWindow.webContents.on('will-navigate', (event, url) => {
+      try {
+        const target = new URL(url)
+        const current = new URL(mainWindow.webContents.getURL())
+        if (target.origin !== current.origin) event.preventDefault()
+      } catch {
+        event.preventDefault()
+      }
+    })
 
      // Block all refresh shortcuts
     mainWindow.webContents.on('before-input-event', (event, input) => {
