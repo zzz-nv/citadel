@@ -94,6 +94,7 @@ export default function Setup() {
   const [projects, setProjects] = useState<MgmtProject[]>([]);
   const [selectedRef, setSelectedRef] = useState("");
   const [projectUrl, setProjectUrl] = useState("");
+  const [guard, setGuard] = useState<{ url: string; key: string } | null>(null);
 
   const [checks, setChecks] = useState<SetupCheck | null>(null);
   const [functionState, setFunctionState] = useState<Record<string, StepStatus>>({});
@@ -152,8 +153,18 @@ export default function Setup() {
       }
     });
 
+  const adoptProject = (url: string, key: string, probe: SupabaseClient) => {
+    saveConfig({ supabaseUrl: url, supabaseKey: key });
+    clientRef.current = probe;
+    setProjectUrl(url);
+    setGuard(null);
+    setStep(2);
+  };
+
   const handlePickProject = () =>
     run(async () => {
+      setGuard(null);
+
       if (!selectedRef) {
         setError("Pick a project first.");
         return;
@@ -181,17 +192,18 @@ export default function Setup() {
         return;
       }
 
-      // Refuse a project that is already somebody's Citadel. A half-finished
-      // setup (schema but no accounts) can be continued.
-      const probe = createClient(url, key, {
-        // Throwaway client: it only checks the schema and must never take part
-        // in auth, or it would share a storage key with the app's client.
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-          detectSessionInUrl: false,
-        },
-      });
+      // Throwaway client: it only checks the schema and must never take part
+      // in auth, or it would share a storage key with the app's client.
+      const makeProbe = () =>
+        createClient(url, key, {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+        });
+
+      const probe = makeProbe();
       let existing: SetupCheck | null = null;
       try {
         const { data, error: checkError } = await probe.rpc("setup_check");
@@ -204,16 +216,31 @@ export default function Setup() {
       const isThisDevice = stored?.supabaseUrl === url;
 
       if (existing?.ok && existing.users && !((repair || isDevNewInstall()) && isThisDevice)) {
-        setError(
-          "This project is already a Citadel with accounts. Ask its owner for an invite code."
-        );
+        // Not an error: the owner may still proceed, and any other person
+        // should join with an invite code instead.
+        setGuard({ url, key });
         return;
       }
 
-      saveConfig({ supabaseUrl: url, supabaseKey: key });
-      clientRef.current = probe;
-      setProjectUrl(url);
-      setStep(2);
+      adoptProject(url, key, probe);
+    });
+
+  const handleOwnerOverride = () =>
+    run(async () => {
+      if (!guard) return;
+
+      setRepairMode(true);
+      setRepair(true);
+
+      const probe = createClient(guard.url, guard.key, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      });
+
+      adoptProject(guard.url, guard.key, probe);
     });
 
   const readChecks = async (): Promise<SetupCheck | null> => {
@@ -552,6 +579,9 @@ export default function Setup() {
                   setSelectedRef={setSelectedRef}
                   onConnect={handleConnect}
                   onContinue={handlePickProject}
+                  guard={guard}
+                  onOwnerOverride={handleOwnerOverride}
+                  onDismissGuard={() => setGuard(null)}
                 />
               )}
 
@@ -606,6 +636,9 @@ function StepDatabase({
   setSelectedRef,
   onConnect,
   onContinue,
+  guard,
+  onOwnerOverride,
+  onDismissGuard,
 }: {
   token: string;
   setToken: (value: string) => void;
@@ -615,6 +648,9 @@ function StepDatabase({
   setSelectedRef: (value: string) => void;
   onConnect: () => void;
   onContinue: () => void;
+  guard: { url: string; key: string } | null;
+  onOwnerOverride: () => void;
+  onDismissGuard: () => void;
 }) {
   return (
     <div>
@@ -682,6 +718,24 @@ function StepDatabase({
             </PrimaryButton>
           </div>
         </>
+      )}
+
+      {guard && (
+        <div className="mt-8 rounded-xl border border-yellow-500/40 bg-yellow-500/10 p-6">
+          <p className="text-base text-yellow-300">
+            This project already belongs to a Citadel with accounts.
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            If you are its owner, continue and repair. Anyone else should go back
+            and join with an invite code instead.
+          </p>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <PrimaryButton onClick={onOwnerOverride} busy={busy}>
+              I am the owner
+            </PrimaryButton>
+            <SecondaryButton onClick={onDismissGuard}>Cancel</SecondaryButton>
+          </div>
+        </div>
       )}
     </div>
   );
