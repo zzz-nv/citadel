@@ -6,7 +6,7 @@ import { ConnectionState } from "livekit-client";
 import { VoiceStage } from "@/components/VoiceStage";
 import { PrivateStage } from "@/components/PrivateStage";
 import { useRoomMessages } from "@/hooks/useRoomMessages";
-import { supabase } from "@/lib/supabase";
+import { uploadImage } from "@/lib/storage";
 import imageCompression from 'browser-image-compression';
 
 type Channel = { id: string; name: string; type: 'text' | 'voice' };
@@ -166,13 +166,7 @@ export function ChatArea({
       });
 
      
-      const filePath = `${user.id}-${Date.now()}.jpg`;
-
-      const { error: uploadError } = await supabase.storage.from('chat-attachments').upload(filePath, compressedFile);
-      
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage.from('chat-attachments').getPublicUrl(filePath);
+      const { publicUrl } = await uploadImage('chat-attachments', compressedFile);
       setPendingImageUrl(publicUrl);
       
     } catch (error) {

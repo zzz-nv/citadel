@@ -4,8 +4,12 @@
 # `supabase link --project-ref <ref>` or `--project-ref <ref>` on deploy.
 project_id = "citadel"
 
-# JWT verification is disabled for this function so the gateway lets the
+# JWT verification is disabled for these functions so the gateway lets the
 # browser's CORS preflight (OPTIONS, no Authorization header) through instead
-# of answering it with 401. Equivalent to `--no-verify-jwt` on the CLI.
+# of answering it with 401. Both functions check the user themselves.
+# Equivalent to `--no-verify-jwt` on the CLI.
 [functions.livekit-token]
+verify_jwt = false
+
+[functions.storage-sign]
 verify_jwt = false

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { ConnectionState, LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
+import { uploadImage, deleteFiles } from "@/lib/storage";
 
 
 const LOGO_FALLBACK =
@@ -925,20 +926,19 @@ export function AppShell({ user }: { user: any }) {
         // Strip any query params like ?t=123 before extracting the path
         const cleanUrl = settingsAvatarUrl.split('?')[0];
         const oldPath = cleanUrl.split('/avatars/').pop();
-        
+
         if (oldPath) {
-          const { error: deleteError } = await supabase.storage.from('avatars').remove([oldPath]);
-          if (deleteError) console.error("Failed to delete old avatar:", deleteError);
+          try {
+            await deleteFiles('avatars', [oldPath]);
+          } catch (deleteError) {
+            console.error("Failed to delete old avatar:", deleteError);
+          }
         }
       }
 
-      // 3. Upload the new compressed avatar with a cache-busting timestamp
-      const filePath = `${user.id}/avatar-${Date.now()}.jpg`;
-      const { error: uploadError } = await supabase.storage.from('avatars').upload(filePath, compressedFile);
-      
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(filePath);
+      // 3. Upload through the storage-sign function. It picks the path inside
+      // this user's folder, so cache busting comes from the filename.
+      const { publicUrl } = await uploadImage('avatars', compressedFile);
       setSettingsAvatarUrl(publicUrl);
       
     } catch (error) {
@@ -1046,21 +1046,18 @@ export function AppShell({ user }: { user: any }) {
         if (msgs && msgs.length > 0) {
           const filePaths = msgs.map(m => {
             try {
-              
               const url = new URL(m.attachment_url);
-              const parts = url.pathname.split('/');
-              return parts[parts.length - 1]; 
+              // Keep the folder: paths look like <user id>/<file>.jpg
+              return url.pathname.split('/chat-attachments/').pop() || null;
             } catch {
               return null;
             }
           }).filter(Boolean) as string[];
 
           if (filePaths.length > 0) {
-            const { error: storageError } = await supabase.storage
-              .from('chat-attachments')
-              .remove(filePaths);
-              
-            if (storageError) {
+            try {
+              await deleteFiles('chat-attachments', filePaths);
+            } catch (storageError) {
               console.error("STORAGE DELETE FAILED:", storageError);
               alert("Warning: Messages deleted, but images could not be removed from storage.");
             }
