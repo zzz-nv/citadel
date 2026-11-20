@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase"; 
+import { isSetupComplete } from "@/lib/config";
 
 export default function Login() {
   const router = useRouter();
@@ -14,6 +15,11 @@ export default function Login() {
   // States for UI feedback
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+
+  // Same hard gate as the main page: no sign-in before setup is finished.
+  useEffect(() => {
+    if (!isSetupComplete() || !supabase) router.replace("/setup");
+  }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

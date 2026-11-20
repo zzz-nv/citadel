@@ -14,6 +14,9 @@ export type SetupConfig = {
 
 export const CONFIG_KEY = "setup_config_v1";
 export const COMPLETE_KEY = "setup_complete_v1";
+export const DEV_NEW_INSTALL_KEY = "setup_dev_new_install_v1";
+
+const isDevelopment = process.env.NODE_ENV === "development";
 
 type SetupComplete = {
   url: string;
@@ -53,13 +56,35 @@ export function readStoredConfig(): SetupConfig | null {
 }
 
 /**
+ * Development only: pretend this computer has never been set up. It ignores
+ * the .env fallback and makes the setup gate insist on the wizard, without
+ * deleting the saved settings.
+ */
+export function isDevNewInstall(): boolean {
+  if (!isDevelopment || typeof window === "undefined") return false;
+
+  try {
+    return localStorage.getItem(DEV_NEW_INSTALL_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setDevNewInstall(on: boolean): void {
+  if (!isDevelopment || typeof window === "undefined") return;
+
+  if (on) localStorage.setItem(DEV_NEW_INSTALL_KEY, "1");
+  else localStorage.removeItem(DEV_NEW_INSTALL_KEY);
+}
+
+/**
  * Development only: lets `npm run next:dev` use the keys already in
  * renderer/.env.local instead of retyping them on every test. Production
  * builds contain no env values, and this is never treated as a finished
  * setup — it only saves typing in the wizard.
  */
 export function devConfig(): SetupConfig | null {
-  if (process.env.NODE_ENV !== "development") return null;
+  if (!isDevelopment || isDevNewInstall()) return null;
 
   const supabaseUrl = trimUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
   const supabaseKey = (
@@ -108,6 +133,8 @@ export function clearConfig(): void {
  * exact project. A stale flag from a different URL does not count.
  */
 export function isSetupComplete(): boolean {
+  if (isDevNewInstall()) return false;
+
   const stored = readStoredConfig();
   if (!stored) return false;
 
