@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { Room } from "livekit-client";
 import { Check, Loader2, ShieldCheck, X } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 import {
   isSetupComplete,
   isSetupVerified,
@@ -33,7 +33,7 @@ export default function SetupCheck() {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const clientRef = useRef<SupabaseClient | null>(null);
+  const clientRef = useRef<typeof supabase | null>(null);
   const urlRef = useRef("");
   const startedRef = useRef(false);
 
@@ -46,7 +46,14 @@ export default function SetupCheck() {
       return;
     }
 
-    const client = createClient(config.supabaseUrl, config.supabaseKey);
+    // Reuse the app's single client: a second one would fight over the same
+    // session storage key.
+    const client = supabase;
+    if (!client) {
+      router.replace("/setup");
+      return;
+    }
+
     clientRef.current = client;
     urlRef.current = config.supabaseUrl;
 

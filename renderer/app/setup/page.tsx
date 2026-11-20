@@ -183,7 +183,15 @@ export default function Setup() {
 
       // Refuse a project that is already somebody's Citadel. A half-finished
       // setup (schema but no accounts) can be continued.
-      const probe = createClient(url, key);
+      const probe = createClient(url, key, {
+        // Throwaway client: it only checks the schema and must never take part
+        // in auth, or it would share a storage key with the app's client.
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      });
       let existing: SetupCheck | null = null;
       try {
         const { data, error: checkError } = await probe.rpc("setup_check");
