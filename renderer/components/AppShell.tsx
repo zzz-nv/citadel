@@ -12,7 +12,9 @@ import {
 import { ConnectionState, LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 import { uploadImage, deleteFiles } from "@/lib/storage";
-import { isDevNewInstall, setDevNewInstall } from "@/lib/config";
+import { isDevNewInstall, setDevNewInstall, readStoredConfig, clearConfig } from "@/lib/config";
+import { encodeInvite } from "@/lib/invite";
+import { copyText } from "@/components/setup/ui";
 
 
 const LOGO_FALLBACK =
@@ -172,6 +174,10 @@ export function AppShell({ user }: { user: any }) {
   const [devNewInstall, setDevNewInstallState] = useState(() =>
     typeof window !== "undefined" ? isDevNewInstall() : false
   );
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [showReset, setShowReset] = useState(false);
+  const [resetText, setResetText] = useState("");
+  const [resetAck, setResetAck] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ title: string, desc: string, onConfirm: () => void, confirmText?: string, isDanger?: boolean } | null>(null);
   
   const [profilePopout, setProfilePopout] = useState<{ user: any; left: number; top: number; direction: 'left' | 'right'; zone: 'chat' | 'sidebar' } | null>(null);
@@ -953,6 +959,36 @@ export function AppShell({ user }: { user: any }) {
     }
   };
 
+
+  const inviteConfig = readStoredConfig();
+  const inviteCode = inviteConfig
+    ? encodeInvite({
+        supabaseUrl: inviteConfig.supabaseUrl,
+        supabaseKey: inviteConfig.supabaseKey,
+      })
+    : "";
+
+  const handleResetDevice = async () => {
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } catch {
+      // Offline sign-out can fail; the keys are removed below anyway.
+    }
+
+    clearConfig();
+    clearAllRoomCaches();
+
+    Object.keys(localStorage).forEach((key) => {
+      if (key.startsWith("citadel_") && key !== "citadel_keybinds") {
+        localStorage.removeItem(key);
+      }
+      if (key.startsWith("sb-")) {
+        localStorage.removeItem(key);
+      }
+    });
+
+    window.location.replace("/setup");
+  };
 
   const handleUpdateAvatarColor = async (color: string) => {
     // 1. Update UI instantly
@@ -1931,6 +1967,48 @@ export function AppShell({ user }: { user: any }) {
                       <div className="flex justify-end">
                         <button onClick={handleSaveProfile} className="bg-accent hover:opacity-90 text-white font-semibold py-2.5 px-8 rounded-lg transition-all duration-75">Save Changes</button>
                       </div>
+
+                      <div className="mt-14 border-t border-subtle pt-10">
+                        <h4 className="text-lg font-semibold text-main mb-2">Invite a friend</h4>
+                        <p className="text-sm text-muted mb-4 max-w-xl">
+                          They choose &quot;Join a Citadel&quot; on first launch and paste this code.
+                          It contains your project address and public key — nothing else.
+                        </p>
+                        <div className="mb-4 max-w-xl break-all rounded-lg border border-subtle bg-input p-4 font-mono text-xs leading-relaxed text-muted">
+                          {inviteCode || "No backend saved on this computer."}
+                        </div>
+                        <button
+                          onClick={async () => {
+                            if (!inviteCode) return;
+                            if (await copyText(inviteCode)) {
+                              setInviteCopied(true);
+                              setTimeout(() => setInviteCopied(false), 2000);
+                            }
+                          }}
+                          disabled={!inviteCode}
+                          className="bg-input border border-subtle hover:border-accent text-main font-medium py-2.5 px-6 rounded-lg transition-colors disabled:opacity-50"
+                        >
+                          {inviteCopied ? "Copied" : "Copy invite code"}
+                        </button>
+                      </div>
+
+                      <div className="mt-14 rounded-xl border border-red-500/30 bg-red-500/5 p-6">
+                        <h4 className="text-lg font-semibold text-red-400 mb-2">Danger zone</h4>
+                        <p className="text-sm text-muted mb-5 max-w-xl">
+                          Disconnecting removes the saved backend from this computer and signs
+                          you out. Your messages stay on the server. Keybinds are kept.
+                        </p>
+                        <button
+                          onClick={() => {
+                            setResetText("");
+                            setResetAck(false);
+                            setShowReset(true);
+                          }}
+                          className="border border-red-500/40 text-red-400 hover:bg-red-500/10 font-medium py-2.5 px-6 rounded-lg transition-colors"
+                        >
+                          Disconnect this device
+                        </button>
+                      </div>
                     </>
                   )}
 
@@ -2429,6 +2507,60 @@ export function AppShell({ user }: { user: any }) {
 
 
 
+
+        {showReset && (
+          <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center">
+            <div className="bg-sidebar w-[460px] rounded-xl border border-subtle shadow-2xl p-6">
+              <div className="flex items-center mb-4 text-red-400">
+                <AlertTriangle className="w-6 h-6 mr-3" />
+                <h2 className="text-xl font-bold text-main">Disconnect this device</h2>
+              </div>
+
+              <p className="text-muted mb-6 text-sm leading-relaxed">
+                This computer will forget its backend and return to the setup screen.
+                Nothing on the server is deleted.
+              </p>
+
+              <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">
+                Type RESET to confirm
+              </label>
+              <input
+                value={resetText}
+                onChange={(event) => setResetText(event.target.value)}
+                className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent mb-5"
+                placeholder="RESET"
+                autoComplete="off"
+                spellCheck={false}
+              />
+
+              <label className="flex items-start gap-3 mb-6 text-sm text-muted cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={resetAck}
+                  onChange={(event) => setResetAck(event.target.checked)}
+                  className="mt-0.5"
+                />
+                I understand this device will be disconnected from its database.
+              </label>
+
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setShowReset(false)}
+                  className="px-4 py-2.5 text-sm font-medium text-muted hover:text-main"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleResetDevice}
+                  disabled={resetText !== "RESET" || !resetAck}
+                  className="px-4 py-2.5 text-sm font-bold text-red-400 hover:text-red-300 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Disconnect
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {confirmAction && (
           <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center animate-in fade-in-0 duration-100">
