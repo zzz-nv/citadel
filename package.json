@@ -26,7 +26,7 @@
   },
   "scripts": {
     "format": "next lint renderer --fix && prettier --write .",
-    "dev": "echo \"Please use 'next:dev' or 'electron:dev'\" && exit 1",
+    "embed:setup": "node scripts/embed-setup-assets.js",    "dev": "echo \"Please use 'next:dev' or 'electron:dev'\" && exit 1",
     "build": "next build",
     "start": "echo \"Please use 'next:start'\" && exit 1",
     "test": "echo \"Please use 'next:test', 'electron:test' or 'all:text'\" && exit 1",
