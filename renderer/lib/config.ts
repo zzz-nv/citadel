@@ -1,0 +1,127 @@
+/**
+ * Backend settings for this computer.
+ *
+ * These are deliberately NOT prefixed with `citadel_`. The Developer tab's
+ * "Clear Cache & Reload" wipes every `citadel_*` key, and the saved backend
+ * has to survive that. Only the Danger zone reset deletes these.
+ */
+
+export type SetupConfig = {
+  supabaseUrl: string;
+  supabaseKey: string;
+  livekitUrl?: string;
+};
+
+export const CONFIG_KEY = "setup_config_v1";
+export const COMPLETE_KEY = "setup_complete_v1";
+
+type SetupComplete = {
+  url: string;
+  verifiedAt: string;
+};
+
+const trimUrl = (value: unknown): string =>
+  typeof value === "string" ? value.trim().replace(/\/+$/, "") : "";
+
+function readJson<T>(key: string): T | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What the user saved on this computer. Used by the setup gate. */
+export function readStoredConfig(): SetupConfig | null {
+  const parsed = readJson<Partial<SetupConfig>>(CONFIG_KEY);
+  if (!parsed) return null;
+
+  const supabaseUrl = trimUrl(parsed.supabaseUrl);
+  const supabaseKey =
+    typeof parsed.supabaseKey === "string" ? parsed.supabaseKey.trim() : "";
+
+  if (!supabaseUrl || !supabaseKey) return null;
+
+  return {
+    supabaseUrl,
+    supabaseKey,
+    livekitUrl: trimUrl(parsed.livekitUrl) || undefined,
+  };
+}
+
+/**
+ * Development only: lets `npm run next:dev` use the keys already in
+ * renderer/.env.local instead of retyping them on every test. Production
+ * builds contain no env values, and this is never treated as a finished
+ * setup — it only saves typing in the wizard.
+ */
+export function devConfig(): SetupConfig | null {
+  if (process.env.NODE_ENV !== "development") return null;
+
+  const supabaseUrl = trimUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const supabaseKey = (
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || ""
+  ).trim();
+
+  if (!supabaseUrl || !supabaseKey) return null;
+
+  return {
+    supabaseUrl,
+    supabaseKey,
+    livekitUrl: trimUrl(process.env.NEXT_PUBLIC_LIVEKIT_URL) || undefined,
+  };
+}
+
+/**
+ * Saved settings, falling back to the dev env. `supabase.ts` builds its client
+ * from this, so it must never return a half-filled config.
+ */
+export function loadConfig(): SetupConfig | null {
+  return readStoredConfig() ?? devConfig();
+}
+
+export function saveConfig(config: SetupConfig): void {
+  if (typeof window === "undefined") return;
+
+  localStorage.setItem(
+    CONFIG_KEY,
+    JSON.stringify({
+      supabaseUrl: trimUrl(config.supabaseUrl),
+      supabaseKey: config.supabaseKey.trim(),
+      livekitUrl: trimUrl(config.livekitUrl) || undefined,
+    })
+  );
+}
+
+export function clearConfig(): void {
+  if (typeof window === "undefined") return;
+
+  localStorage.removeItem(CONFIG_KEY);
+  localStorage.removeItem(COMPLETE_KEY);
+}
+
+/**
+ * True only when settings were saved AND a setup run finished against that
+ * exact project. A stale flag from a different URL does not count.
+ */
+export function isSetupComplete(): boolean {
+  const stored = readStoredConfig();
+  if (!stored) return false;
+
+  const done = readJson<SetupComplete>(COMPLETE_KEY);
+  return !!done && trimUrl(done.url) === stored.supabaseUrl;
+}
+
+export function markSetupComplete(url: string): void {
+  if (typeof window === "undefined") return;
+
+  const record: SetupComplete = {
+    url: trimUrl(url),
+    verifiedAt: new Date().toISOString(),
+  };
+
+  localStorage.setItem(COMPLETE_KEY, JSON.stringify(record));
+}

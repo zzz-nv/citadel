@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 
+import { loadConfig } from "@/lib/config";
+
 export type NetworkStatus = "online" | "offline" | "reconnecting";
 
 type NetworkContextValue = {
@@ -42,19 +44,19 @@ export async function probeReachability(
 ): Promise<boolean> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
 
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  // Misconfigured environment: never trap the user on an offline screen.
-  if (!base) return true;
+  const config = loadConfig();
+  // No backend configured yet: never trap the user on an offline screen.
+  if (!config) return true;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${base}/auth/v1/health`, {
+    const res = await fetch(`${config.supabaseUrl}/auth/v1/health`, {
       method: "GET",
       cache: "no-store",
       signal: controller.signal,
       headers: {
-        apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+        apikey: config.supabaseKey,
       },
     });
     return res.ok;
