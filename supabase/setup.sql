@@ -294,9 +294,9 @@ $$;
 
 -- --------------------------------------------------------------- seed ----
 
--- A brand-new space needs one place to type. Idempotent.
+-- A brand-new space needs somewhere to type and somewhere to talk. Idempotent.
 insert into public.channels (name, type)
-values ('general', 'text')
+values ('general', 'text'), ('voice-1', 'voice')
 on conflict do nothing;
 
 -- ------------------------------------------------------- health check ----
