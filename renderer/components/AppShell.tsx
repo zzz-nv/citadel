@@ -2390,7 +2390,7 @@ export function AppShell({ user }: { user: any }) {
                       </div>
 
                       <a 
-                        href="https://github.com/your-username/citadel" 
+                        href="https://github.com/zzz-nv/citadel" 
                         target="_blank" 
                         rel="noreferrer"
                         className="flex items-center justify-center gap-2 bg-sidebar border border-subtle hover:bg-hover text-main px-6 py-3 rounded-lg font-medium transition-colors duration-75 w-full max-w-xs"
