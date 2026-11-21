@@ -87,7 +87,7 @@ export function PrivateStage({
   user, currentProfile, dmTarget, voiceAnimation,
   isMuted, isDeafened, isScreenSharing, activeScreenShareId,
   onMuteToggle, onDeafenToggle, onScreenShareToggle,
-  setShowVoiceStage, onHangUp, onUserContextMenu, userVolumes
+  setShowVoiceStage, onWatchStream, onHangUp, onUserContextMenu, userVolumes
 }: any) {
   // Check if anyone (local or remote) is currently sharing their screen
   const screenTracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: false });
@@ -112,7 +112,10 @@ export function PrivateStage({
         
         {hasScreenShare && (
           <button 
-            onClick={() => setShowVoiceStage(true)} 
+            onClick={() => {
+              const sharer = screenTracks[0]?.participant.identity;
+              if (sharer) onWatchStream(sharer);
+            }} 
             className="px-3 py-2 text-red-500 hover:text-red-400 font-bold text-sm rounded-lg transition-colors flex items-center gap-1.5 animate-in fade-in"
           >
             <Play className="w-4 h-4" /> Watch Stream

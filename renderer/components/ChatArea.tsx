@@ -48,13 +48,14 @@ type ChatAreaProps = {
   onScreenVolumeChange: (identity: string, value: number) => void;
   dismissedShareId: string | null;
   onDismissShare: (identity: string | null) => void;
+  onWatchShare: (identity: string) => void;
 };
 
 export function ChatArea({
   roomName, isDmMode, isActive, forceEmptyState, user, channels, setActiveView, allUsers,
   showVoiceStage, setShowVoiceStage, activeVoiceChannel, setActiveVoiceChannel, activeScreenShareId,
   currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
-  isMuted, isDeafened, isScreenSharing, unreadRooms, unreadDots, setUnreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes, screenVolumes, onScreenVolumeChange, dismissedShareId, onDismissShare
+  isMuted, isDeafened, isScreenSharing, unreadRooms, unreadDots, setUnreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes, screenVolumes, onScreenVolumeChange, dismissedShareId, onDismissShare, onWatchShare
 }: ChatAreaProps) {
   const { messages, loading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder } = useRoomMessages(roomName, user, allUsers);
   const [inputText, setInputText] = useState("");
@@ -291,6 +292,7 @@ export function ChatArea({
             onDeafenToggle={onDeafenToggle}
             onScreenShareToggle={onScreenShareToggle}
             setShowVoiceStage={setShowVoiceStage}
+            onWatchStream={onWatchShare}
             onHangUp={() => setActiveVoiceChannel(null)}
             onUserContextMenu={onUserContextMenu}
             userVolumes={userVolumes}

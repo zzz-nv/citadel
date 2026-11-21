@@ -53,13 +53,12 @@ export function VoiceStage({
     (t) => t.source === Track.Source.ScreenShare && t.participant.isLocal
   );
 
-  // Watching is explicit in channels: joining a channel with a live stream
-  // leaves you on the people grid; the Live badge opens it. DM calls have no
-  // badge, so a share there still opens by itself.
-  const isDmRoom = channelName.startsWith("dm:");
-  const remoteShareTrack =
-    remoteShares.find((t) => t.participant.identity === activeScreenShareId) ??
-    (isDmRoom ? remoteShares[0] : undefined);
+  // Watching is explicit: joining a channel or a DM call with a live stream
+  // leaves you on the people grid. The Live badge, or Watch Stream in a private
+  // call, is what opens it.
+  const remoteShareTrack = remoteShares.find(
+    (t) => t.participant.identity === activeScreenShareId
+  );
 
   const room = useRoomContext();
   const shareIdentity = remoteShareTrack?.participant.identity ?? null;
