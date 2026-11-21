@@ -2571,7 +2571,7 @@ export function AppShell({ user }: { user: any }) {
                     }
                     setInvitePopup(false);
                   }}
-                  className="px-4 py-2.5 text-sm font-bold text-main hover:text-accent"
+                  className="px-5 py-3 text-sm font-bold text-main hover:text-accent"
                 >
                   Close
                 </button>

@@ -180,10 +180,47 @@ export function LinkChip({ href, children }: { href: string; children: React.Rea
         event.preventDefault();
         window.ipc?.invoke?.("open-external", href);
       }}
-      className="text-accent underline underline-offset-2 transition-opacity hover:opacity-80"
+      className="text-blue-400 underline underline-offset-2 transition-colors hover:text-blue-300"
     >
       {children}
     </a>
+  );
+}
+
+/** Back / Close: colour changes on hover, hit area grows invisibly. */
+export function TextButton({
+  children,
+  onClick,
+  disabled,
+  className = "",
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`inline-flex items-center gap-2 rounded-lg px-4 py-3 text-base text-muted transition-colors hover:text-main disabled:opacity-50 ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** The numbered instructions for a step. Normal colours: this is the main thing. */
+export function Steps({ items }: { items: React.ReactNode[] }) {
+  return (
+    <ol className="mb-6 space-y-2.5 text-base leading-relaxed text-main">
+      {items.map((item, index) => (
+        <li key={index} className="flex gap-3">
+          <span className="w-4 flex-shrink-0 text-muted">{index + 1}.</span>
+          <span>{item}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

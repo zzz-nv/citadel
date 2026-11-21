@@ -33,47 +33,19 @@ import {
   Field,
   LinkChip,
   Note,
-  NoteButton,
   PrimaryButton,
   SecondaryButton,
+  Steps,
+  TextButton,
   inputClass,
 } from "@/components/setup/ui";
 
 const STEPS = [
-  {
-    id: 1,
-    title: "Database",
-    hint: "Connect your project",
-    description:
-      "Link this computer to a Supabase project. Citadel does the database work for you.",
-  },
-  {
-    id: 2,
-    title: "Schema",
-    hint: "Create the tables",
-    description:
-      "Creates the tables, buckets, policies and triggers, then checks every one of them.",
-  },
-  {
-    id: 3,
-    title: "Functions",
-    hint: "Deploy the two functions",
-    description: "Deploys the two functions the app uses for voice and images.",
-  },
-  {
-    id: 4,
-    title: "Voice keys",
-    hint: "Add your LiveKit keys",
-    description:
-      "Stores your LiveKit keys inside Supabase. They are never saved on this computer.",
-  },
-  {
-    id: 5,
-    title: "Sign-ups",
-    hint: "Allow accounts without email",
-    description:
-      "Turns off email confirmation so accounts need only a username and password.",
-  },
+  { id: 1, title: "Database", hint: "Connect your project" },
+  { id: 2, title: "Schema", hint: "Create the tables" },
+  { id: 3, title: "Functions", hint: "Deploy the two functions" },
+  { id: 4, title: "Voice keys", hint: "Add your LiveKit keys" },
+  { id: 5, title: "Sign-ups", hint: "Allow accounts without email" },
 ];
 
 type StepStatus = "idle" | "busy" | "ok" | "fail";
@@ -514,13 +486,9 @@ export default function Setup() {
         <main className="flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden px-16">
           <div className="w-full max-w-3xl">
             <div className="mb-6 flex items-center gap-5">
-              <button
-                onClick={goBack}
-                disabled={busy}
-                className="-ml-4 inline-flex items-center gap-2 rounded-lg px-4 py-3 text-base text-muted transition-colors hover:bg-hover hover:text-main disabled:opacity-50"
-              >
+              <TextButton onClick={goBack} disabled={busy} className="-ml-4">
                 <ArrowLeft className="h-5 w-5" /> Back
-              </button>
+              </TextButton>
               <span className="text-base text-muted">
                 Step {step} of {STEPS.length}
               </span>
@@ -549,13 +517,10 @@ export default function Setup() {
             )}
 
             <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
-              <h1 className="mb-2 text-4xl font-semibold text-main">{current.title}</h1>
-              <p className="mb-6 max-w-2xl text-lg leading-relaxed text-muted">
-                {current.description}
-              </p>
+              <h1 className="mb-4 text-4xl font-semibold text-main">{current.title}</h1>
 
               {projectUrl && step > 1 && (
-                <p className="-mt-4 mb-4 font-mono text-sm text-muted">{projectUrl}</p>
+                <p className="-mt-2 mb-4 font-mono text-sm text-muted">{projectUrl}</p>
               )}
 
               {error && (
@@ -658,22 +623,27 @@ function StepDatabase({
 }) {
   return (
     <div>
+      <Steps
+        items={[
+          <>
+            Create a token at{" "}
+            <LinkChip href="https://supabase.com/dashboard/account/tokens">
+              supabase.com/dashboard/account/tokens
+            </LinkChip>
+          </>,
+          "Paste it below and press Connect.",
+          "Pick your project, then press Use this project.",
+        ]}
+      />
+
       <Note className="mb-6">
-        <p>
-          Create a token at{" "}
-          <LinkChip href="https://supabase.com/dashboard/account/tokens">
-            supabase.com/dashboard/account/tokens
-          </LinkChip>
-        </p>
-        <p className="mt-2">Used once to set up your project, never saved. Delete it afterwards.</p>
-        <p className="mt-2">
-          Need a project?{" "}
-          <LinkChip href="https://supabase.com/dashboard/projects">
-            Create a blank one
-          </LinkChip>
-          .
-        </p>
+        Used once to set up this Citadel, never saved. Delete it afterwards.
       </Note>
+
+      <p className="mb-6 text-sm text-muted">
+        No project yet?{" "}
+        <LinkChip href="https://supabase.com/dashboard/projects">Create a blank one</LinkChip> first.
+      </p>
 
       <Field label="Access token">
         <input
@@ -734,7 +704,7 @@ function StepDatabase({
             </p>
 
             <div className="mt-6 flex items-center justify-end gap-3">
-              <SecondaryButton onClick={onDismissGuard}>Cancel</SecondaryButton>
+              <TextButton onClick={onDismissGuard}>Cancel</TextButton>
               <PrimaryButton onClick={onOwnerOverride} busy={busy}>
                 I am the owner
               </PrimaryButton>
@@ -777,6 +747,13 @@ function StepSchema({
 
   return (
     <div>
+      <Steps
+        items={[
+          "Press Set up the database.",
+          "Wait until every row below says ready.",
+        ]}
+      />
+
       {checks && (
         <div className="mb-8 grid gap-2 rounded-xl border border-subtle bg-input p-6 text-base">
           {rows.map(([label, ok]) => (
@@ -824,7 +801,7 @@ function StepSchema({
               {SETUP_SQL}
             </pre>
             <div className="mt-4 flex justify-end">
-              <SecondaryButton onClick={onToggleSql}>Close</SecondaryButton>
+              <TextButton onClick={onToggleSql}>Close</TextButton>
             </div>
           </div>
         </div>
@@ -851,7 +828,14 @@ function StepFunctions({
 
   return (
     <div>
-      <div className="mb-8 grid gap-2 rounded-xl border border-subtle bg-input p-6">
+      <Steps
+        items={[
+          "Press Deploy functions.",
+          "Wait until both rows say deployed.",
+        ]}
+      />
+
+      <div className="mb-6 grid gap-2 rounded-xl border border-subtle bg-input p-6">
         {rows.map(([slug, label]) => {
           const status = state[slug] ?? "idle";
           return (
@@ -922,10 +906,19 @@ function StepSecrets({
 }) {
   return (
     <div>
+      <Steps
+        items={[
+          <>
+            Open <LinkChip href="https://cloud.livekit.io">cloud.livekit.io</LinkChip> → Settings → Keys.
+          </>,
+          "Copy the URL, the API key and the API secret.",
+          "Paste them below and press Save to Supabase.",
+        ]}
+      />
+
       <Note className="mb-6">
-        Copy these from <LinkChip href="https://cloud.livekit.io">cloud.livekit.io</LinkChip> →
-        Settings → Keys. Lost your secret? Create a new key; the old one keeps
-        working for any other Citadel that already uses it.
+        Lost your secret? Create a new key. The old one keeps working anywhere it
+        is already used.
       </Note>
 
       <Field label="LiveKit URL">
@@ -962,9 +955,11 @@ function StepSecrets({
       </PrimaryButton>
 
       {allowSkip && (
-        <NoteButton onClick={onSkip}>
-          Keep the existing LiveKit secrets and continue
-        </NoteButton>
+        <div className="mt-4">
+          <SecondaryButton onClick={onSkip}>
+            Keep the existing LiveKit secrets and continue
+          </SecondaryButton>
+        </div>
       )}
     </div>
   );
@@ -973,9 +968,15 @@ function StepSecrets({
 function StepAuth({ busy, onRun }: { busy: boolean; onRun: () => void }) {
   return (
     <div>
+      <Steps
+        items={[
+          "Press Allow sign-ups without email.",
+          "Continue to the sign-in screen and create your account.",
+        ]}
+      />
+
       <Note className="mb-6">
-        After this you will create your account on the normal Citadel sign-in
-        screen. The first account becomes the owner of this Citadel.
+        The first account becomes the owner of this Citadel.
       </Note>
 
       <PrimaryButton onClick={onRun} busy={busy}>

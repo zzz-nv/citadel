@@ -8,7 +8,7 @@ import {
   markSetupVerified,
 } from "@/lib/config";
 import { decodeInvite } from "@/lib/invite";
-import { CopyButton, PrimaryButton, inputClass } from "@/components/setup/ui";
+import { CopyButton, PrimaryButton, TextButton, inputClass } from "@/components/setup/ui";
 
 export function JoinFlow({ onBack }: { onBack: () => void }) {
   const [code, setCode] = useState("");
@@ -60,12 +60,9 @@ export function JoinFlow({ onBack }: { onBack: () => void }) {
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-app p-12 text-main">
       <div className="w-full max-w-2xl">
-        <button
-          onClick={onBack}
-          className="mb-12 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-main"
-        >
+        <TextButton onClick={onBack} className="-ml-4 mb-10">
           <ArrowLeft className="h-4 w-4" /> Back
-        </button>
+        </TextButton>
 
         <h1 className="mb-4 text-4xl font-semibold">Paste your invite code</h1>
         <p className="mb-10 text-lg leading-relaxed text-muted">

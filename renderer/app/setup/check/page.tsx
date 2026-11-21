@@ -13,7 +13,7 @@ import {
   setRepairMode,
   clearSetupVerified,
 } from "@/lib/config";
-import { LinkChip, Note, PrimaryButton, SecondaryButton } from "@/components/setup/ui";
+import { LinkChip, PrimaryButton, SecondaryButton } from "@/components/setup/ui";
 
 // 1x1 transparent PNG, used once to prove uploads work.
 const TEST_PNG =
@@ -204,12 +204,12 @@ export default function SetupCheck() {
 
         {failed && (
           <>
-            <Note className="mb-8">
+            <p className="mb-8 text-base leading-relaxed text-muted">
               The usual cause is a wrong or missing LiveKit secret. Fix it in{" "}
               <LinkChip href={functionsUrl}>Supabase → Edge Functions → Secrets</LinkChip>
               , then press Try again. If the problem is the database or the
               functions themselves, Back to setup re-runs those steps.
-            </Note>
+            </p>
 
             <div className="flex flex-wrap items-center gap-3">
               <PrimaryButton onClick={() => void runTests()} busy={busy}>
