@@ -85,7 +85,9 @@ export default function SetupCheck() {
     setVoice({ state: "busy", message: "" });
     try {
       const { data, error } = await client.functions.invoke("livekit-token", {
-        body: { roomName: `setup-test-${Date.now()}` },
+        // Must be a real channel: livekit-token refuses rooms that do not exist.
+        // setup.sql seeds this one, so a fresh project always has it.
+        body: { roomName: "voice-1" },
       });
       if (error) throw error;
       if (!data?.token || !data?.url) {

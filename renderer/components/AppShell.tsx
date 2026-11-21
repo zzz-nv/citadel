@@ -2329,7 +2329,7 @@ export function AppShell({ user }: { user: any }) {
                             onClick={() => {
                               setConfirmAction({
                                 title: "Pretend this is a new install",
-                                desc: "Reloads into the setup wizard and ignores saved settings and the .env fallback. Nothing is deleted.",
+                                desc: "Reloads into the setup wizard and ignores saved settings. Nothing is deleted.",
                                 confirmText: "Reload",
                                 isDanger: true,
                                 onConfirm: () => {
