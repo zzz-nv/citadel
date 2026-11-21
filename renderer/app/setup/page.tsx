@@ -744,6 +744,12 @@ function StepSchema({
       ]
     : [];
 
+  // The file ends with deployment notes for whoever maintains the repo. Those
+  // are not part of what a host should paste.
+  const displaySql = SETUP_SQL.split(
+    "-- ---------------------------------------------------------------------------"
+  )[0].trimEnd();
+
   return (
     <div>
       <Steps
@@ -787,7 +793,7 @@ function StepSchema({
           <div className="flex h-full max-h-[80vh] w-full max-w-3xl flex-col rounded-xl border border-subtle bg-sidebar p-6 shadow-2xl">
             <div className="mb-3 flex items-center justify-between gap-4">
               <h2 className="text-xl font-semibold text-main">Setup SQL</h2>
-              <CopyButton value={SETUP_SQL} label="Copy SQL" />
+              <CopyButton value={displaySql} label="Copy SQL" />
             </div>
             <p className="mb-3 text-sm leading-relaxed text-muted">
               Only needed if the automatic step fails. Paste it into the{" "}
@@ -797,7 +803,7 @@ function StepSchema({
               , run it, close this, then press Check again.
             </p>
             <pre className="min-h-0 flex-1 overflow-auto rounded-lg border border-subtle bg-input p-4 text-xs leading-relaxed text-muted">
-              {SETUP_SQL}
+              {displaySql}
             </pre>
             <div className="mt-4 flex justify-end">
               <TextButton onClick={onToggleSql}>Close</TextButton>
