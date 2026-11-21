@@ -98,8 +98,8 @@ alter table public.profiles enable row level security;
 alter table public.channels enable row level security;
 alter table public.messages enable row level security;
 
--- Channels: every signed-in member sees and manages channels.
--- There are no roles yet, so this has to stay open for the UI to work.
+-- Channels: every signed-in member can see and create channels. Deleting one
+-- destroys its history, so that is the owner's alone.
 drop policy if exists "Enable select for authenticated users" on public.channels;
 create policy "Enable select for authenticated users"
   on public.channels for select
@@ -120,10 +120,18 @@ create policy "Enable update for authenticated users"
   with check (true);
 
 drop policy if exists "Enable delete for authenticated users" on public.channels;
-create policy "Enable delete for authenticated users"
+drop policy if exists "Owner deletes channels" on public.channels;
+create policy "Owner deletes channels"
   on public.channels for delete
   to authenticated
-  using (true);
+  using (
+    exists (
+      select 1
+      from public.profiles
+      where profiles.id = (select auth.uid())
+        and profiles.role = 'owner'
+    )
+  );
 
 -- Messages: readable in channels, and in a DM only by its two participants.
 drop policy if exists "Members read channels and own DMs" on public.messages;

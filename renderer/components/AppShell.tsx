@@ -2437,7 +2437,7 @@ export function AppShell({ user }: { user: any }) {
           </div>
         )}
 
-        {channelMenu && (
+        {channelMenu && currentProfile?.role === "owner" && (
           <div
             ref={channelMenuRef}
             style={{

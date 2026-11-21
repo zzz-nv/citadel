@@ -81,19 +81,23 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return json({ error: 'Unauthorized: You are not a participant in this DM.' }, 403)
       }
     } else {
-      // It's a normal channel. Verify it exists, but do NOT block on failure.
-      // If RLS or a network error prevents the query, we still allow the token.
+      // Normal channel: it must exist before a token is minted. A query error
+      // still allows the token, so a transient database problem does not break
+      // voice for everyone — but "no such channel" does not.
       try {
         const { data: channel, error: channelError } = await supabase
           .from('channels')
           .select('id')
           .eq('name', roomName)
-          .single()
+          .maybeSingle()
+
+        if (!channelError && !channel) {
+          console.warn(`[livekit-token] Channel ${roomName} not found; refusing token.`)
+          return json({ error: 'That channel does not exist.' }, 403)
+        }
 
         if (channelError) {
           console.warn(`[livekit-token] Channel check failed for ${roomName}:`, channelError.message)
-        } else if (!channel) {
-          console.warn(`[livekit-token] Channel ${roomName} not found in DB, allowing anyway.`)
         }
       } catch (err) {
         console.warn(`[livekit-token] Channel check threw:`, err)
