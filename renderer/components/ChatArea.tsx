@@ -305,7 +305,7 @@ export function ChatArea({
             <div className="flex-1 flex flex-col items-center justify-center text-center px-10">
               <img
                 src="/images/logo.png"
-                alt="Citadel"
+                alt="citadel"
                 className="w-24 h-24 object-contain opacity-90 mb-6"
                 onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
               />

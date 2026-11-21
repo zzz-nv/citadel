@@ -1352,7 +1352,7 @@ export function AppShell({ user }: { user: any }) {
   const handleLogout = () => {
     setConfirmAction({
       title: "Log Out",
-      desc: "Are you sure you want to log out of Citadel?",
+      desc: "Are you sure you want to log out of citadel?",
       confirmText: "Log Out",
       isDanger: true,
       onConfirm: async () => {
@@ -1371,7 +1371,7 @@ export function AppShell({ user }: { user: any }) {
         <div className="fixed inset-0 z-[10000] flex h-screen w-full bg-app items-center justify-center flex-col gap-6 transition-all duration-300">
           <img
             src="/images/logo.png"
-            alt="Citadel"
+            alt="citadel"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = LOGO_FALLBACK; }}
             className={`w-32 h-32 transition-all duration-500 ${isReconnecting ? 'opacity-100 drop-shadow-[0_0_20px_rgba(79,140,255,0.4)]' : 'opacity-50 grayscale'}`}
           />
@@ -1380,7 +1380,7 @@ export function AppShell({ user }: { user: any }) {
             {isReconnecting ? 'Reconnecting' : 'Connection Lost'}
           </h1>
           <p className="text-muted text-base">
-            {isReconnecting ? 'Restoring connection to Citadel...' : 'Citadel requires an internet connection to function.'}
+            {isReconnecting ? 'Restoring connection to citadel...' : 'citadel requires an internet connection to function.'}
           </p>
           
           <div className="flex flex-col items-center gap-6 mt-8">
@@ -1412,7 +1412,7 @@ export function AppShell({ user }: { user: any }) {
         >
           <img
             src="/images/logo.png"
-            alt="Citadel Logo"
+            alt="citadel Logo"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = LOGO_FALLBACK; }}
             className="w-56 h-56 mb-6 animate-pulse drop-shadow-[0_0_40px_rgba(79,140,255,0.4)]"
           />
@@ -1469,7 +1469,7 @@ export function AppShell({ user }: { user: any }) {
           <div className="h-20 flex items-center px-6 border-b border-subtle flex-shrink-0">
             <img
               src="/images/logo.png"
-              alt="Citadel"
+              alt="citadel"
               onError={(e) => { (e.currentTarget as HTMLImageElement).src = LOGO_FALLBACK; }}
               className="w-14 h-14 object-contain drop-shadow-md"
             />
@@ -1995,7 +1995,7 @@ export function AppShell({ user }: { user: any }) {
                         <div>
                           <h4 className="text-lg font-semibold text-main mb-2">Invite a friend</h4>
                           <p className="text-sm text-muted mb-4 max-w-xl">
-                            They choose &quot;Join a Citadel&quot; on first launch and paste this code.
+                            They choose &quot;Join a citadel&quot; on first launch and paste this code.
                             It contains your project address and public key — nothing else.
                           </p>
                           <div className="mb-4 max-w-xl break-all rounded-lg border border-subtle bg-input p-4 font-mono text-xs leading-relaxed text-muted">
@@ -2017,7 +2017,7 @@ export function AppShell({ user }: { user: any }) {
                         </div>
                       ) : (
                         <p className="text-sm text-muted max-w-xl leading-relaxed">
-                          Invite codes are shared by the owner of this Citadel.
+                          Invite codes are shared by the owner of this citadel.
                         </p>
                       )}
 
@@ -2301,7 +2301,7 @@ export function AppShell({ user }: { user: any }) {
                               isDanger: true,
                               onConfirm: () => {
                                 clearAllRoomCaches();
-                                // Only clear Citadel settings, NOT the Supabase auth token
+                                // Only clear citadel settings, NOT the Supabase auth token
                                 Object.keys(localStorage).forEach(key => {
                                   if (key.startsWith('citadel_')) localStorage.removeItem(key);
                                 });
@@ -2541,7 +2541,7 @@ export function AppShell({ user }: { user: any }) {
                 This is how your friends can join
               </h2>
               <p className="text-sm text-muted mb-4 leading-relaxed">
-                Send them this code. They choose &quot;Join a Citadel&quot; on first launch and
+                Send them this code. They choose &quot;Join a citadel&quot; on first launch and
                 paste it in. You can always find it again in Settings → Invite a friend.
               </p>
 

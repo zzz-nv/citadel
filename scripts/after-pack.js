@@ -27,8 +27,8 @@ exports.default = async function afterPack(context) {
     "product-version": version,
     "version-string": {
       CompanyName: "zzz-nv",
-      FileDescription: "Citadel",
-      ProductName: "Citadel",
+      FileDescription: "citadel",
+      ProductName: "citadel",
       LegalCopyright: "Copyright (c) 2026 zzz-nv",
       OriginalFilename: exeName,
     },

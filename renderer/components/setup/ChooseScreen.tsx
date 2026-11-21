@@ -16,7 +16,7 @@ export function ChooseScreen({
           <div className="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-2xl border border-subtle bg-input">
             <DoorOpen className="h-9 w-9 text-accent" />
           </div>
-          <h1 className="mb-3 text-3xl font-semibold">Join a Citadel</h1>
+          <h1 className="mb-3 text-3xl font-semibold">Join a citadel</h1>
           <p className="mb-10 text-base leading-relaxed text-muted">
             A friend already set one up. You only need the invite code they
             gave you, no setup.
@@ -35,15 +35,15 @@ export function ChooseScreen({
           <div className="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-2xl border border-subtle bg-input">
             <Server className="h-9 w-9 text-accent" />
           </div>
-          <h1 className="mb-3 text-3xl font-semibold">Host a Citadel</h1>
+          <h1 className="mb-3 text-3xl font-semibold">Host a citadel</h1>
           <p className="mb-10 text-base leading-relaxed text-muted">
-            Start a new space. Citadel builds the database, deploys and checks everything for you.
+            Start a new space. citadel builds the database, deploys and checks everything for you.
           </p>
           <button
             onClick={onHost}
             className="rounded-xl bg-accent px-8 py-4 text-base font-semibold text-white transition-opacity hover:opacity-90"
           >
-            Set up a new Citadel
+            Set up a new citadel
           </button>
         </div>
       </section>

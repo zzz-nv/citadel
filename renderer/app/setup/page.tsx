@@ -408,7 +408,7 @@ export default function Setup() {
         <div className="max-w-lg rounded-2xl border border-subtle bg-sidebar p-10">
           <h1 className="mb-3 text-2xl font-semibold text-main">Desktop app required</h1>
           <p className="text-base leading-relaxed text-muted">
-            Setup talks to Supabase from the desktop process. Start Citadel with
+            Setup talks to Supabase from the desktop process. Start citadel with
             <code className="mx-1 rounded bg-input px-1.5 py-0.5 text-main">
               npm run electron:dev
             </code>
@@ -435,7 +435,7 @@ export default function Setup() {
               }}
             />
             <div>
-              <p className="text-lg font-semibold">Citadel</p>
+              <p className="text-lg font-semibold">citadel</p>
               <p className="text-sm text-muted">First time setup</p>
             </div>
           </div>
@@ -478,7 +478,7 @@ export default function Setup() {
           </ol>
 
           <p className="mt-auto text-sm leading-relaxed text-muted">
-            After these five steps you sign in, and Citadel runs one last check
+            After these five steps you sign in, and citadel runs one last check
             before opening.
           </p>
         </aside>
@@ -496,7 +496,7 @@ export default function Setup() {
 
             {repair && (
               <Note className="mb-6">
-                Repair mode. This device is already connected to a Citadel, so this
+                Repair mode. This device is already connected to a citadel, so this
                 project is allowed even though it has accounts.
               </Note>
             )}
@@ -637,7 +637,7 @@ function StepDatabase({
       />
 
       <Note className="mb-6">
-        Used once to set up this Citadel, never saved. Delete it afterwards.
+        Used once to set up this citadel, never saved. Delete it afterwards.
       </Note>
 
       <p className="mb-6 text-sm text-muted">
@@ -696,7 +696,7 @@ function StepDatabase({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
           <div className="w-[560px] rounded-xl border border-subtle bg-sidebar p-6 shadow-2xl">
             <h2 className="mb-2 text-2xl font-semibold text-main">
-              This project already belongs to a Citadel
+              This project already belongs to a citadel
             </h2>
             <p className="text-base leading-relaxed text-muted">
               If you are its owner, continue and repair.
@@ -981,7 +981,7 @@ function StepAuth({ busy, onRun }: { busy: boolean; onRun: () => void }) {
       />
 
       <Note className="mb-6">
-        The first account becomes the owner of this Citadel.
+        The first account becomes the owner of this citadel.
       </Note>
 
       <PrimaryButton onClick={onRun} busy={busy}>

@@ -13,7 +13,7 @@ const fontSans = FontSans({
 })
 
 export const metadata: Metadata = {
-  title: 'Citadel',
+  title: 'citadel',
   description: 'A private, self-hosted chat and voice application for small groups.'
 }
 

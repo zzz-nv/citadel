@@ -35,7 +35,7 @@ export function JoinFlow({ onBack }: { onBack: () => void }) {
       }).catch(() => null);
 
       if (!health || !health.ok) {
-        throw new Error("That Citadel is not answering. Check the code and your connection.");
+        throw new Error("That citadel is not answering. Check the code and your connection.");
       }
 
       saveConfig({
@@ -51,7 +51,7 @@ export function JoinFlow({ onBack }: { onBack: () => void }) {
       // Full reload so the app builds its client from the settings just saved.
       window.location.replace("/login");
     } catch (err: any) {
-      setError(err?.message || "Could not reach that Citadel.");
+      setError(err?.message || "Could not reach that citadel.");
     } finally {
       setBusy(false);
     }
@@ -67,7 +67,7 @@ export function JoinFlow({ onBack }: { onBack: () => void }) {
         <h1 className="mb-4 text-4xl font-semibold">Paste your invite code</h1>
         <p className="mb-10 text-lg leading-relaxed text-muted">
           It looks like a long line of letters and numbers. It contains the
-          address of your friend&apos;s Citadel and its public key, nothing else.
+          address of your friend&apos;s citadel and its public key, nothing else.
         </p>
 
         {error && (
@@ -87,14 +87,14 @@ export function JoinFlow({ onBack }: { onBack: () => void }) {
 
         <div className="mt-8 flex items-center gap-4">
           <PrimaryButton onClick={join} busy={busy} disabled={!code.trim()}>
-            Join this Citadel
+            Join this citadel
           </PrimaryButton>
           {code.trim() && <CopyButton value={code.trim()} label="Copy code" />}
         </div>
 
         <p className="mt-10 text-sm leading-relaxed text-muted">
           You will sign in on the next screen. If it is a new account, it is
-          created on your friend&apos;s Citadel.
+          created on your friend&apos;s citadel.
         </p>
       </div>
     </div>

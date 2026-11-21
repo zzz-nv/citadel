@@ -1,4 +1,4 @@
--- Citadel - full backend setup.
+-- citadel - full backend setup.
 --
 -- Builds everything a brand-new Supabase project needs. Safe to run again on
 -- an existing project: tables, buckets, functions and policies are created

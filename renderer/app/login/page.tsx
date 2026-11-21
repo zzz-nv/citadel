@@ -62,7 +62,7 @@ export default function Login() {
         // page would bounce back with no explanation.
         if (!data.session) {
           setErrorMsg(
-            "Account created, but this Citadel still requires email confirmation. Ask its owner to turn it off."
+            "Account created, but this citadel still requires email confirmation. Ask its owner to turn it off."
           );
           return;
         }
@@ -100,7 +100,7 @@ export default function Login() {
               {isLogin ? "Welcome back." : "Create an account."}
             </h2>
             <p className="text-muted">
-              {isLogin ? "Enter your credentials to access Citadel." : "Join your friends in the Citadel."}
+              {isLogin ? "Enter your credentials to access citadel." : "Join your friends in the citadel."}
             </p>
           </div>
 
@@ -179,7 +179,7 @@ export default function Login() {
         <div className="relative z-10 flex flex-col items-center">
           <img 
             src="/images/logo.png" 
-            alt="Citadel Logo" 
+            alt="citadel Logo" 
             className="w-40 h-40 object-contain mb-6" 
           />
           <h1 className="text-5xl font-brand font-bold text-main tracking-[0.2em]">citadel</h1>

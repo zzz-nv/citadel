@@ -173,10 +173,10 @@ export default function SetupCheck() {
           <ShieldCheck className="mb-6 h-12 w-12 text-green-400" />
           <h1 className="mb-3 text-4xl font-semibold">Everything checks out</h1>
           <p className="mb-10 text-lg leading-relaxed text-muted">
-            Voice and image upload both work. Your Citadel is ready.
+            Voice and image upload both work. Your citadel is ready.
           </p>
           <PrimaryButton onClick={() => window.location.replace("/")}>
-            Open Citadel
+            Open citadel
           </PrimaryButton>
         </div>
       </div>
@@ -189,11 +189,11 @@ export default function SetupCheck() {
     <div className="flex min-h-screen w-full items-center justify-center bg-app p-12 text-main">
       <div className="w-full max-w-2xl">
         <h1 className="mb-3 text-4xl font-semibold">
-          {failed ? "One check did not pass" : "Checking your Citadel"}
+          {failed ? "One check did not pass" : "Checking your citadel"}
         </h1>
         <p className="mb-10 text-lg leading-relaxed text-muted">
           {failed
-            ? "Voice or image upload is not working yet. Text chat would still work, but Citadel stays closed until this passes."
+            ? "Voice or image upload is not working yet. Text chat would still work, but citadel stays closed until this passes."
             : "Two quick checks before the app opens. This takes a few seconds."}
         </p>
 
@@ -237,7 +237,7 @@ export default function SetupCheck() {
         {!failed && busy && (
           <p className="text-sm text-muted">
             Keep this window open. If you close it, the check runs again next
-            time you open Citadel.
+            time you open citadel.
           </p>
         )}
       </div>

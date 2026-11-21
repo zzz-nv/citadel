@@ -1,5 +1,5 @@
 appId: com.zzz-nv.citadel
-productName: Citadel
+productName: citadel
 copyright: Copyright (c) 2026 zzz-nv
 directories:
   output: dist
