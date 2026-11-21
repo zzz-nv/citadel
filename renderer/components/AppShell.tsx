@@ -159,6 +159,7 @@ export function AppShell({ user }: { user: any }) {
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [activeScreenShareId, setActiveScreenShareId] = useState<string | null>(null);
   const [screenSources, setScreenSources] = useState<any[]>([]);
+  const [shareAudio, setShareAudio] = useState(true);
   const [isSourcePickerOpen, setIsSourcePickerOpen] = useState(false);
 
   const localParticipantRef = useRef<LocalParticipant | null>(null);
@@ -1159,7 +1160,20 @@ export function AppShell({ user }: { user: any }) {
     }
   };
 
-    const handleQuickShare = async () => {
+  const startScreenShareTrack = async () => {
+    const participant = localParticipantRef.current;
+    if (!participant) return;
+
+    try {
+      await participant.setScreenShareEnabled(true, { audio: shareAudio });
+    } catch (error) {
+      if (!shareAudio) throw error;
+      // Audio capture is Windows-only; keep the video working elsewhere.
+      await participant.setScreenShareEnabled(true);
+    }
+  };
+
+  const handleQuickShare = async () => {
     if (!localParticipantRef.current || connectionState !== ConnectionState.Connected) return;
     if (isScreenShareTransitioning.current) return;
 
@@ -1180,7 +1194,7 @@ export function AppShell({ user }: { user: any }) {
           
           if (primaryScreen) {
             await window.ipc.invoke('select-source', primaryScreen.id);
-            await localParticipantRef.current.setScreenShareEnabled(true);
+            await startScreenShareTrack();
             setIsScreenSharing(true);
             setShowVoiceStage(true);
             playSound(SOUNDS.SUCCESS);
@@ -1230,7 +1244,7 @@ export function AppShell({ user }: { user: any }) {
         }
       } else {
         try {
-          await localParticipantRef.current.setScreenShareEnabled(true);
+          await startScreenShareTrack();
           setIsScreenSharing(true);
           setShowVoiceStage(true);
         } catch (err) {
@@ -1245,7 +1259,7 @@ export function AppShell({ user }: { user: any }) {
     try {
       setIsSourcePickerOpen(false);
       await window.ipc.invoke('select-source', sourceId);
-      await localParticipantRef.current.setScreenShareEnabled(true);
+      await startScreenShareTrack();
       setIsScreenSharing(true);
       setShowVoiceStage(true);
       playSound(SOUNDS.SUCCESS)
@@ -2364,9 +2378,24 @@ export function AppShell({ user }: { user: any }) {
               <button onClick={() => setIsSourcePickerOpen(false)} className="absolute top-4 right-4 text-base font-medium text-muted hover:text-main px-4 py-3 z-10">
                 Close
               </button>
-              <div className="flex justify-between items-center mb-6 shrink-0">
+              <div className="flex justify-between items-center mb-4 shrink-0">
                 <h2 className="text-xl font-bold text-main">Select a Screen or Window</h2>
               </div>
+
+              <label className="mb-4 flex items-start gap-3 rounded-lg border border-subtle bg-input px-4 py-3 text-sm text-main cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={shareAudio}
+                  onChange={(event) => setShareAudio(event.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Share computer sound
+                  <span className="mt-1 block text-xs leading-relaxed text-muted">
+                    Others hear everything playing on this PC. Use headphones to avoid echo.
+                  </span>
+                </span>
+              </label>
                         <div className="flex-1 overflow-y-auto grid grid-cols-3 gap-4 pr-2 [&::-webkit-scrollbar]:hidden">
               {screenSources.map(source => {
                 const isScreen = source.id.startsWith('screen:');

@@ -96,7 +96,14 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
             callback(null)
             return
           }
-          callback({ video: source })
+          callback({
+            video: source,
+            // Chromium only grants audio if the page asked for it. Windows can
+            // capture system audio (WASAPI loopback); other platforms cannot.
+            ...(request.audioRequested && process.platform === 'win32'
+              ? { audio: 'loopback' as const }
+              : {})
+          })
         })
         .catch(() => {
           callback(null)
