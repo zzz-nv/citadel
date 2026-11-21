@@ -19,7 +19,7 @@ export function ChooseScreen({
           <h1 className="mb-3 text-3xl font-semibold">Join a Citadel</h1>
           <p className="mb-10 text-base leading-relaxed text-muted">
             A friend already set one up. You only need the invite code they
-            gave you — no tokens, no setup.
+            gave you, no setup.
           </p>
           <button
             onClick={onJoin}
@@ -37,8 +37,7 @@ export function ChooseScreen({
           </div>
           <h1 className="mb-3 text-3xl font-semibold">Host a Citadel</h1>
           <p className="mb-10 text-base leading-relaxed text-muted">
-            Start a new space. Citadel builds the database, deploys the
-            functions and checks everything for you.
+            Start a new space. Citadel builds the database, deploys and checks everything for you.
           </p>
           <button
             onClick={onHost}

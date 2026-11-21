@@ -67,7 +67,7 @@ export function JoinFlow({ onBack }: { onBack: () => void }) {
         <h1 className="mb-4 text-4xl font-semibold">Paste your invite code</h1>
         <p className="mb-10 text-lg leading-relaxed text-muted">
           It looks like a long line of letters and numbers. It contains the
-          address of your friend&apos;s Citadel and its public key — nothing else.
+          address of your friend&apos;s Citadel and its public key, nothing else.
         </p>
 
         {error && (

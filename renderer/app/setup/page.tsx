@@ -44,7 +44,7 @@ const STEPS = [
   { id: 1, title: "Database", hint: "Connect your project" },
   { id: 2, title: "Schema", hint: "Create the tables" },
   { id: 3, title: "Functions", hint: "Deploy the two functions" },
-  { id: 4, title: "Voice keys", hint: "Add your LiveKit keys" },
+  { id: 4, title: "LiveKit", hint: "Add your LiveKit keys" },
   { id: 5, title: "Sign-ups", hint: "Allow accounts without email" },
 ];
 
@@ -436,7 +436,7 @@ export default function Setup() {
             />
             <div>
               <p className="text-lg font-semibold">Citadel</p>
-              <p className="text-sm text-muted">First-time setup</p>
+              <p className="text-sm text-muted">First time setup</p>
             </div>
           </div>
 
@@ -699,8 +699,7 @@ function StepDatabase({
               This project already belongs to a Citadel
             </h2>
             <p className="text-base leading-relaxed text-muted">
-              If you are its owner, continue and repair. Anyone else should go back
-              and join with an invite code instead.
+              If you are its owner, continue and repair.
             </p>
 
             <div className="mt-6 flex items-center justify-end gap-3">
