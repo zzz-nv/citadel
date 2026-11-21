@@ -1,5 +1,5 @@
 import path from 'path'
-import { app, ipcMain, session, desktopCapturer, shell } from 'electron'
+import { app, ipcMain, session, desktopCapturer, shell, Menu, clipboard, type MenuItemConstructorOptions } from 'electron'
 import serve from 'electron-serve'
 import Store from 'electron-store'
 import { createWindow } from './helpers'
@@ -45,6 +45,22 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
       app.exit(0)
     })
 
+    // Setup screens link to Supabase and LiveKit. Opening those inside the app
+    // would replace the window, so they go to the system browser.
+    ipcMain.handle('open-external', async (_event, url: unknown) => {
+      if (typeof url !== 'string') return false
+      try {
+        const parsed = new URL(url)
+        if (parsed.protocol !== 'https:') return false
+        console.log('[links] opening', parsed.toString())
+        await shell.openExternal(parsed.toString())
+        return true
+      } catch (error) {
+        console.error('[links] failed to open', error)
+        return false
+      }
+    })
+
     // Setup wizard: Supabase Management API, in the main process only.
     registerManagementHandlers()
 
@@ -88,8 +104,10 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
     })
 
      const mainWindow = createWindow('main', {
-      width: 1000,
-      height: 600,
+      width: 1120,
+      height: 820,
+      minWidth: 940,
+      minHeight: 700,
       icon: path.join(process.cwd(), 'resources', 'icon.ico'),
       webPreferences: {
         preload: path.join(__dirname, 'preload.js')
@@ -115,6 +133,41 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
       } catch {
         event.preventDefault()
       }
+    })
+
+    // No context menu exists in an Electron window by default, so right-click
+    // could never copy a link. Offer the two useful actions on a link, plus
+    // copy/paste on text fields.
+    mainWindow.webContents.on('context-menu', (_event, params) => {
+      const items: MenuItemConstructorOptions[] = []
+
+      if (params.linkURL) {
+        items.push(
+          {
+            label: 'Open in browser',
+            click: () => {
+              void shell.openExternal(params.linkURL).catch((error) =>
+                console.error('[links] failed to open from menu', error)
+              )
+            }
+          },
+          {
+            label: 'Copy link address',
+            click: () => clipboard.writeText(params.linkURL)
+          }
+        )
+      }
+
+      if (params.isEditable) {
+        if (items.length > 0) items.push({ type: 'separator' })
+        items.push({ role: 'copy' }, { role: 'paste' }, { role: 'selectAll' })
+      } else if (params.selectionText) {
+        if (items.length > 0) items.push({ type: 'separator' })
+        items.push({ role: 'copy' })
+      }
+
+      if (items.length === 0) return
+      Menu.buildFromTemplate(items).popup({ window: mainWindow })
     })
 
      // Block all refresh shortcuts

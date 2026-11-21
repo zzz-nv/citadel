@@ -89,11 +89,49 @@ export function Field({
   hint?: string;
 }) {
   return (
-    <label className="mb-5 block">
-      <span className="mb-2 block text-sm font-semibold text-main">{label}</span>
+    <label className="mb-4 block">
+      <span className="mb-2 block text-base font-semibold text-main">{label}</span>
       {children}
       {hint && <span className="mt-2 block text-sm text-muted">{hint}</span>}
     </label>
+  );
+}
+
+/** Amber: the one colour for "this matters, read it". */
+export function Note({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 text-base leading-relaxed text-amber-200 ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Amber button, for the important-but-optional action. */
+export function NoteButton({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className="mt-5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-5 py-3 text-sm font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -136,10 +174,26 @@ export function LinkChip({ href, children }: { href: string; children: React.Rea
       href={href}
       target="_blank"
       rel="noreferrer"
+      onClick={(event) => {
+        // Primary path: ask the main process to hand this to the system browser.
+        // The href remains so right-click sees a real link.
+        event.preventDefault();
+        window.ipc?.invoke?.("open-external", href);
+      }}
       className="text-accent underline underline-offset-2 transition-opacity hover:opacity-80"
     >
       {children}
     </a>
+  );
+}
+
+/** A URL on its own line, with a visible copy button. */
+export function LinkRow({ href, label }: { href: string; label: string }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-3">
+      <LinkChip href={href}>{label}</LinkChip>
+      <CopyButton value={href} compact label="Copy link" />
+    </span>
   );
 }
 

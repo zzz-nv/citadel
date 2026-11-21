@@ -32,6 +32,8 @@ import {
   CopyButton,
   Field,
   LinkChip,
+  Note,
+  NoteButton,
   PrimaryButton,
   SecondaryButton,
   inputClass,
@@ -448,10 +450,10 @@ export default function Setup() {
   const current = STEPS[step - 1];
 
   return (
-    <div className="min-h-screen w-full bg-app font-sans text-main">
-      <div className="mx-auto flex min-h-screen w-full max-w-[1320px]">
-        <aside className="flex w-[340px] flex-shrink-0 flex-col border-r border-subtle bg-sidebar px-10 py-12">
-          <div className="mb-12 flex items-center gap-3">
+    <div className="h-screen w-full overflow-hidden bg-app font-sans text-main">
+      <div className="mx-auto flex h-full w-full max-w-[1320px]">
+        <aside className="flex h-full w-[340px] flex-shrink-0 flex-col overflow-hidden border-r border-subtle bg-sidebar px-10 py-10">
+          <div className="mb-10 flex items-center gap-3">
             <img
               src="/images/logo.png"
               alt=""
@@ -509,30 +511,30 @@ export default function Setup() {
           </p>
         </aside>
 
-        <main className="flex min-w-0 flex-1 justify-center px-16 py-14">
-          <div className="w-full max-w-3xl pb-16">
-            <div className="mb-10 flex items-center gap-5">
+        <main className="flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden px-16">
+          <div className="w-full max-w-3xl">
+            <div className="mb-6 flex items-center gap-5">
               <button
                 onClick={goBack}
                 disabled={busy}
-                className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-main disabled:opacity-50"
+                className="-ml-4 inline-flex items-center gap-2 rounded-lg px-4 py-3 text-base text-muted transition-colors hover:bg-hover hover:text-main disabled:opacity-50"
               >
-                <ArrowLeft className="h-4 w-4" /> Back
+                <ArrowLeft className="h-5 w-5" /> Back
               </button>
-              <span className="text-sm text-muted">
+              <span className="text-base text-muted">
                 Step {step} of {STEPS.length}
               </span>
             </div>
 
             {repair && (
-              <div className="mb-8 rounded-xl border border-yellow-500/40 bg-yellow-500/10 px-5 py-4 text-sm leading-relaxed text-yellow-300">
+              <Note className="mb-6">
                 Repair mode. This device is already connected to a Citadel, so this
                 project is allowed even though it has accounts.
-              </div>
+              </Note>
             )}
 
             {devNewInstall && (
-              <div className="mb-8 rounded-xl border border-yellow-500/40 bg-yellow-500/10 px-5 py-4 text-sm text-yellow-300">
+              <Note className="mb-6">
                 Pretend-new-install mode is on, so saved settings are ignored.
                 <button
                   className="ml-2 underline"
@@ -543,28 +545,28 @@ export default function Setup() {
                 >
                   Turn it off
                 </button>
-              </div>
+              </Note>
             )}
 
             <div key={step} className="animate-in fade-in-0 slide-in-from-bottom-2 duration-200">
-              <h1 className="mb-3 text-4xl font-semibold text-main">{current.title}</h1>
-              <p className="mb-10 max-w-2xl text-lg leading-relaxed text-muted">
+              <h1 className="mb-2 text-4xl font-semibold text-main">{current.title}</h1>
+              <p className="mb-6 max-w-2xl text-lg leading-relaxed text-muted">
                 {current.description}
               </p>
 
               {projectUrl && step > 1 && (
-                <p className="-mt-6 mb-8 font-mono text-sm text-muted">{projectUrl}</p>
+                <p className="-mt-4 mb-4 font-mono text-sm text-muted">{projectUrl}</p>
               )}
 
               {error && (
-                <div className="mb-8 flex items-start gap-3 rounded-xl border border-red-500/50 bg-red-500/10 px-5 py-4 text-base text-red-400">
+                <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-500/50 bg-red-500/10 px-5 py-4 text-base text-red-400">
                   <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
 
               {note && (
-                <div className="mb-8 rounded-xl border border-subtle bg-input px-5 py-4 text-base text-muted">
+                <div className="mb-6 rounded-xl border border-subtle bg-input px-5 py-4 text-base text-muted">
                   {note}
                 </div>
               )}
@@ -656,24 +658,22 @@ function StepDatabase({
 }) {
   return (
     <div>
-      <div className="mb-8 rounded-xl border border-subtle bg-sidebar p-6 text-base leading-relaxed">
-        <p className="text-main">
+      <Note className="mb-6">
+        <p>
           Create a token at{" "}
           <LinkChip href="https://supabase.com/dashboard/account/tokens">
             supabase.com/dashboard/account/tokens
           </LinkChip>
         </p>
-        <p className="mt-2 text-muted">
-          Used once to set up your project, never saved. Delete it afterwards.
-        </p>
-        <p className="mt-2 text-muted">
+        <p className="mt-2">Used once to set up your project, never saved. Delete it afterwards.</p>
+        <p className="mt-2">
           Need a project?{" "}
           <LinkChip href="https://supabase.com/dashboard/projects">
             Create a blank one
           </LinkChip>
           .
         </p>
-      </div>
+      </Note>
 
       <Field label="Access token">
         <input
@@ -693,20 +693,20 @@ function StepDatabase({
 
       {projects.length > 0 && (
         <>
-          <div className="mt-12 mb-4 text-base font-semibold text-main">Pick the project</div>
-          <div className="grid gap-2">
+          <div className="mt-6 mb-3 text-base font-semibold text-main">Pick the project</div>
+          <div className="grid max-h-[200px] gap-2 overflow-y-auto pr-1">
             {projects.map((project) => (
               <button
                 key={project.ref}
                 onClick={() => setSelectedRef(project.ref)}
-                className={`flex items-center justify-between rounded-xl border px-6 py-5 text-left transition-colors ${
+                className={`flex items-center justify-between rounded-xl border px-5 py-4 text-left transition-colors ${
                   selectedRef === project.ref
                     ? "border-accent bg-accent/10"
                     : "border-subtle bg-input hover:border-muted"
                 }`}
               >
                 <span>
-                  <span className="block text-lg text-main">{project.name}</span>
+                  <span className="block text-base text-main">{project.name}</span>
                   <span className="block font-mono text-xs text-muted">{project.ref}</span>
                 </span>
                 <span className="text-xs text-muted">{project.status}</span>
@@ -714,7 +714,7 @@ function StepDatabase({
             ))}
           </div>
 
-          <div className="mt-8">
+          <div className="mt-5">
             <PrimaryButton onClick={onContinue} disabled={!selectedRef} busy={busy}>
               Use this project
             </PrimaryButton>
@@ -723,19 +723,22 @@ function StepDatabase({
       )}
 
       {guard && (
-        <div className="mt-8 rounded-xl border border-yellow-500/40 bg-yellow-500/10 p-6">
-          <p className="text-base text-yellow-300">
-            This project already belongs to a Citadel with accounts.
-          </p>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            If you are its owner, continue and repair. Anyone else should go back
-            and join with an invite code instead.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <PrimaryButton onClick={onOwnerOverride} busy={busy}>
-              I am the owner
-            </PrimaryButton>
-            <SecondaryButton onClick={onDismissGuard}>Cancel</SecondaryButton>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="w-[560px] rounded-xl border border-subtle bg-sidebar p-6 shadow-2xl">
+            <h2 className="mb-2 text-2xl font-semibold text-main">
+              This project already belongs to a Citadel
+            </h2>
+            <p className="text-base leading-relaxed text-muted">
+              If you are its owner, continue and repair. Anyone else should go back
+              and join with an invite code instead.
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <SecondaryButton onClick={onDismissGuard}>Cancel</SecondaryButton>
+              <PrimaryButton onClick={onOwnerOverride} busy={busy}>
+                I am the owner
+              </PrimaryButton>
+            </div>
           </div>
         </div>
       )}
@@ -804,20 +807,26 @@ function StepSchema({
       </div>
 
       {showSql && (
-        <div className="mt-10">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-xl text-sm leading-relaxed text-muted">
-              If the automatic step fails, paste this into the{" "}
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-10">
+          <div className="flex h-full max-h-[80vh] w-full max-w-3xl flex-col rounded-xl border border-subtle bg-sidebar p-6 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold text-main">Setup SQL</h2>
+              <CopyButton value={SETUP_SQL} label="Copy SQL" />
+            </div>
+            <p className="mb-3 text-sm leading-relaxed text-muted">
+              Only needed if the automatic step fails. Paste it into the{" "}
               <LinkChip href="https://supabase.com/dashboard/project/_/sql/new">
                 Supabase SQL editor
               </LinkChip>
-              , run it, then press Check again.
+              , run it, close this, then press Check again.
             </p>
-            <CopyButton value={SETUP_SQL} label="Copy SQL" />
+            <pre className="min-h-0 flex-1 overflow-auto rounded-lg border border-subtle bg-input p-4 text-xs leading-relaxed text-muted">
+              {SETUP_SQL}
+            </pre>
+            <div className="mt-4 flex justify-end">
+              <SecondaryButton onClick={onToggleSql}>Close</SecondaryButton>
+            </div>
           </div>
-          <pre className="max-h-80 overflow-auto rounded-xl border border-subtle bg-input p-6 text-xs leading-relaxed text-muted">
-            {SETUP_SQL}
-          </pre>
         </div>
       )}
     </div>
@@ -913,11 +922,11 @@ function StepSecrets({
 }) {
   return (
     <div>
-      <div className="mb-8 rounded-xl border border-subtle bg-sidebar p-6 text-base leading-relaxed text-muted">
+      <Note className="mb-6">
         Copy these from <LinkChip href="https://cloud.livekit.io">cloud.livekit.io</LinkChip> →
         Settings → Keys. Lost your secret? Create a new key; the old one keeps
         working for any other Citadel that already uses it.
-      </div>
+      </Note>
 
       <Field label="LiveKit URL">
         <input
@@ -953,12 +962,9 @@ function StepSecrets({
       </PrimaryButton>
 
       {allowSkip && (
-        <button
-          onClick={onSkip}
-          className="mt-6 block text-sm text-muted transition-colors hover:text-main"
-        >
+        <NoteButton onClick={onSkip}>
           Keep the existing LiveKit secrets and continue
-        </button>
+        </NoteButton>
       )}
     </div>
   );
@@ -967,10 +973,10 @@ function StepSecrets({
 function StepAuth({ busy, onRun }: { busy: boolean; onRun: () => void }) {
   return (
     <div>
-      <div className="mb-8 rounded-xl border border-subtle bg-sidebar p-6 text-base leading-relaxed text-muted">
+      <Note className="mb-6">
         After this you will create your account on the normal Citadel sign-in
         screen. The first account becomes the owner of this Citadel.
-      </div>
+      </Note>
 
       <PrimaryButton onClick={onRun} busy={busy}>
         Allow sign-ups without email
