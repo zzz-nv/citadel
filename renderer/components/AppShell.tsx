@@ -1533,7 +1533,7 @@ export function AppShell({ user }: { user: any }) {
                           isCurrentRoom 
                             ? 'text-green-400 bg-green-500/10' 
                             : isDisabled
-                              ? 'text-muted opacity-50 cursor-not-allowed'
+                              ? 'text-muted opacity-50'
                               : 'text-muted hover:bg-hover hover:text-main'
                         }`}
                       >
@@ -1854,7 +1854,7 @@ export function AppShell({ user }: { user: any }) {
               <button
                 onClick={handleCreateChannel}
                 disabled={isCreating}
-                className="w-full bg-accent hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition-all duration-75 flex items-center justify-center"
+                className="w-full bg-accent hover:opacity-90 disabled:opacity-50 text-white font-semibold py-3 rounded-lg transition-all duration-75 flex items-center justify-center"
               >
                 {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : "Create Channel"}
               </button>
@@ -1977,7 +1977,7 @@ export function AppShell({ user }: { user: any }) {
                           </div>
                           <div>
                             <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Username</label>
-                            <input type="text" value={username} disabled className="w-full bg-sidebar text-muted px-4 py-3 rounded-lg border border-subtle opacity-70 cursor-not-allowed text-base" />
+                            <input type="text" value={username} disabled className="w-full bg-sidebar text-muted px-4 py-3 rounded-lg border border-subtle opacity-70 text-base" />
                           </div>
                         </div>
                       </div>
@@ -2625,7 +2625,7 @@ export function AppShell({ user }: { user: any }) {
                 <button
                   onClick={handleResetDevice}
                   disabled={resetText !== "RESET" || !resetAck}
-                  className="px-4 py-2.5 text-sm font-bold text-red-400 hover:text-red-300 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="px-4 py-2.5 text-sm font-bold text-red-400 hover:text-red-300 disabled:opacity-40"
                 >
                   Disconnect
                 </button>

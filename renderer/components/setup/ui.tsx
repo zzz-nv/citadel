@@ -46,7 +46,7 @@ export function PrimaryButton({
     <button
       onClick={onClick}
       disabled={disabled || busy}
-      className={`flex items-center justify-center gap-2 rounded-xl bg-accent px-7 py-4 text-base font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`flex items-center justify-center gap-2 rounded-xl bg-accent px-7 py-4 text-base font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 ${
         full ? "w-full" : ""
       }`}
     >
@@ -71,7 +71,7 @@ export function SecondaryButton({
     <button
       onClick={onClick}
       disabled={disabled || busy}
-      className="flex items-center justify-center gap-2 rounded-xl border border-subtle px-5 py-3 text-sm font-medium text-muted transition-colors hover:border-muted hover:text-main disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex items-center justify-center gap-2 rounded-xl border border-subtle px-5 py-3 text-sm font-medium text-muted transition-colors hover:border-muted hover:text-main disabled:opacity-50"
     >
       {busy && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
@@ -128,7 +128,7 @@ export function NoteButton({
     <button
       onClick={onClick}
       disabled={disabled}
-      className="mt-5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-5 py-3 text-sm font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+      className="mt-5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-5 py-3 text-sm font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 disabled:opacity-50"
     >
       {children}
     </button>
