@@ -47,7 +47,7 @@ export default function Login() {
         if (error) throw error;
       } else {
         // SIGN UP
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email: fakeEmail,
           password,
           options: {
@@ -57,6 +57,15 @@ export default function Login() {
           },
         });
         if (error) throw error;
+
+        // With "Confirm email" still on, signUp returns no session and this
+        // page would bounce back with no explanation.
+        if (!data.session) {
+          setErrorMsg(
+            "Account created, but this Citadel still requires email confirmation. Ask its owner to turn it off."
+          );
+          return;
+        }
       }
 
       // If successful, go to the main chat UI
