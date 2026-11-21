@@ -23,7 +23,7 @@ export function ChooseScreen({
           </p>
           <button
             onClick={onJoin}
-            className="rounded-xl border border-accent px-8 py-4 text-base font-semibold text-accent transition-colors hover:bg-accent/10"
+            className="rounded-xl border border-accent px-8 py-4 text-base font-semibold text-accent transition-colors hover:bg-accent hover:text-white"
           >
             I have an invite code
           </button>
