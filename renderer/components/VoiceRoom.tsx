@@ -13,7 +13,6 @@ import { ConnectionState, LocalAudioTrack, LocalParticipant, RoomEvent, Track } 
 
 import "@livekit/components-styles";
 import { supabase } from "@/lib/supabase";
-import { loadConfig } from "@/lib/config";
 
 import { SOUNDS } from "@/lib/sounds";
 const MAX_KRISP_RETRIES = 5;
@@ -68,13 +67,9 @@ export function VoiceRoom({
         );
         if (fnError) throw fnError;
 
-        // The function owns the URL, so changing LiveKit projects never needs
-        // a rebuild. The other two are only fallbacks for an older deployment.
-        const url: string | null =
-          data.url ||
-          loadConfig()?.livekitUrl ||
-          process.env.NEXT_PUBLIC_LIVEKIT_URL ||
-          null;
+        // The function owns the URL. There is no build-time fallback: the app
+        // must work against whichever backend this computer was set up with.
+        const url: string | null = data.url || null;
 
         if (!url) throw new Error("Voice server is not configured");
 

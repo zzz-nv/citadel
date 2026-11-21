@@ -9,7 +9,6 @@
 export type SetupConfig = {
   supabaseUrl: string;
   supabaseKey: string;
-  livekitUrl?: string;
 };
 
 export const CONFIG_KEY = "setup_config_v1";
@@ -53,7 +52,6 @@ export function readStoredConfig(): SetupConfig | null {
   return {
     supabaseUrl,
     supabaseKey,
-    livekitUrl: trimUrl(parsed.livekitUrl) || undefined,
   };
 }
 
@@ -80,34 +78,12 @@ export function setDevNewInstall(on: boolean): void {
 }
 
 /**
- * Development only: lets `npm run next:dev` use the keys already in
- * renderer/.env.local instead of retyping them on every test. Production
- * builds contain no env values, and this is never treated as a finished
- * setup — it only saves typing in the wizard.
- */
-export function devConfig(): SetupConfig | null {
-  if (!isDevelopment || isDevNewInstall()) return null;
-
-  const supabaseUrl = trimUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const supabaseKey = (
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || ""
-  ).trim();
-
-  if (!supabaseUrl || !supabaseKey) return null;
-
-  return {
-    supabaseUrl,
-    supabaseKey,
-    livekitUrl: trimUrl(process.env.NEXT_PUBLIC_LIVEKIT_URL) || undefined,
-  };
-}
-
-/**
- * Saved settings, falling back to the dev env. `supabase.ts` builds its client
- * from this, so it must never return a half-filled config.
+ * Saved settings for this computer. `supabase.ts` builds its client from this,
+ * so it must never return a half-filled config. There is deliberately no
+ * build-time or env fallback: setup writes these.
  */
 export function loadConfig(): SetupConfig | null {
-  return readStoredConfig() ?? devConfig();
+  return readStoredConfig();
 }
 
 export function saveConfig(config: SetupConfig): void {
@@ -118,7 +94,6 @@ export function saveConfig(config: SetupConfig): void {
     JSON.stringify({
       supabaseUrl: trimUrl(config.supabaseUrl),
       supabaseKey: config.supabaseKey.trim(),
-      livekitUrl: trimUrl(config.livekitUrl) || undefined,
     })
   );
 }
@@ -129,7 +104,7 @@ export function clearConfig(): void {
   localStorage.removeItem(CONFIG_KEY);
   localStorage.removeItem(COMPLETE_KEY);
   localStorage.removeItem(VERIFIED_KEY);
-  localStorage.removeItem(REPAIR_KEY);
+  sessionStorage.removeItem(REPAIR_KEY);
 }
 
 /**
@@ -190,13 +165,13 @@ export function clearSetupVerified(): void {
 /**
  * Set by the check page when it fails, so the wizard may run against a project
  * that already has accounts — the one exception to the "already a Citadel"
- * guard. Only for the project this device is already configured with.
+ * guard. Kept in sessionStorage so quitting the app clears it.
  */
 export function isRepairMode(): boolean {
   if (typeof window === "undefined") return false;
 
   try {
-    return localStorage.getItem(REPAIR_KEY) === "1";
+    return sessionStorage.getItem(REPAIR_KEY) === "1";
   } catch {
     return false;
   }
@@ -205,6 +180,6 @@ export function isRepairMode(): boolean {
 export function setRepairMode(on: boolean): void {
   if (typeof window === "undefined") return;
 
-  if (on) localStorage.setItem(REPAIR_KEY, "1");
-  else localStorage.removeItem(REPAIR_KEY);
+  if (on) sessionStorage.setItem(REPAIR_KEY, "1");
+  else sessionStorage.removeItem(REPAIR_KEY);
 }
