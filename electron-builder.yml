@@ -9,11 +9,22 @@ files:
     filter:
       - package.json
       - app
+extraResources:
+  - from: resources/icon.ico
+    to: icon.ico
+afterPack: scripts/after-pack.js
 publish: null
 win:
+  # electron-builder's own binary editing needs winCodeSign, which cannot unpack
+  # its symlinks without elevation on this machine. scripts/after-pack.js sets
+  # the icon and version strings with rcedit instead.
   signAndEditExecutable: false
+  icon: resources/icon.ico
   target:
     - nsis
+nsis:
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
 linux:
   target:
     - deb

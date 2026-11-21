@@ -108,7 +108,11 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
       height: 820,
       minWidth: 940,
       minHeight: 700,
-      icon: path.join(process.cwd(), 'resources', 'icon.ico'),
+      // resources/ is shipped through extraResources, so the packaged app reads
+      // the icon next to the executable rather than from the project folder.
+      icon: app.isPackaged
+        ? path.join(process.resourcesPath, 'icon.ico')
+        : path.join(process.cwd(), 'resources', 'icon.ico'),
       webPreferences: {
         preload: path.join(__dirname, 'preload.js')
       }
