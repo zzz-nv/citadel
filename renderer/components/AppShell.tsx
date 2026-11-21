@@ -158,6 +158,7 @@ export function AppShell({ user }: { user: any }) {
   const [muteStateBeforeDeafen, setMuteStateBeforeDeafen] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [activeScreenShareId, setActiveScreenShareId] = useState<string | null>(null);
+  const [dismissedShareId, setDismissedShareId] = useState<string | null>(null);
   const [screenSources, setScreenSources] = useState<any[]>([]);
   const [shareAudio, setShareAudio] = useState(true);
   const [isSourcePickerOpen, setIsSourcePickerOpen] = useState(false);
@@ -1069,6 +1070,7 @@ export function AppShell({ user }: { user: any }) {
   useEffect(() => {
     setIsScreenSharing(false);
     setActiveScreenShareId(null);
+    setDismissedShareId(null);
     if (activeVoiceChannel) {
       localStorage.setItem('citadel_active_voice', activeVoiceChannel);
     } else {
@@ -1606,6 +1608,8 @@ export function AppShell({ user }: { user: any }) {
                         voiceAnimation={voiceAnimation}
                         onUserContextMenu={openUserContextMenu}
                         onWatchStream={(userId) => {
+                          // Clicking Live must undo a previous "leave share".
+                          setDismissedShareId(null);
                           setActiveScreenShareId(userId);
                           setShowVoiceStage(true);
                           if (activeVoiceChannel !== channel.name) {
@@ -1754,6 +1758,8 @@ export function AppShell({ user }: { user: any }) {
                 userVolumes={userVolumes}
                 screenVolumes={screenVolumes}
                 onScreenVolumeChange={handleScreenVolumeChange}
+                dismissedShareId={dismissedShareId}
+                onDismissShare={setDismissedShareId}
               />
             </div>
           </Activity>
@@ -1795,6 +1801,8 @@ export function AppShell({ user }: { user: any }) {
                 userVolumes={userVolumes}
                 screenVolumes={screenVolumes}
                 onScreenVolumeChange={handleScreenVolumeChange}
+                dismissedShareId={dismissedShareId}
+                onDismissShare={setDismissedShareId}
               />
             </div>
           </Activity>

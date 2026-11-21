@@ -1,6 +1,6 @@
 "use client";
 
-import { useTracks, VideoTrack, isTrackReference, useLocalParticipant, useRoomContext, TrackReferenceOrPlaceholder } from "@livekit/components-react";
+import { useTracks, VideoTrack, isTrackReference, useLocalParticipant, useRoomContext, TrackReference, TrackReferenceOrPlaceholder } from "@livekit/components-react";
 import { LocalAudioTrack, Track, RemoteTrackPublication } from "livekit-client";
 import { MonitorUp, Loader2, Maximize2, Minimize2, PictureInPicture, Volume2, VolumeX, EyeOff } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
@@ -15,7 +15,9 @@ export function VoiceStage({
   isDeafened,
   userVolumes,
   screenVolumes,
-  onScreenVolumeChange
+  onScreenVolumeChange,
+  dismissedShareId,
+  onDismissShare,
 }: { 
   channelName: string; 
   activeScreenShareId: string | null; 
@@ -26,6 +28,8 @@ export function VoiceStage({
   userVolumes: Record<string, number>;
   screenVolumes: Record<string, number>;
   onScreenVolumeChange: (identity: string, value: number) => void;
+  dismissedShareId: string | null;
+  onDismissShare: (identity: string | null) => void;
 }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
@@ -40,17 +44,23 @@ export function VoiceStage({
     { onlySubscribed: false }
   );
 
-  const screenShareTrack = tracks.find(
-    (t) => t.source === Track.Source.ScreenShare && 
-           (!activeScreenShareId || t.participant.identity === activeScreenShareId)
-  );
   const participantTracks = tracks.filter((t) => t.source === Track.Source.Camera);
 
+  const remoteShares = tracks.filter(
+    (t) => t.source === Track.Source.ScreenShare && !t.participant.isLocal
+  );
+  const localIsSharing = tracks.some(
+    (t) => t.source === Track.Source.ScreenShare && t.participant.isLocal
+  );
+
+  // Prefer the stream the user picked with the Live badge, otherwise whoever is sharing.
+  const remoteShareTrack =
+    remoteShares.find((t) => t.participant.identity === activeScreenShareId) ?? remoteShares[0];
+
   const room = useRoomContext();
-  const [leftShareId, setLeftShareId] = useState<string | null>(null);
-  const shareIdentity = screenShareTrack?.participant.identity ?? null;
-  const shareVisible =
-    !!screenShareTrack && isTrackReference(screenShareTrack) && shareIdentity !== leftShareId;
+  const shareIdentity = remoteShareTrack?.participant.identity ?? null;
+  const watchingShare =
+    !!remoteShareTrack && isTrackReference(remoteShareTrack) && shareIdentity !== dismissedShareId;
 
   const streamVolume = shareIdentity ? (screenVolumes?.[shareIdentity] ?? 100) : 100;
 
@@ -58,31 +68,29 @@ export function VoiceStage({
     if (shareIdentity) onScreenVolumeChange(shareIdentity, value);
   };
 
-  // A different person sharing (or a new share) brings the stage back.
+  // Forget an old "leave share" once it no longer applies: the stream ended, or
+  // somebody else is sharing now.
   useEffect(() => {
-    if (!shareIdentity) {
-      setLeftShareId(null);
-      return;
-    }
-    if (leftShareId && leftShareId !== shareIdentity) setLeftShareId(null);
-  }, [shareIdentity, leftShareId]);
+    if (!dismissedShareId) return;
+    if (!shareIdentity || shareIdentity !== dismissedShareId) onDismissShare(null);
+  }, [dismissedShareId, shareIdentity, onDismissShare]);
 
   const leaveShare = async () => {
     if (!shareIdentity) return;
     const participant = room?.getParticipantByIdentity(shareIdentity);
     (participant?.getTrackPublication(Track.Source.ScreenShare) as RemoteTrackPublication | undefined)?.setSubscribed(false);
     (participant?.getTrackPublication(Track.Source.ScreenShareAudio) as RemoteTrackPublication | undefined)?.setSubscribed(false);
-    setLeftShareId(shareIdentity);
+    onDismissShare(shareIdentity);
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
   };
 
-  const watchAgain = () => {
-    if (!shareIdentity) return;
+  // Leaving unsubscribes; coming back (Live badge) must subscribe again.
+  useEffect(() => {
+    if (!watchingShare || !shareIdentity) return;
     const participant = room?.getParticipantByIdentity(shareIdentity);
     (participant?.getTrackPublication(Track.Source.ScreenShare) as RemoteTrackPublication | undefined)?.setSubscribed(true);
     (participant?.getTrackPublication(Track.Source.ScreenShareAudio) as RemoteTrackPublication | undefined)?.setSubscribed(true);
-    setLeftShareId(null);
-  };
+  }, [watchingShare, shareIdentity, room]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -93,11 +101,11 @@ export function VoiceStage({
   }, []);
 
   useEffect(() => {
-    if (isFullscreen && !screenShareTrack) {
+    if (isFullscreen && !remoteShareTrack) {
       document.exitFullscreen().catch(console.error);
       setIsFullscreen(false);
     }
-  }, [isFullscreen, screenShareTrack]);
+  }, [isFullscreen, remoteShareTrack]);
 
   const handleMouseMove = () => {
     if (!isFullscreen) return;
@@ -154,21 +162,19 @@ export function VoiceStage({
 
   return (
     <>
-      {/* NORMAL STAGE VIEW */}
+      {/* VOICE STAGE: the room by default, a stream when one is being watched */}
       <div className="flex-1 flex flex-col bg-app p-4 min-h-0 relative">
-        
-        {/* Main Video Area */}
-        <div className="flex-1 flex items-center justify-center bg-transparent border border-white/5 rounded-xl overflow-hidden relative shadow-lg group">
-          {shareVisible ? (
-            <>
+        {watchingShare && remoteShareTrack ? (
+          <div className="flex-1 flex flex-col min-h-0">
+            <div className="flex-1 flex items-center justify-center bg-transparent border border-white/5 rounded-xl overflow-hidden relative shadow-lg group">
               <VideoTrack 
-                trackRef={screenShareTrack!} 
+                trackRef={remoteShareTrack as TrackReference} 
                 className="w-full h-full object-contain [&::-webkit-media-controls]:hidden" 
                 ref={videoRef}
               />
               <div className="absolute top-4 left-4 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-lg text-white text-sm flex items-center gap-2 border border-white/10 z-10">
                 <MonitorUp className="w-4 h-4 text-green-400" />
-                {screenShareTrack!.participant.name || "User"} is sharing
+                {remoteShareTrack.participant.name || "User"} is sharing
               </div>
               
               {/* Video Controls */}
@@ -213,50 +219,63 @@ export function VoiceStage({
                   <Maximize2 className="w-5 h-5" />
                 </button>
               </div>
-            </>
-          ) : shareIdentity && leftShareId ? (
-            <div className="flex flex-col items-center justify-center text-muted">
-              <EyeOff className="w-16 h-16 mb-4 opacity-20" />
-              <p className="text-xl">You left the share</p>
-              <button
-                onClick={watchAgain}
-                className="mt-4 rounded-lg bg-accent px-5 py-2.5 font-semibold text-white hover:opacity-90"
-              >
-                Watch
-              </button>
             </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center text-muted">
-              <MonitorUp className="w-16 h-16 mb-4 opacity-20" />
-              <p className="text-xl">No one is sharing their screen</p>
-            </div>
-          )}
-        </div>
 
-        {/* Bottom Row: Voice Participants */}
-        <div className="h-32 mt-4 flex gap-4 overflow-x-auto pt-2 px-2">
-          {participantTracks.map((trackRef) => (
-            <ParticipantTile 
-              key={trackRef.participant.sid} 
-              trackRef={trackRef} 
-              voiceAnimation={voiceAnimation} 
-              globalUsers={globalUsers}
-              isMuted={isMuted}
-              isDeafened={isDeafened}
-              userVolumes={userVolumes}
-            />
-          ))}
-        </div>
+            {/* People strip while a stream is open */}
+            <div className="h-32 mt-4 flex gap-4 overflow-x-auto pt-2 px-2">
+              {participantTracks.map((trackRef) => (
+                <ParticipantTile 
+                  key={trackRef.participant.sid} 
+                  trackRef={trackRef} 
+                  voiceAnimation={voiceAnimation} 
+                  globalUsers={globalUsers}
+                  isMuted={isMuted}
+                  isDeafened={isDeafened}
+                  userVolumes={userVolumes}
+                />
+              ))}
+            </div>
+          </div>
+        ) : localIsSharing ? (
+          <div className="flex-1 flex items-center justify-center">
+            <div className="w-full max-w-md rounded-2xl border border-subtle bg-sidebar p-8 text-center">
+              <span className="inline-block rounded-md bg-red-500 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
+                Live
+              </span>
+              <MonitorUp className="mx-auto my-5 h-12 w-12 text-accent" />
+              <p className="text-2xl font-semibold text-main">You are sharing your screen</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                Everyone in this channel can see it. Press the screen share button to stop.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto">
+            <div className="flex min-h-full flex-wrap content-center items-center justify-center gap-4">
+              {participantTracks.map((trackRef) => (
+                <ParticipantTile 
+                  key={trackRef.participant.sid} 
+                  trackRef={trackRef} 
+                  voiceAnimation={voiceAnimation} 
+                  globalUsers={globalUsers}
+                  isMuted={isMuted}
+                  isDeafened={isDeafened}
+                  userVolumes={userVolumes}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* FULLSCREEN OVERLAY */}
-      {isFullscreen && shareVisible && screenShareTrack && (
+      {isFullscreen && watchingShare && remoteShareTrack && (
         <div 
           className={`fixed inset-0 z-[9999] bg-black flex items-center justify-center ${!showControls ? 'cursor-none' : ''}`}
           onMouseMove={handleMouseMove}
         >
           <VideoTrack 
-            trackRef={screenShareTrack} 
+            trackRef={remoteShareTrack as TrackReference} 
             className="w-full h-full object-contain [&::-webkit-media-controls]:hidden" 
           />
           

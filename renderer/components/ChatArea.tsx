@@ -46,13 +46,15 @@ type ChatAreaProps = {
   userVolumes: Record<string, number>;
   screenVolumes: Record<string, number>;
   onScreenVolumeChange: (identity: string, value: number) => void;
+  dismissedShareId: string | null;
+  onDismissShare: (identity: string | null) => void;
 };
 
 export function ChatArea({
   roomName, isDmMode, isActive, forceEmptyState, user, channels, setActiveView, allUsers,
   showVoiceStage, setShowVoiceStage, activeVoiceChannel, setActiveVoiceChannel, activeScreenShareId,
   currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
-  isMuted, isDeafened, isScreenSharing, unreadRooms, unreadDots, setUnreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes, screenVolumes, onScreenVolumeChange
+  isMuted, isDeafened, isScreenSharing, unreadRooms, unreadDots, setUnreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes, screenVolumes, onScreenVolumeChange, dismissedShareId, onDismissShare
 }: ChatAreaProps) {
   const { messages, loading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder } = useRoomMessages(roomName, user, allUsers);
   const [inputText, setInputText] = useState("");
@@ -532,7 +534,7 @@ export function ChatArea({
                 <p className="text-lg">Connecting to voice...</p>
               </div>
             ) : activeVoiceChannel ? (
-              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} isMuted={isMuted} isDeafened={isDeafened} userVolumes={userVolumes} screenVolumes={screenVolumes} onScreenVolumeChange={onScreenVolumeChange} />
+              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} isMuted={isMuted} isDeafened={isDeafened} userVolumes={userVolumes} screenVolumes={screenVolumes} onScreenVolumeChange={onScreenVolumeChange} dismissedShareId={dismissedShareId} onDismissShare={onDismissShare} />
             ) : null}
           </div>
         )}
