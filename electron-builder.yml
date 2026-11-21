@@ -1,6 +1,6 @@
-appId: com.example.nextron
+appId: com.zzz-nv.citadel
 productName: Citadel
-copyright: Copyright © 2024 Maxime Premont
+copyright: Copyright (c) 2026 zzz-nv
 directories:
   output: dist
   buildResources: resources

@@ -1,15 +1,15 @@
 {
   "name": "citadel",
-  "description": "Nextron project boilerplate ( Next.Js + Electron ) in TypeScript, with TailwindCSS + Shadcn/ui, with web and desktop build",
-  "version": "1.2.0",
-  "author": "Maxime Premont <maxime.premont@gmail.com>",
+  "description": "A private, self-hosted chat and voice app for small groups.",
+  "version": "1.0.0",
+  "author": "zzz-nv",
   "main": "app/background.js",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/MaximePremont/boilerplate-nextron-shadcn"
+    "url": "https://github.com/zzz-nv/citadel"
   },
-  "homepage": "https://github.com/MaximePremont/boilerplate-nextron-shadcn",
+  "homepage": "https://github.com/zzz-nv/citadel",
   "keywords": [
     "electron",
     "typescript",
@@ -21,8 +21,7 @@
     "app-router"
   ],
   "bugs": {
-    "url": "https://github.com/MaximePremont/boilerplate-nextron-shadcn/issues/new?assignees=&labels=bug&projects=&template=2-bug-report.yml&title=Bug%3A+",
-    "email": "maxime.premont@gmail.com"
+    "url": "https://github.com/zzz-nv/citadel/issues"
   },
   "scripts": {
     "format": "next lint renderer --fix && prettier --write .",
