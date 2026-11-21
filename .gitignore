@@ -1,12 +1,8 @@
 # environment variables
-.env
-.env.local
 .env*
-!.env.example
 
 # dependencies
 node_modules
-nextron-shadcn-app
 
 # logs
 *.log
@@ -17,17 +13,10 @@ next-env.d.ts
 
 # build
 /app
-/application_build
 dist
 .electron-cache/
 .npm-cache/
 tsconfig.tsbuildinfo
-
-# AI context
-context/
-
-# context
-project-context.txt
 
 # Electron test profiles
 temp-user-*
@@ -35,5 +24,3 @@ temp-user-*
 supabase/.temp/
 
 local-temp/
-.electron-cache/
-

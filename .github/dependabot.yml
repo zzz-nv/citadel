@@ -5,15 +5,12 @@
 
 version: 2
 updates:
-  - package-ecosystem: 'npm' # See documentation for possible values
-    directory: '/' # Location of package manifests
+  - package-ecosystem: 'npm'
+    directory: '/'
     schedule:
       interval: 'weekly'
-    assignees:
-      - 'MaximePremont'
     labels:
       - 'dependencies'
-      
     ignore:
       - dependency-name: "*"
-        update-types: ["version-update:semver-major"]  
+        update-types: ["version-update:semver-major"]
