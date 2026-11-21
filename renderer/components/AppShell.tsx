@@ -198,6 +198,26 @@ export function AppShell({ user }: { user: any }) {
     localStorage.setItem('citadel_user_volumes', JSON.stringify(userVolumes));
   }, [userVolumes]); 
 
+  // Stream audio (screen share) has its own level, separate from the person's mic.
+  const [screenVolumes, setScreenVolumes] = useState<Record<string, number>>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('citadel_screen_volumes');
+      return saved ? JSON.parse(saved) : {};
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    localStorage.setItem('citadel_screen_volumes', JSON.stringify(screenVolumes));
+  }, [screenVolumes]);
+
+  const handleScreenVolumeChange = (identity: string, value: number) => {
+    setScreenVolumes((prev) => ({
+      ...prev,
+      [identity]: Math.max(0, Math.min(100, Math.round(value))),
+    }));
+  };
+
   const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedInputId, setSelectedInputId] = useState<string>(() => (typeof window !== "undefined" ? localStorage.getItem("citadel_input_device") : "") || "");
@@ -1474,6 +1494,7 @@ export function AppShell({ user }: { user: any }) {
       onLocalParticipantChange={(p) => { localParticipantRef.current = p; }}
       playSound={playSound}
       userVolumes={userVolumes}
+      screenVolumes={screenVolumes}
       globalUsers={globalUsers}
     >
       <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative p-4 gap-4">
@@ -1731,6 +1752,8 @@ export function AppShell({ user }: { user: any }) {
                 setUnreadRooms={setUnreadRooms}
                 onUserContextMenu={openUserContextMenu}
                 userVolumes={userVolumes}
+                screenVolumes={screenVolumes}
+                onScreenVolumeChange={handleScreenVolumeChange}
               />
             </div>
           </Activity>
@@ -1770,6 +1793,8 @@ export function AppShell({ user }: { user: any }) {
                 onJoinDMVoice={() => handleJoinDMVoice(dmRoom)}
                 onUserContextMenu={openUserContextMenu}
                 userVolumes={userVolumes}
+                screenVolumes={screenVolumes}
+                onScreenVolumeChange={handleScreenVolumeChange}
               />
             </div>
           </Activity>

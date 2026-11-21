@@ -26,6 +26,7 @@ export function VoiceRoom({
   onEffectiveRoomChange,
   onLocalParticipantChange,
   userVolumes, 
+  screenVolumes,
   globalUsers,
   playSound,
   children,
@@ -39,6 +40,7 @@ export function VoiceRoom({
   onLocalParticipantChange: (p: LocalParticipant | null) => void;
   playSound: (sound: { name: string; volume: number }) => void;
   userVolumes: Record<string, number>;
+  screenVolumes: Record<string, number>;
   globalUsers: any[];
   children: React.ReactNode;
 }) {
@@ -125,7 +127,7 @@ export function VoiceRoom({
         <ParticipantBridge onParticipantChange={onLocalParticipantChange} selectedInputId={selectedInputId} />
         <OutputDeviceController selectedOutputId={selectedOutputId} />
         <KrispController />
-        <VolumeController userVolumes={userVolumes} globalUsers={globalUsers} />
+        <VolumeController userVolumes={userVolumes} screenVolumes={screenVolumes} globalUsers={globalUsers} />
        
 
         {children}
@@ -357,9 +359,11 @@ function MicInitializer({ isMuted }: { isMuted: boolean }) {
 
 function VolumeController({
   userVolumes,
+  screenVolumes,
   globalUsers,
 }: {
   userVolumes: Record<string, number>;
+  screenVolumes: Record<string, number>;
   globalUsers: any[];
 }) {
   const room = useRoomContext();
@@ -374,14 +378,21 @@ function VolumeController({
         const profile = globalUsersRef.current.find(
           (u) => u.username === participant.identity || u.user_id === participant.identity
         );
-        const raw = userVolumes[participant.identity] ?? (profile ? userVolumes[profile.user_id] : undefined) ?? 100;
-        
-        const vol = Math.max(0, Math.min(1, raw / 100));
+
+        const micRaw =
+          userVolumes[participant.identity] ?? (profile ? userVolumes[profile.user_id] : undefined) ?? 100;
+        const streamRaw =
+          screenVolumes[participant.identity] ?? (profile ? screenVolumes[profile.user_id] : undefined) ?? 100;
+
+        const micVolume = Math.max(0, Math.min(1, micRaw / 100));
+        const streamVolume = Math.max(0, Math.min(1, streamRaw / 100));
 
         participant.audioTrackPublications.forEach((pub) => {
-          if (pub.audioTrack && pub.audioTrack.kind === 'audio') {
-            (pub.audioTrack as any).setVolume(vol);
-          }
+          const track = pub.audioTrack;
+          if (!track || track.kind !== 'audio') return;
+
+          // Screen share audio is its own level; everything else is the person.
+          (track as any).setVolume(pub.source === Track.Source.ScreenShareAudio ? streamVolume : micVolume);
         });
       });
     };
@@ -396,7 +407,7 @@ function VolumeController({
       room.off(RoomEvent.ParticipantConnected, applyVolumes);
       room.off(RoomEvent.TrackUnmuted, applyVolumes);
     };
-  }, [room, userVolumes]);
+  }, [room, userVolumes, screenVolumes]);
 
   return null;
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { useTracks, VideoTrack, isTrackReference, useLocalParticipant, TrackReferenceOrPlaceholder } from "@livekit/components-react";
-import { LocalAudioTrack, Track } from "livekit-client";
-import { MonitorUp, Loader2, Maximize2, Minimize2, PictureInPicture } from "lucide-react";
+import { useTracks, VideoTrack, isTrackReference, useLocalParticipant, useRoomContext, TrackReferenceOrPlaceholder } from "@livekit/components-react";
+import { LocalAudioTrack, Track, RemoteTrackPublication } from "livekit-client";
+import { MonitorUp, Loader2, Maximize2, Minimize2, PictureInPicture, Volume2, VolumeX, EyeOff } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useMediaStreamVolume } from "@/hooks/useMediaStreamVolume";
 
@@ -13,7 +13,9 @@ export function VoiceStage({
   globalUsers,
   isMuted,
   isDeafened,
-  userVolumes
+  userVolumes,
+  screenVolumes,
+  onScreenVolumeChange
 }: { 
   channelName: string; 
   activeScreenShareId: string | null; 
@@ -22,6 +24,8 @@ export function VoiceStage({
   isMuted?: boolean;
   isDeafened?: boolean;
   userVolumes: Record<string, number>;
+  screenVolumes: Record<string, number>;
+  onScreenVolumeChange: (identity: string, value: number) => void;
 }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
@@ -41,6 +45,44 @@ export function VoiceStage({
            (!activeScreenShareId || t.participant.identity === activeScreenShareId)
   );
   const participantTracks = tracks.filter((t) => t.source === Track.Source.Camera);
+
+  const room = useRoomContext();
+  const [leftShareId, setLeftShareId] = useState<string | null>(null);
+  const shareIdentity = screenShareTrack?.participant.identity ?? null;
+  const shareVisible =
+    !!screenShareTrack && isTrackReference(screenShareTrack) && shareIdentity !== leftShareId;
+
+  const streamVolume = shareIdentity ? (screenVolumes?.[shareIdentity] ?? 100) : 100;
+
+  const changeStreamVolume = (value: number) => {
+    if (shareIdentity) onScreenVolumeChange(shareIdentity, value);
+  };
+
+  // A different person sharing (or a new share) brings the stage back.
+  useEffect(() => {
+    if (!shareIdentity) {
+      setLeftShareId(null);
+      return;
+    }
+    if (leftShareId && leftShareId !== shareIdentity) setLeftShareId(null);
+  }, [shareIdentity, leftShareId]);
+
+  const leaveShare = async () => {
+    if (!shareIdentity) return;
+    const participant = room?.getParticipantByIdentity(shareIdentity);
+    (participant?.getTrackPublication(Track.Source.ScreenShare) as RemoteTrackPublication | undefined)?.setSubscribed(false);
+    (participant?.getTrackPublication(Track.Source.ScreenShareAudio) as RemoteTrackPublication | undefined)?.setSubscribed(false);
+    setLeftShareId(shareIdentity);
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  };
+
+  const watchAgain = () => {
+    if (!shareIdentity) return;
+    const participant = room?.getParticipantByIdentity(shareIdentity);
+    (participant?.getTrackPublication(Track.Source.ScreenShare) as RemoteTrackPublication | undefined)?.setSubscribed(true);
+    (participant?.getTrackPublication(Track.Source.ScreenShareAudio) as RemoteTrackPublication | undefined)?.setSubscribed(true);
+    setLeftShareId(null);
+  };
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -117,20 +159,45 @@ export function VoiceStage({
         
         {/* Main Video Area */}
         <div className="flex-1 flex items-center justify-center bg-transparent border border-white/5 rounded-xl overflow-hidden relative shadow-lg group">
-          {screenShareTrack && isTrackReference(screenShareTrack) ? (
+          {shareVisible ? (
             <>
               <VideoTrack 
-                trackRef={screenShareTrack} 
+                trackRef={screenShareTrack!} 
                 className="w-full h-full object-contain [&::-webkit-media-controls]:hidden" 
                 ref={videoRef}
               />
               <div className="absolute top-4 left-4 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-lg text-white text-sm flex items-center gap-2 border border-white/10 z-10">
                 <MonitorUp className="w-4 h-4 text-green-400" />
-                {screenShareTrack.participant.name || "User"} is sharing
+                {screenShareTrack!.participant.name || "User"} is sharing
               </div>
               
-              {/* Stacked Video Controls */}
-              <div className="absolute bottom-4 right-4 flex flex-col gap-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+              {/* Video Controls */}
+              <div className="absolute bottom-4 right-4 flex items-center gap-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex items-center gap-2 bg-black/60 hover:bg-black/70 backdrop-blur-md px-3 py-2 rounded-lg text-white border border-white/10">
+                  <button
+                    onClick={() => changeStreamVolume(streamVolume === 0 ? 100 : 0)}
+                    title={streamVolume === 0 ? "Unmute stream" : "Mute stream"}
+                    className="cursor-pointer"
+                  >
+                    {streamVolume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+                  </button>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={streamVolume}
+                    onChange={(event) => changeStreamVolume(Number(event.target.value))}
+                    aria-label="Stream volume"
+                    className="w-24 accent-accent cursor-pointer"
+                  />
+                </div>
+                <button 
+                  onClick={leaveShare}
+                  className="bg-black/60 hover:bg-black/90 backdrop-blur-md p-2 rounded-lg text-white border border-white/10 cursor-pointer"
+                  title="Leave the share"
+                >
+                  <EyeOff className="w-5 h-5" />
+                </button>
                 <button 
                   onClick={togglePiP}
                   className="bg-black/60 hover:bg-black/90 backdrop-blur-md p-2 rounded-lg text-white border border-white/10 cursor-pointer"
@@ -147,6 +214,17 @@ export function VoiceStage({
                 </button>
               </div>
             </>
+          ) : shareIdentity && leftShareId ? (
+            <div className="flex flex-col items-center justify-center text-muted">
+              <EyeOff className="w-16 h-16 mb-4 opacity-20" />
+              <p className="text-xl">You left the share</p>
+              <button
+                onClick={watchAgain}
+                className="mt-4 rounded-lg bg-accent px-5 py-2.5 font-semibold text-white hover:opacity-90"
+              >
+                Watch
+              </button>
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center text-muted">
               <MonitorUp className="w-16 h-16 mb-4 opacity-20" />
@@ -172,7 +250,7 @@ export function VoiceStage({
       </div>
 
       {/* FULLSCREEN OVERLAY */}
-      {isFullscreen && screenShareTrack && isTrackReference(screenShareTrack) && (
+      {isFullscreen && shareVisible && screenShareTrack && (
         <div 
           className={`fixed inset-0 z-[9999] bg-black flex items-center justify-center ${!showControls ? 'cursor-none' : ''}`}
           onMouseMove={handleMouseMove}
@@ -182,14 +260,43 @@ export function VoiceStage({
             className="w-full h-full object-contain [&::-webkit-media-controls]:hidden" 
           />
           
-          {/* Auto-hiding Exit Button */}
-          <button 
-            onClick={toggleFullscreen}
-            className={`absolute bottom-6 right-6 bg-black/60 hover:bg-black/90 p-3 rounded-full text-white z-[10000] transition-opacity duration-300 border border-white/10 cursor-pointer ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-            title="Exit Fullscreen"
+          {/* Auto-hiding controls */}
+          <div
+            className={`absolute bottom-6 right-6 z-[10000] flex items-center gap-2 transition-opacity duration-300 ${showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
           >
-            <Minimize2 className="w-6 h-6" />
-          </button>
+            <div className="flex items-center gap-2 bg-black/60 px-3 py-2 rounded-full text-white border border-white/10">
+              <button
+                onClick={() => changeStreamVolume(streamVolume === 0 ? 100 : 0)}
+                title={streamVolume === 0 ? "Unmute stream" : "Mute stream"}
+                className="cursor-pointer"
+              >
+                {streamVolume === 0 ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={streamVolume}
+                onChange={(event) => changeStreamVolume(Number(event.target.value))}
+                aria-label="Stream volume"
+                className="w-24 accent-accent cursor-pointer"
+              />
+            </div>
+            <button 
+              onClick={leaveShare}
+              className="bg-black/60 hover:bg-black/90 p-3 rounded-full text-white border border-white/10 cursor-pointer"
+              title="Leave the share"
+            >
+              <EyeOff className="w-5 h-5" />
+            </button>
+            <button 
+              onClick={toggleFullscreen}
+              className="bg-black/60 hover:bg-black/90 p-3 rounded-full text-white border border-white/10 cursor-pointer"
+              title="Exit Fullscreen"
+            >
+              <Minimize2 className="w-6 h-6" />
+            </button>
+          </div>
         </div>
       )}
     </>

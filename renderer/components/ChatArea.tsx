@@ -44,13 +44,15 @@ type ChatAreaProps = {
   onUserContextMenu: (user: any, e: React.MouseEvent) => void;
   onJoinDMVoice?: () => void;
   userVolumes: Record<string, number>;
+  screenVolumes: Record<string, number>;
+  onScreenVolumeChange: (identity: string, value: number) => void;
 };
 
 export function ChatArea({
   roomName, isDmMode, isActive, forceEmptyState, user, channels, setActiveView, allUsers,
   showVoiceStage, setShowVoiceStage, activeVoiceChannel, setActiveVoiceChannel, activeScreenShareId,
   currentProfile, lastServerRoom, lastDmRoom, connectionState, voiceAnimation, globalUsers, openProfile,
-  isMuted, isDeafened, isScreenSharing, unreadRooms, unreadDots, setUnreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes
+  isMuted, isDeafened, isScreenSharing, unreadRooms, unreadDots, setUnreadRooms, onMuteToggle, onDeafenToggle, onScreenShareToggle, onUserContextMenu, onJoinDMVoice, userVolumes, screenVolumes, onScreenVolumeChange
 }: ChatAreaProps) {
   const { messages, loading, sendMessage, loadOlderMessages, hasMore, isLoadingOlder } = useRoomMessages(roomName, user, allUsers);
   const [inputText, setInputText] = useState("");
@@ -530,7 +532,7 @@ export function ChatArea({
                 <p className="text-lg">Connecting to voice...</p>
               </div>
             ) : activeVoiceChannel ? (
-              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} isMuted={isMuted} isDeafened={isDeafened} userVolumes={userVolumes} />
+              <VoiceStage channelName={activeVoiceChannel} activeScreenShareId={activeScreenShareId} voiceAnimation={voiceAnimation} globalUsers={globalUsers} isMuted={isMuted} isDeafened={isDeafened} userVolumes={userVolumes} screenVolumes={screenVolumes} onScreenVolumeChange={onScreenVolumeChange} />
             ) : null}
           </div>
         )}
