@@ -7,12 +7,12 @@ import {
   Hash, Volume2, Settings, Mic, MicOff, Headphones, HeadphoneOff,
   MessageSquare, PhoneOff, Trash2, AlertTriangle,
   LogOut, Plus, Loader2, MonitorUp,
-  User, Palette, Bell, Info, Search, Monitor, AppWindow, Terminal, RotateCw, Github, Check
+  User, Palette, Bell, Info, Search, Monitor, AppWindow, Terminal, RotateCw, Github, Check, Settings2
 } from 'lucide-react';
 import { ConnectionState, LocalParticipant } from "livekit-client";
 import { supabase } from "@/lib/supabase";
 import { uploadImage, deleteFiles } from "@/lib/storage";
-import { isDevNewInstall, setDevNewInstall, readStoredConfig, clearConfig } from "@/lib/config";
+import { setDevNewInstall, readStoredConfig, clearConfig } from "@/lib/config";
 import { encodeInvite } from "@/lib/invite";
 import { copyText } from "@/components/setup/ui";
 
@@ -54,6 +54,8 @@ const SETTINGS_INDEX = [
   { name: "Input Device", tab: "audio", keywords: "microphone mic audio" },
   { name: "Output Device", tab: "audio", keywords: "speaker headphones audio" },
   { name: "Notifications", tab: "notifications", keywords: "ping sounds alerts" },
+  { name: "Invite a friend", tab: "setup", keywords: "invite code share join friend" },
+  { name: "Disconnect this device", tab: "setup", keywords: "reset danger disconnect backend" },
   { name: "Developer", tab: "developer", keywords: "cache restart reload clear developer" },
 ];
 
@@ -170,10 +172,7 @@ export function AppShell({ user }: { user: any }) {
       window.ipc.invoke('get-hardware-acceleration').then(setIsHADisabled);
     }
   }, []);
-  const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "audio" | "notifications" | "developer" | "about">("account");  const [settingsSearch, setSettingsSearch] = useState("");
-  const [devNewInstall, setDevNewInstallState] = useState(() =>
-    typeof window !== "undefined" ? isDevNewInstall() : false
-  );
+  const [settingsTab, setSettingsTab] = useState<"account" | "appearance" | "audio" | "notifications" | "setup" | "developer" | "about">("account");  const [settingsSearch, setSettingsSearch] = useState("");
   const [inviteCopied, setInviteCopied] = useState(false);
   const [invitePopup, setInvitePopup] = useState(false);
   const [showReset, setShowReset] = useState(false);
@@ -1895,6 +1894,9 @@ export function AppShell({ user }: { user: any }) {
                        <button onClick={() => setSettingsTab("notifications")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium active:scale-[0.98] ${settingsTab === "notifications" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main transition-colors duration-75"}`}>
                         <Bell className="w-5 h-5" /> Notifications
                       </button>
+                       <button onClick={() => setSettingsTab("setup")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium active:scale-[0.98] ${settingsTab === "setup" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main transition-colors duration-75"}`}>
+                        <Settings2 className="w-5 h-5" /> Setup
+                      </button>
                        <button onClick={() => setSettingsTab("developer")} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-medium active:scale-[0.98] ${settingsTab === "developer" ? "bg-hover text-main" : "text-muted hover:bg-hover hover:text-main transition-colors duration-75"}`}>
                         <Terminal className="w-5 h-5" /> Developer
                       </button>
@@ -1982,31 +1984,41 @@ export function AppShell({ user }: { user: any }) {
                       <div className="flex justify-end">
                         <button onClick={handleSaveProfile} className="bg-accent hover:opacity-90 text-white font-semibold py-2.5 px-8 rounded-lg transition-all duration-75">Save Changes</button>
                       </div>
+                    </>
+                  )}
 
-                      {currentProfile?.role === "owner" && (
-                      <div className="mt-14 border-t border-subtle pt-10">
-                        <h4 className="text-lg font-semibold text-main mb-2">Invite a friend</h4>
-                        <p className="text-sm text-muted mb-4 max-w-xl">
-                          They choose &quot;Join a Citadel&quot; on first launch and paste this code.
-                          It contains your project address and public key — nothing else.
-                        </p>
-                        <div className="mb-4 max-w-xl break-all rounded-lg border border-subtle bg-input p-4 font-mono text-xs leading-relaxed text-muted">
-                          {inviteCode || "No backend saved on this computer."}
+                  {settingsTab === "setup" && (
+                    <>
+                      <h3 className="text-2xl font-semibold text-main mb-8">Setup</h3>
+
+                      {currentProfile?.role === "owner" ? (
+                        <div>
+                          <h4 className="text-lg font-semibold text-main mb-2">Invite a friend</h4>
+                          <p className="text-sm text-muted mb-4 max-w-xl">
+                            They choose &quot;Join a Citadel&quot; on first launch and paste this code.
+                            It contains your project address and public key — nothing else.
+                          </p>
+                          <div className="mb-4 max-w-xl break-all rounded-lg border border-subtle bg-input p-4 font-mono text-xs leading-relaxed text-muted">
+                            {inviteCode || "No backend saved on this computer."}
+                          </div>
+                          <button
+                            onClick={async () => {
+                              if (!inviteCode) return;
+                              if (await copyText(inviteCode)) {
+                                setInviteCopied(true);
+                                setTimeout(() => setInviteCopied(false), 2000);
+                              }
+                            }}
+                            disabled={!inviteCode}
+                            className="bg-input border border-subtle hover:border-accent text-main font-medium py-2.5 px-6 rounded-lg transition-colors disabled:opacity-50"
+                          >
+                            {inviteCopied ? "Copied" : "Copy invite code"}
+                          </button>
                         </div>
-                        <button
-                          onClick={async () => {
-                            if (!inviteCode) return;
-                            if (await copyText(inviteCode)) {
-                              setInviteCopied(true);
-                              setTimeout(() => setInviteCopied(false), 2000);
-                            }
-                          }}
-                          disabled={!inviteCode}
-                          className="bg-input border border-subtle hover:border-accent text-main font-medium py-2.5 px-6 rounded-lg transition-colors disabled:opacity-50"
-                        >
-                          {inviteCopied ? "Copied" : "Copy invite code"}
-                        </button>
-                      </div>
+                      ) : (
+                        <p className="text-sm text-muted max-w-xl leading-relaxed">
+                          Invite codes are shared by the owner of this Citadel.
+                        </p>
                       )}
 
                       <div className="mt-14 rounded-xl border border-red-500/30 bg-red-500/5 p-6">
@@ -2261,26 +2273,23 @@ export function AppShell({ user }: { user: any }) {
                         </button>
 
                         {process.env.NODE_ENV === 'development' && (
-                          <div className="bg-input border border-subtle rounded-lg p-4 flex items-center justify-between">
-                            <div>
-                              <h4 className="text-main font-medium mb-1">Pretend this is a new install</h4>
-                              <p className="text-sm text-muted">
-                                Ignores saved settings and the .env fallback, then reopens the
-                                setup wizard on reload.
-                              </p>
-                            </div>
-                            <button
-                              onClick={() => {
-                                const next = !devNewInstall;
-                                setDevNewInstall(next);
-                                setDevNewInstallState(next);
-                                setTimeout(() => window.location.reload(), 100);
-                              }}
-                              className={`w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ${devNewInstall ? 'bg-accent' : 'bg-sidebar border border-subtle'}`}
-                            >
-                              <div className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${devNewInstall ? 'translate-x-6' : 'translate-x-0'}`} />
-                            </button>
-                          </div>
+                          <button
+                            onClick={() => {
+                              setConfirmAction({
+                                title: "Pretend this is a new install",
+                                desc: "Reloads into the setup wizard and ignores saved settings and the .env fallback. Nothing is deleted.",
+                                confirmText: "Reload",
+                                isDanger: true,
+                                onConfirm: () => {
+                                  setDevNewInstall(true);
+                                  setTimeout(() => window.location.reload(), 100);
+                                }
+                              });
+                            }}
+                            className="bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
+                          >
+                            <RotateCw className="w-5 h-5" /> Pretend this is a new install
+                          </button>
                         )}
 
                         <button 
