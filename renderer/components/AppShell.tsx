@@ -158,7 +158,6 @@ export function AppShell({ user }: { user: any }) {
   const [muteStateBeforeDeafen, setMuteStateBeforeDeafen] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [activeScreenShareId, setActiveScreenShareId] = useState<string | null>(null);
-  const [dismissedShareId, setDismissedShareId] = useState<string | null>(null);
   const [screenSources, setScreenSources] = useState<any[]>([]);
   const [shareAudio, setShareAudio] = useState(true);
   const [isSourcePickerOpen, setIsSourcePickerOpen] = useState(false);
@@ -1069,7 +1068,6 @@ export function AppShell({ user }: { user: any }) {
 
   useEffect(() => {
     setIsScreenSharing(false);
-    setDismissedShareId(null);
     // Keep the selected sharer across channel switches: the Live badge sets it
     // before switching rooms, and VoiceStage simply finds no match otherwise.
     if (!activeVoiceChannel) {
@@ -1281,7 +1279,6 @@ export function AppShell({ user }: { user: any }) {
   };
 
   const handleWatchShare = (identity: string) => {
-    setDismissedShareId(null);
     setActiveScreenShareId(identity);
     setShowVoiceStage(true);
   };
@@ -1507,6 +1504,7 @@ export function AppShell({ user }: { user: any }) {
       playSound={playSound}
       userVolumes={userVolumes}
       screenVolumes={screenVolumes}
+      activeScreenShareId={activeScreenShareId}
       globalUsers={globalUsers}
     >
       <main className="flex h-screen w-full bg-app text-main font-sans overflow-hidden relative p-4 gap-4">
@@ -1765,9 +1763,8 @@ export function AppShell({ user }: { user: any }) {
                 userVolumes={userVolumes}
                 screenVolumes={screenVolumes}
                 onScreenVolumeChange={handleScreenVolumeChange}
-                dismissedShareId={dismissedShareId}
-                onDismissShare={setDismissedShareId}
                 onWatchShare={handleWatchShare}
+                onLeaveShare={() => setActiveScreenShareId(null)}
               />
             </div>
           </Activity>
@@ -1809,9 +1806,8 @@ export function AppShell({ user }: { user: any }) {
                 userVolumes={userVolumes}
                 screenVolumes={screenVolumes}
                 onScreenVolumeChange={handleScreenVolumeChange}
-                dismissedShareId={dismissedShareId}
-                onDismissShare={setDismissedShareId}
                 onWatchShare={handleWatchShare}
+                onLeaveShare={() => setActiveScreenShareId(null)}
               />
             </div>
           </Activity>

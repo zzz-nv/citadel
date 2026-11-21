@@ -1,8 +1,8 @@
 "use client";
 
-import { useTracks, VideoTrack, isTrackReference, useLocalParticipant, useRoomContext, TrackReference, TrackReferenceOrPlaceholder } from "@livekit/components-react";
-import { LocalAudioTrack, Track, RemoteTrackPublication } from "livekit-client";
-import { MonitorUp, Loader2, Maximize2, Minimize2, PictureInPicture, Volume2, VolumeX, X } from "lucide-react";
+import { useTracks, VideoTrack, isTrackReference, useLocalParticipant, TrackReference, TrackReferenceOrPlaceholder } from "@livekit/components-react";
+import { LocalAudioTrack, Track } from "livekit-client";
+import { MonitorUp, Loader2, Maximize2, Minimize2, PictureInPicture, Volume2, VolumeX, EyeOff } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useMediaStreamVolume } from "@/hooks/useMediaStreamVolume";
 
@@ -16,8 +16,7 @@ export function VoiceStage({
   userVolumes,
   screenVolumes,
   onScreenVolumeChange,
-  dismissedShareId,
-  onDismissShare,
+  onLeaveShare,
 }: { 
   channelName: string; 
   activeScreenShareId: string | null; 
@@ -28,8 +27,7 @@ export function VoiceStage({
   userVolumes: Record<string, number>;
   screenVolumes: Record<string, number>;
   onScreenVolumeChange: (identity: string, value: number) => void;
-  dismissedShareId: string | null;
-  onDismissShare: (identity: string | null) => void;
+  onLeaveShare: () => void;
 }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
@@ -60,10 +58,8 @@ export function VoiceStage({
     (t) => t.participant.identity === activeScreenShareId
   );
 
-  const room = useRoomContext();
   const shareIdentity = remoteShareTrack?.participant.identity ?? null;
-  const watchingShare =
-    !!remoteShareTrack && isTrackReference(remoteShareTrack) && shareIdentity !== dismissedShareId;
+  const watchingShare = !!remoteShareTrack && isTrackReference(remoteShareTrack);
 
   const streamVolume = shareIdentity ? (screenVolumes?.[shareIdentity] ?? 100) : 100;
 
@@ -71,29 +67,10 @@ export function VoiceStage({
     if (shareIdentity) onScreenVolumeChange(shareIdentity, value);
   };
 
-  // Forget an old "leave share" once it no longer applies: the stream ended, or
-  // somebody else is sharing now.
-  useEffect(() => {
-    if (!dismissedShareId) return;
-    if (!shareIdentity || shareIdentity !== dismissedShareId) onDismissShare(null);
-  }, [dismissedShareId, shareIdentity, onDismissShare]);
-
   const leaveShare = async () => {
-    if (!shareIdentity) return;
-    const participant = room?.getParticipantByIdentity(shareIdentity);
-    (participant?.getTrackPublication(Track.Source.ScreenShare) as RemoteTrackPublication | undefined)?.setSubscribed(false);
-    (participant?.getTrackPublication(Track.Source.ScreenShareAudio) as RemoteTrackPublication | undefined)?.setSubscribed(false);
-    onDismissShare(shareIdentity);
+    onLeaveShare();
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
   };
-
-  // Leaving unsubscribes; coming back (Live badge) must subscribe again.
-  useEffect(() => {
-    if (!watchingShare || !shareIdentity) return;
-    const participant = room?.getParticipantByIdentity(shareIdentity);
-    (participant?.getTrackPublication(Track.Source.ScreenShare) as RemoteTrackPublication | undefined)?.setSubscribed(true);
-    (participant?.getTrackPublication(Track.Source.ScreenShareAudio) as RemoteTrackPublication | undefined)?.setSubscribed(true);
-  }, [watchingShare, shareIdentity, room]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -202,11 +179,11 @@ export function VoiceStage({
                 </div>
                 <button 
                   onClick={leaveShare}
-                  className="bg-red-500 hover:bg-red-600 p-2.5 rounded-full text-white shadow-lg cursor-pointer"
+                  className="bg-black/60 hover:bg-black/90 backdrop-blur-md p-2 rounded-lg text-white border border-white/10 cursor-pointer"
                   title="Leave stream"
                   aria-label="Leave stream"
                 >
-                  <X className="w-5 h-5" />
+                  <EyeOff className="w-5 h-5" />
                 </button>
                 <button 
                   onClick={togglePiP}
@@ -307,11 +284,11 @@ export function VoiceStage({
             </div>
             <button 
               onClick={leaveShare}
-              className="bg-red-500 hover:bg-red-600 p-3 rounded-full text-white shadow-lg cursor-pointer"
+              className="bg-black/60 hover:bg-black/90 p-3 rounded-full text-white border border-white/10 cursor-pointer"
               title="Leave stream"
               aria-label="Leave stream"
             >
-              <X className="w-5 h-5" />
+              <EyeOff className="w-5 h-5" />
             </button>
             <button 
               onClick={toggleFullscreen}

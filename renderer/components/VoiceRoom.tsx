@@ -8,7 +8,7 @@ import {
   useConnectionState,
   useRoomContext
 } from "@livekit/components-react";
-import { ConnectionState, LocalAudioTrack, LocalParticipant, RoomEvent, Track } from "livekit-client";
+import { ConnectionState, LocalAudioTrack, LocalParticipant, RemoteTrackPublication, RoomEvent, Track } from "livekit-client";
 
 
 import "@livekit/components-styles";
@@ -27,6 +27,7 @@ export function VoiceRoom({
   onLocalParticipantChange,
   userVolumes, 
   screenVolumes,
+  activeScreenShareId,
   globalUsers,
   playSound,
   children,
@@ -41,6 +42,7 @@ export function VoiceRoom({
   playSound: (sound: { name: string; volume: number }) => void;
   userVolumes: Record<string, number>;
   screenVolumes: Record<string, number>;
+  activeScreenShareId: string | null;
   globalUsers: any[];
   children: React.ReactNode;
 }) {
@@ -128,6 +130,7 @@ export function VoiceRoom({
         <OutputDeviceController selectedOutputId={selectedOutputId} />
         <KrispController />
         <VolumeController userVolumes={userVolumes} screenVolumes={screenVolumes} globalUsers={globalUsers} />
+        <ScreenShareSubscription activeIdentity={activeScreenShareId} />
        
 
         {children}
@@ -356,6 +359,40 @@ function MicInitializer({ isMuted }: { isMuted: boolean }) {
   return null;
 }
 
+
+function ScreenShareSubscription({ activeIdentity }: { activeIdentity: string | null }) {
+  const room = useRoomContext();
+
+  useEffect(() => {
+    if (!room) return;
+
+    // Nothing screen-related is received until the user picks a stream. This is
+    // a real unsubscribe, not a hidden element: no video download, no audio.
+    const apply = () => {
+      room.remoteParticipants.forEach((participant) => {
+        const watching = !!activeIdentity && participant.identity === activeIdentity;
+
+        (participant.getTrackPublication(Track.Source.ScreenShare) as RemoteTrackPublication | undefined)
+          ?.setSubscribed(watching);
+        (participant.getTrackPublication(Track.Source.ScreenShareAudio) as RemoteTrackPublication | undefined)
+          ?.setSubscribed(watching);
+      });
+    };
+
+    apply();
+    room.on(RoomEvent.TrackPublished, apply);
+    room.on(RoomEvent.TrackSubscribed, apply);
+    room.on(RoomEvent.ParticipantConnected, apply);
+
+    return () => {
+      room.off(RoomEvent.TrackPublished, apply);
+      room.off(RoomEvent.TrackSubscribed, apply);
+      room.off(RoomEvent.ParticipantConnected, apply);
+    };
+  }, [room, activeIdentity]);
+
+  return null;
+}
 
 function VolumeController({
   userVolumes,
