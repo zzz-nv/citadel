@@ -2,7 +2,7 @@
 
 import { useTracks, VideoTrack, isTrackReference, useLocalParticipant, useRoomContext, TrackReference, TrackReferenceOrPlaceholder } from "@livekit/components-react";
 import { LocalAudioTrack, Track, RemoteTrackPublication } from "livekit-client";
-import { MonitorUp, Loader2, Maximize2, Minimize2, PictureInPicture, Volume2, VolumeX, EyeOff } from "lucide-react";
+import { MonitorUp, Loader2, Maximize2, Minimize2, PictureInPicture, Volume2, VolumeX, X } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useMediaStreamVolume } from "@/hooks/useMediaStreamVolume";
 
@@ -53,9 +53,13 @@ export function VoiceStage({
     (t) => t.source === Track.Source.ScreenShare && t.participant.isLocal
   );
 
-  // Prefer the stream the user picked with the Live badge, otherwise whoever is sharing.
+  // Watching is explicit in channels: joining a channel with a live stream
+  // leaves you on the people grid; the Live badge opens it. DM calls have no
+  // badge, so a share there still opens by itself.
+  const isDmRoom = channelName.startsWith("dm:");
   const remoteShareTrack =
-    remoteShares.find((t) => t.participant.identity === activeScreenShareId) ?? remoteShares[0];
+    remoteShares.find((t) => t.participant.identity === activeScreenShareId) ??
+    (isDmRoom ? remoteShares[0] : undefined);
 
   const room = useRoomContext();
   const shareIdentity = remoteShareTrack?.participant.identity ?? null;
@@ -199,10 +203,11 @@ export function VoiceStage({
                 </div>
                 <button 
                   onClick={leaveShare}
-                  className="bg-black/60 hover:bg-black/90 backdrop-blur-md p-2 rounded-lg text-white border border-white/10 cursor-pointer"
-                  title="Leave the share"
+                  className="bg-red-500 hover:bg-red-600 p-2.5 rounded-full text-white shadow-lg cursor-pointer"
+                  title="Leave stream"
+                  aria-label="Leave stream"
                 >
-                  <EyeOff className="w-5 h-5" />
+                  <X className="w-5 h-5" />
                 </button>
                 <button 
                   onClick={togglePiP}
@@ -303,10 +308,11 @@ export function VoiceStage({
             </div>
             <button 
               onClick={leaveShare}
-              className="bg-black/60 hover:bg-black/90 p-3 rounded-full text-white border border-white/10 cursor-pointer"
-              title="Leave the share"
+              className="bg-red-500 hover:bg-red-600 p-3 rounded-full text-white shadow-lg cursor-pointer"
+              title="Leave stream"
+              aria-label="Leave stream"
             >
-              <EyeOff className="w-5 h-5" />
+              <X className="w-5 h-5" />
             </button>
             <button 
               onClick={toggleFullscreen}
