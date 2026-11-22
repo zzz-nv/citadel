@@ -66,7 +66,7 @@
     "next": "^16.4.6",
     "nextron": "^9.1.0",
     "postcss": "^8.5.32",
-    "prettier": "^3.3.3",
+    "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.6.6",
     "rcedit": "^5.0.2",
     "react": "^19.2.1",
