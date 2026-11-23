@@ -3,7 +3,18 @@
 You need about 10 minutes and two free accounts. The app does the work; this
 page is here for the parts that aren't obvious.
 
-**Jump to:** [Before you start](#before-you-start) · [1. Supabase project](#1-create-a-supabase-project) · [2. Access token](#2-create-an-access-token) · [3. LiveKit project](#3-create-a-livekit-project) · [4. Setup wizard](#4-run-the-setup-wizard) · [5. Your account](#5-create-your-account) · [6. The check](#6-the-check) · [7. Invite friends](#7-invite-friends) · [Troubleshooting](#troubleshooting) · [Repairing](#repairing-or-starting-over)
+**Jump to**
+
+- [Before you start](#before-you-start)
+- [1. Create a Supabase project](#1-create-a-supabase-project)
+- [2. Create an access token](#2-create-an-access-token)
+- [3. Create a LiveKit project](#3-create-a-livekit-project)
+- [4. Run the setup wizard](#4-run-the-setup-wizard)
+- [5. Create your account](#5-create-your-account)
+- [6. The check](#6-the-check)
+- [7. Invite friends](#7-invite-friends)
+- [Troubleshooting](#troubleshooting)
+- [Repairing or starting over](#repairing-or-starting-over)
 
 <br />
 

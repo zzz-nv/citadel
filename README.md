@@ -16,6 +16,12 @@
 </p>
 
 <p align="center">
+  <a href="SETUP.md">Setup</a> ·
+  <a href="NOTES.md">Build notes</a> ·
+  <a href="../../releases/latest">Download</a>
+</p>
+
+<p align="center">
   <img src="docs/home.png" width="900" alt="Channels, home screen" />
 </p>
 
