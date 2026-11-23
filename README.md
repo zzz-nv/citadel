@@ -20,6 +20,7 @@
   <img src="docs/home.png" width="900" alt="Channels, home screen" />
 </p>
 
+<br />
 
 ## What it is
 
@@ -28,9 +29,9 @@ channels, DMs, calls and screen sharing in one desktop app, while the backend
 (database, storage and voice) lives in your own Supabase and LiveKit projects,
 created by the built-in setup wizard. Your data belongs to you.
 
+<br />
+
 ## Features
-
-
 - **Setup wizard** — in-app setup, no SQL, no CLI
 - **Channels and DMs** — text, images, attachments
 - **Voice rooms** — join with one click, per person volume
@@ -38,7 +39,10 @@ created by the built-in setup wizard. Your data belongs to you.
 - **Presence** — see who's online and who's talking
 - **Your own backend** — no server bills, no shared hosting, no one else's rules
 
-<!-- 5–8 bullets. No paragraph explanations. -->
+
+<br />
+<br />
+
 
 ## Get started
 
@@ -56,9 +60,16 @@ the database, deploys the functions and checks everything before the app opens.
 
 Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 
+<br />
+<br />
+
 <p align="center">
   <img src="docs/setup-host-join.png" width="900" alt="Host or join" />
 </p>
+
+<br />
+<br />
+
 
 ## Screenshots
 
@@ -67,7 +78,10 @@ Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 | <img src="docs/call.png" alt="DM voice call" /> | <img src="docs/screen-share.png" alt="Watching a screen share" /> |
 | Direct message call | Screen share with system audio |
 
-<!-- Two or three images max beyond the hero. Settings is optional. -->
+
+
+<br />
+<br />
 
 ## Requirements
 
@@ -76,6 +90,8 @@ Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 - A LiveKit account (free tier is enough **for testing**)
 
 
+<br />
+
 ## Security
 
 What's actually protected: data is locked down with row-level security; the only
@@ -83,9 +99,16 @@ person who can delete channels is the owner; the setup token and LiveKit secret
 are used once during setup and never stored; the invite code contains only your
 project URL and public key.
 
-## License
+<br />
 
-MIT [LICENSE](LICENSE).
+
+## License and Credits
+MIT [LICENSE](LICENSE). UI sounds from [UI SFX](https://uisfx.com) by [Romain Simon](https://github.com/romainsimon),
+released under CC0 1.0.
+
+
+<br />
+<br />
 
 ## Notes 
 
