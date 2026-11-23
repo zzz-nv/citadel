@@ -5,19 +5,21 @@
 <h1 align="center">citadel</h1>
 
 <p align="center">
-  A private self-hostable communication app for small groups.
-</p>
-
-<p align="center">
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4" alt="platform" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="license" />
   <img src="https://img.shields.io/badge/Electron-43-47848F" alt="electron" />
   <img src="https://img.shields.io/badge/Next.js-16-black" alt="next" />
 </p>
+<p align="center">
+  A private self-hostable communication app for small groups.
+</p>
+
+
 
 <p align="center">
   <img src="docs/home.png" width="900" alt="Channels, home screen" />
 </p>
+
 
 ## What it is
 
