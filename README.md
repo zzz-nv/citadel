@@ -52,7 +52,7 @@ created by the built-in setup wizard. Your data belongs to you.
 
 **Joining a citadel someone already hosts**
 
-1. Download `citadel Setup x.y.z.exe` from [Releases](../../releases/latest)
+1. Download the installer from [Releases](../../releases/latest)
 2. Run it
 3. Choose **Join**, paste the invite code you were sent
 
