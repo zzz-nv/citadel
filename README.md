@@ -10,11 +10,10 @@
   <img src="https://img.shields.io/badge/Electron-43-47848F" alt="electron" />
   <img src="https://img.shields.io/badge/Next.js-16-black" alt="next" />
 </p>
+
 <p align="center">
   A private self-hostable communication app for small groups.
 </p>
-
-
 
 <p align="center">
   <img src="docs/home.png" width="900" alt="Channels, home screen" />
@@ -32,6 +31,7 @@ created by the built-in setup wizard. Your data belongs to you.
 <br />
 
 ## Features
+
 - **Setup wizard** — in-app setup, no SQL, no CLI
 - **Channels and DMs** — text, images, attachments
 - **Voice rooms** — join with one click, per person volume
@@ -39,10 +39,8 @@ created by the built-in setup wizard. Your data belongs to you.
 - **Presence** — see who's online and who's talking
 - **Your own backend** — no server bills, no shared hosting, no one else's rules
 
-
 <br />
 <br />
-
 
 ## Get started
 
@@ -70,7 +68,6 @@ Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 <br />
 <br />
 
-
 ## Screenshots
 
 | | |
@@ -78,9 +75,6 @@ Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 | <img src="docs/call.png" alt="DM voice call" /> | <img src="docs/screen-share.png" alt="Watching a screen share" /> |
 | Direct message call | Screen share with system audio |
 
-
-
-<br />
 <br />
 
 ## Requirements
@@ -88,7 +82,6 @@ Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 - Windows 10 or 11, 64-bit
 - A Supabase account (free tier is enough **for most people**)
 - A LiveKit account (free tier is enough **for testing**)
-
 
 <br />
 
@@ -101,15 +94,15 @@ project URL and public key.
 
 <br />
 
-
 ## License and Credits
-MIT [LICENSE](LICENSE). UI sounds from [UI SFX](https://uisfx.com) by [Romain Simon](https://github.com/romainsimon),
+
+MIT, see [LICENSE](LICENSE).
+
+UI sounds from [UI SFX](https://uisfx.com) by [Romain Simon](https://github.com/romainsimon),
 released under CC0 1.0.
 
-
-<br />
 <br />
 
-## Notes 
+## Notes
 
-If you want to know more about how citadel was built:  [NOTES.md](NOTES.md).
+If you want to know more about how citadel was built: [NOTES.md](NOTES.md).
