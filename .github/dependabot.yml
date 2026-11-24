@@ -1,16 +1,62 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
 version: 2
 updates:
   - package-ecosystem: 'npm'
     directory: '/'
     schedule:
       interval: 'weekly'
+    open-pull-requests-limit: 4
     labels:
       - 'dependencies'
+
+    # How long a release must exist before Dependabot opens a PR for it.
+    # Dependencies in `exclude` skip the wait entirely: those are the ones
+    # worth acting on within the week.
+    cooldown:
+      default-days: 14 # everything else: roughly every two weeks
+      semver-patch-days: 7
+      semver-minor-days: 14
+      semver-major-days: 30
+      exclude:
+        - 'electron'
+        - 'next'
+        - 'react'
+        - 'react-dom'
+        - 'livekit-client'
+        - '@livekit/*'
+        - '@supabase/supabase-js'
+
+    groups:
+      # The app's backbone: own PR, no cooldown.
+      runtime-critical:
+        patterns:
+          - 'electron'
+          - 'next'
+          - 'react'
+          - 'react-dom'
+          - 'livekit-client'
+          - '@livekit/*'
+          - '@supabase/supabase-js'
+
+      # Everything else that ships: one combined PR, 7–14 day cooldown.
+      npm-minor-patch:
+        patterns:
+          - '*'
+        exclude-patterns:
+          - 'electron'
+          - 'next'
+          - 'react'
+          - 'react-dom'
+          - 'livekit-client'
+          - '@livekit/*'
+          - '@supabase/supabase-js'
+        update-types:
+          - 'minor'
+          - 'patch'
+
     ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      # Breaking changes are a deliberate upgrade, never an automatic PR.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      # Build tooling (eslint, types, tailwind plugins) never affects the app.
+      - dependency-name: '*'
+        dependency-type: 'development'
