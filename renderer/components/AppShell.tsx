@@ -614,8 +614,15 @@ export function AppShell({ user }: { user: any }) {
     const load = async () => {
       try { await navigator.mediaDevices.getUserMedia({ audio: true }); } catch {}
       const devs = await navigator.mediaDevices.enumerateDevices();
-      setAudioInputDevices(devs.filter(d => d.kind === "audioinput"));
-      setAudioOutputDevices(devs.filter(d => d.kind === "audiooutput"));
+      const inputs = devs.filter(d => d.kind === "audioinput");
+      const outputs = devs.filter(d => d.kind === "audiooutput");
+      setAudioInputDevices(inputs);
+      setAudioOutputDevices(outputs);
+
+      // A saved id can outlive the device. Fall back to "System default"
+      // rather than leaving the <select> showing a device that is not applied.
+      setSelectedInputId(prev => (prev && inputs.some(d => d.deviceId === prev) ? prev : ""));
+      setSelectedOutputId(prev => (prev && outputs.some(d => d.deviceId === prev) ? prev : ""));
     };
     load();
     navigator.mediaDevices.addEventListener("devicechange", load);
@@ -2222,6 +2229,7 @@ export function AppShell({ user }: { user: any }) {
                             <div>
                               <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
                               <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
+                                <option value="">System default</option>
                                 {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
                               </select>
                             </div>
