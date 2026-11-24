@@ -2214,7 +2214,7 @@ export function AppShell({ user }: { user: any }) {
                   {settingsTab === "audio" && (
                     <>
                       <h3 className="text-2xl font-semibold text-main mb-8">Audio</h3>
-                      <div className="space-y-10 max-w-xl">
+                      <div className="space-y-8 max-w-xl">
                         <section>
                           <h4 className="text-lg font-medium text-main mb-4">Devices</h4>
 
@@ -2242,7 +2242,7 @@ export function AppShell({ user }: { user: any }) {
                         </section>
                       
 
-                      <div className="border-t border-subtle">
+                      <div className="border-t border-subtle pt-8">
                         <h4 className="text-lg font-medium text-main mb-4">Keybinds</h4>
                         
                         <div className="bg-input border border-subtle rounded-lg flex flex-col divide-y divide-subtle overflow-hidden">
