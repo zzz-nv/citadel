@@ -2352,7 +2352,7 @@ export function AppShell({ user }: { user: any }) {
                                 }
                               });
                             }}
-                            className="danger-btn bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
+                            className="bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
                           >
                             <Trash2 className="w-5 h-5" /> Clear Cache & Reload
                           </button>
@@ -2375,7 +2375,7 @@ export function AppShell({ user }: { user: any }) {
                                   }
                                 });
                               }}
-                              className="danger-btn bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
+                              className="bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
                             >
                               <RotateCw className="w-5 h-5" /> Pretend this is a new install
                             </button>
