@@ -75,18 +75,12 @@ Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 <br />
 <br />
 
-## Screenshots
-
-<p align="center">
-  <img src="docs/chat.png" width="900" alt="Channels, messages and image sharing" />
-</p>
+## [Screenshots](SCREENSHOTS.md)
 
 | | |
 |---|---|
 | <img src="docs/call.png" alt="DM voice call" /> | <img src="docs/screen-share.png" alt="Watching a screen share" /> |
-| Direct message call | Screen share with system audio |
-
-More: **[SCREENSHOTS.md](SCREENSHOTS.md)**
+| <p align="center">Direct message call</p> | <p align="center">Screen share</p> |
 
 <br />
 
