@@ -37,7 +37,7 @@ updates:
           - '@livekit/*'
           - '@supabase/supabase-js'
 
-      # Everything else that ships: one combined PR, 7–14 day cooldown.
+      # Everything else that ships: one combined PR, 7-14 day cooldown.
       npm-minor-patch:
         patterns:
           - '*'
@@ -53,10 +53,12 @@ updates:
           - 'minor'
           - 'patch'
 
+    allow:
+      # Only dependencies that actually ship in the app get version updates.
+      # Build tooling (eslint, types, tailwind plugins) stays put.
+      - dependency-type: 'production'
+
     ignore:
       # Breaking changes are a deliberate upgrade, never an automatic PR.
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
-      # Build tooling (eslint, types, tailwind plugins) never affects the app.
-      - dependency-name: '*'
-        dependency-type: 'development'
