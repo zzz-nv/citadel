@@ -2323,7 +2323,7 @@ export function AppShell({ user }: { user: any }) {
                               onClick={() => {
                                 window.location.reload();
                               }}
-                              className="restart-btn bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-blue-500/20 flex items-center justify-center gap-2"
+                              className="restart-btn font-semibold py-3 px-6 rounded-lg transition-all duration-75 flex items-center justify-center gap-2"
                             >
                               <RotateCw className="w-5 h-5" /> Restart App
                             </button>

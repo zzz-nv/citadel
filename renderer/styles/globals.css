@@ -65,25 +65,24 @@ video::-webkit-media-controls-start-playback-button {
 .light .bg-orange-500   { background-color: #f97316; }
 .light .text-blue-400   { color: #2563eb; }
 
-/* Restart action: a faint tint fits the dark theme, but on paper it reads as
-   disabled. Light mode gets a solid blue. Keep after .text-blue-400 above so
-   the colour override wins on equal specificity. */
-.light .restart-btn {
+/* Restart action: a faint tint reads as disabled on paper, so it is a solid
+   blue in both themes. Values live here rather than in utility classes. */
+.restart-btn {
   background-color: #2563eb;
-  border-color: #2563eb;
+  border: 1px solid #2563eb;
   color: #ffffff;
 }
 
-.light .restart-btn:hover {
+.restart-btn:hover {
   background-color: #1d4ed8;
   border-color: #1d4ed8;
 }
 
-/* Hover text in light mode should darken towards black, not towards white. */
+/* Hover text in light mode goes fully black, the way a link feels. */
 .light .hover\:text-main:hover,
 .light .hover\:text-white:hover,
 .light .group:hover .group-hover\:text-white {
-  color: #0a0a0a;
+  color: #000000;
 }
 
 /* The speaking-name glow is a dark-surface trick; on paper it just smears. */
