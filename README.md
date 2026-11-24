@@ -75,7 +75,7 @@ Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 <br />
 <br />
 
-## [Screenshots](SCREENSHOTS.md)
+## Screenshots <sub><a href="SCREENSHOTS.md">see more</a></sub>
 
 | | |
 |---|---|
