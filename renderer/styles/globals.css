@@ -19,20 +19,68 @@
 
 
   .light {
-    --bg-app: #eee7e77e;
-    --bg-sidebar: #89a8f570;
-    --bg-input: #ffffff8e;
-    --bg-hover: rgba(0, 0, 0, 0.04);
-    --text-main: #18181b;
-    --text-muted: #71717a;
-    --border-subtle: #e4e4e7;
-    --accent: #4f46e5;
-    --scrollbar-thumb: rgba(0, 0, 0, 0.2);
-    --scrollbar-hover: rgba(0, 0, 0, 0.3);
-  }
+  --bg-app:        #e8e6e1;   /* warm paper, not white */
+  --bg-sidebar:    #dedbd5;   /* one step darker, keeps the layering */
+  --bg-input:      #f1efea;   /* lightest surface, still not white */
+  --bg-hover:      rgba(0, 0, 0, 0.05);
+  --text-main:     #1b1b1d;
+  --text-muted:    #5f6066;
+  --border-subtle: #cdc9c2;
+  --accent:        #4f46e5;
+  --scrollbar-thumb: rgba(0, 0, 0, 0.25);
+  --scrollbar-hover: rgba(0, 0, 0, 0.4);
+}
 
 video::-webkit-media-controls-start-playback-button {
   display: none !important;
+}
+
+/* --- Light theme colour fixes ------------------------------------------ */
+
+/* Status colours: the dark theme's 400/500 shades vanish on paper, but the
+   700s look muddy. 600 keeps the hue vivid; a hairline stroke restores the
+   edge that the bright background eats. */
+.light .text-red-400,
+.light .text-red-500 {
+  color: #dc2626;
+  -webkit-text-stroke: 0.3px rgba(0, 0, 0, 0.12);
+}
+.light .bg-red-500      { background-color: #ef4444; }
+.light .border-red-500  { border-color: #ef4444; }
+
+.light .text-green-400,
+.light .text-green-500 {
+  color: #16a34a;
+  -webkit-text-stroke: 0.3px rgba(0, 0, 0, 0.12);
+}
+.light .bg-green-500    { background-color: #22c55e; }
+.light .ring-green-500  { --tw-ring-color: #22c55e; }
+
+.light .text-yellow-500  { color: #ca8a04; }
+.light .bg-yellow-500    { background-color: #eab308; }
+.light .border-amber-500 { border-color: #d97706; }
+.light .bg-gray-500      { background-color: #9ca3af; }
+
+.light .text-orange-500 { color: #ea580c; }
+.light .bg-orange-500   { background-color: #f97316; }
+.light .text-blue-400   { color: #2563eb; }
+
+/* The speaking-name glow is a dark-surface trick; on paper it just smears. */
+.light .text-glow-green {
+  color: #16a34a;
+  text-shadow: none;
+}
+
+/* Splash bloom, plain CSS so it does not depend on JIT parsing. */
+.splash-bloom {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 38%, rgba(37, 99, 235, 0.3), transparent 62%);
+}
+
+.light .splash-bloom {
+  background: radial-gradient(circle at 50% 38%, rgba(37, 99, 235, 0.16), transparent 62%);
 }
 
 /* Name Animations */
@@ -107,6 +155,20 @@ button:focus-visible {
 
 .premium-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.3);
+  border: 4px solid transparent;
+  background-clip: padding-box;
+}
+
+/* The thumb above is white, so on the light theme it disappears entirely. */
+.light .premium-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 10px;
+  border: 4px solid transparent;
+  background-clip: padding-box;
+}
+
+.light .premium-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.42);
   border: 4px solid transparent;
   background-clip: padding-box;
 }
