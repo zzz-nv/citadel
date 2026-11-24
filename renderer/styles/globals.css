@@ -65,6 +65,20 @@ video::-webkit-media-controls-start-playback-button {
 .light .bg-orange-500   { background-color: #f97316; }
 .light .text-blue-400   { color: #2563eb; }
 
+/* Restart action: a faint tint fits the dark theme, but on paper it reads as
+   disabled. Light mode gets a solid blue. Keep after .text-blue-400 above so
+   the colour override wins on equal specificity. */
+.light .restart-btn {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.light .restart-btn:hover {
+  background-color: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
 /* The speaking-name glow is a dark-surface trick; on paper it just smears. */
 .light .text-glow-green {
   color: #16a34a;
