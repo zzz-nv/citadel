@@ -17,12 +17,13 @@
 
 <p align="center">
   <a href="SETUP.md">Setup</a> ·
+  <a href="SCREENSHOTS.md">Screenshots</a> ·
   <a href="NOTES.md">Build notes</a> ·
   <a href="../../releases/latest">Download</a>
 </p>
 
 <p align="center">
-  <img src="docs/home.png" width="900" alt="Channels, home screen" />
+  <img src="docs/home.png" width="900" alt="citadel home screen" />
 </p>
 
 <br />
@@ -76,10 +77,16 @@ Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 
 ## Screenshots
 
+<p align="center">
+  <img src="docs/chat.png" width="900" alt="Channels, messages and image sharing" />
+</p>
+
 | | |
 |---|---|
 | <img src="docs/call.png" alt="DM voice call" /> | <img src="docs/screen-share.png" alt="Watching a screen share" /> |
 | Direct message call | Screen share with system audio |
+
+More: **[SCREENSHOTS.md](SCREENSHOTS.md)**
 
 <br />
 
