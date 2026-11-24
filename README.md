@@ -75,12 +75,18 @@ Full walkthrough with screenshots: **[SETUP.md](SETUP.md)**
 <br />
 <br />
 
-## Screenshots | [see more](SCREENSHOTS.md)
+## Screenshots
 
 | | |
 |---|---|
 | <img src="docs/call.png" alt="DM voice call" /> | <img src="docs/screen-share.png" alt="Watching a screen share" /> |
 | <p align="center">Direct message call</p> | <p align="center">Screen share</p> |
+
+<br />
+
+<p align="center">
+  <a href="SCREENSHOTS.md">see more</a>
+</p>
 
 <br />
 
