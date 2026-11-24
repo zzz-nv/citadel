@@ -48,14 +48,23 @@ type Channel = { id: string; name: string; type: 'text' | 'voice' };
 const SETTINGS_INDEX = [
   { name: "Display Name", tab: "account", keywords: "nickname profile name" },
   { name: "Username", tab: "account", keywords: "handle id" },
-  { name: "Avatar", tab: "account", keywords: "picture image profile" },
-  { name: "Theme (Light/Dark)", tab: "appearance", keywords: "dark light mode system" },
+  { name: "Avatar", tab: "account", keywords: "picture image profile photo" },
+  { name: "Theme (Light/Dark)", tab: "appearance", keywords: "dark light mode system colours" },
   { name: "Accent Color", tab: "appearance", keywords: "color blue red purple orange theme" },
-  { name: "Input Device", tab: "audio", keywords: "microphone mic audio" },
-  { name: "Output Device", tab: "audio", keywords: "speaker headphones audio" },
+  { name: "Speaking Indicator", tab: "appearance", keywords: "animation ring wave glow grow" },
+  { name: "Input Device", tab: "audio", keywords: "microphone mic audio input" },
+  { name: "Output Device", tab: "audio", keywords: "speaker headphones audio output volume" },
+  { name: "Microphone Test", tab: "audio", keywords: "mic test input level meter" },
+  { name: "Keybinds", tab: "audio", keywords: "shortcut hotkey mute deafen screen share keys" },
   { name: "Notifications", tab: "notifications", keywords: "ping sounds alerts" },
+  { name: "Invite Code", tab: "setup", keywords: "invite code share join friend link" },
   { name: "Invite a friend", tab: "setup", keywords: "invite code share join friend" },
+  { name: "Danger Zone", tab: "setup", keywords: "reset danger disconnect backend leave" },
   { name: "Disconnect this device", tab: "setup", keywords: "reset danger disconnect backend" },
+  { name: "Restart App", tab: "developer", keywords: "restart reload relaunch" },
+  { name: "Hardware Acceleration", tab: "developer", keywords: "gpu rendering white screen lag performance" },
+  { name: "Clear Cache", tab: "developer", keywords: "cache clear local data reset reload" },
+  { name: "Pretend this is a new install", tab: "developer", keywords: "dev test setup wizard new install" },
   { name: "Developer", tab: "developer", keywords: "cache restart reload clear developer" },
 ];
 
@@ -2043,35 +2052,40 @@ export function AppShell({ user }: { user: any }) {
                     <>
                       <h3 className="text-2xl font-semibold text-main mb-8">Setup</h3>
 
-                      {currentProfile?.role === "owner" ? (
-                        <div>
-                          <h4 className="text-lg font-semibold text-main mb-2">Invite a friend</h4>
-                          <p className="text-sm text-muted mb-4 max-w-xl">
-                            They choose &quot;Join a citadel&quot; on first launch and paste this code.
-                            It contains your project address and public key — nothing else.
-                          </p>
-                          <div className="mb-4 max-w-xl break-all rounded-lg border border-subtle bg-input p-4 font-mono text-xs leading-relaxed text-muted">
-                            {inviteCode || "No backend saved on this computer."}
-                          </div>
-                          <button
-                            onClick={async () => {
-                              if (!inviteCode) return;
-                              if (await copyText(inviteCode)) {
-                                setInviteCopied(true);
-                                setTimeout(() => setInviteCopied(false), 2000);
-                              }
-                            }}
-                            disabled={!inviteCode}
-                            className="bg-input border border-subtle hover:border-accent text-main font-medium py-2.5 px-6 rounded-lg transition-colors disabled:opacity-50"
-                          >
-                            {inviteCopied ? "Copied" : "Copy invite code"}
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="text-sm text-muted max-w-xl leading-relaxed">
-                          Invite codes are shared by the owner of this citadel.
+                      <div>
+                        <h4 className="text-lg font-semibold text-main mb-2">Invite a friend</h4>
+                        <p className="text-sm text-muted mb-5 max-w-xl">
+                          They choose &quot;Join a citadel&quot; on first launch and paste this code.
+                          It contains your project address and public key — nothing else.
                         </p>
-                      )}
+
+                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Invite Code</label>
+
+                        {currentProfile?.role === "owner" ? (
+                          <>
+                            <div className="mb-4 max-w-xl break-all rounded-lg border border-subtle bg-input p-4 font-mono text-xs leading-relaxed text-muted">
+                              {inviteCode || "No backend saved on this computer."}
+                            </div>
+                            <button
+                              onClick={async () => {
+                                if (!inviteCode) return;
+                                if (await copyText(inviteCode)) {
+                                  setInviteCopied(true);
+                                  setTimeout(() => setInviteCopied(false), 2000);
+                                }
+                              }}
+                              disabled={!inviteCode}
+                              className="bg-input border border-subtle hover:border-accent text-main font-medium py-2.5 px-6 rounded-lg transition-colors disabled:opacity-50"
+                            >
+                              {inviteCopied ? "Copied" : "Copy invite code"}
+                            </button>
+                          </>
+                        ) : (
+                          <p className="text-sm text-muted max-w-xl leading-relaxed">
+                            Invite codes are shared by the owner of this citadel.
+                          </p>
+                        )}
+                      </div>
 
                       <div className="mt-14 rounded-xl border border-red-500/30 bg-red-500/5 p-6">
                         <h4 className="text-lg font-semibold text-red-400 mb-2">Danger zone</h4>
@@ -2200,25 +2214,35 @@ export function AppShell({ user }: { user: any }) {
                   {settingsTab === "audio" && (
                     <>
                       <h3 className="text-2xl font-semibold text-main mb-8">Audio</h3>
-                      <div className="space-y-6 max-w-xl">
-                      <div>
-                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
-                        <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base mb-3">
-                          {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
-                        </select>
-                        <MicTest deviceId={selectedInputId} />
-                      </div>
-                        
-                      <div>
-                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
-                        <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
-                          <option value="">Default Speaker</option>
-                          {audioOutputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Speakers"}</option>)}
-                        </select>
-                      </div>
+                      <div className="space-y-10 max-w-xl">
+                        <section>
+                          <h4 className="text-lg font-medium text-main mb-4">Devices</h4>
+
+                          <div className="space-y-6">
+                            <div>
+                              <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Input Device</label>
+                              <select value={selectedInputId} onChange={(e) => setSelectedInputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
+                                {audioInputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Output Device</label>
+                              <select value={selectedOutputId} onChange={(e) => setSelectedOutputId(e.target.value)} className="w-full bg-input text-main px-4 py-3 rounded-lg border border-subtle focus:outline-none focus:border-accent text-base">
+                                <option value="">Default Speaker</option>
+                                {audioOutputDevices.map(d => <option key={d.deviceId} value={d.deviceId}>{d.label || "Speakers"}</option>)}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">Microphone Test</label>
+                              <MicTest deviceId={selectedInputId} />
+                            </div>
+                          </div>
+                        </section>
                       
 
-                      <div className="pt-8 border-t border-subtle">
+                      <div className="border-t border-subtle">
                         <h4 className="text-lg font-medium text-main mb-4">Keybinds</h4>
                         
                         <div className="bg-input border border-subtle rounded-lg flex flex-col divide-y divide-subtle overflow-hidden">
