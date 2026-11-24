@@ -2286,87 +2286,101 @@ export function AppShell({ user }: { user: any }) {
                       <h3 className="text-2xl font-semibold text-main mb-8">Developer Options</h3>
                       <p className="text-sm text-muted mb-8">Use these tools to reset your local session or test the app's startup sequence.</p>
                       
-                      <div className="flex flex-col gap-4 max-w-xl">
-                        <div className="bg-input border border-subtle rounded-lg p-4 flex items-center justify-between">
-                          <div>
-                            <h4 className="text-main font-medium mb-1">Hardware Acceleration</h4>
-                            <p className="text-sm text-muted">Disable only if you experience white screens or severe UI lag.</p>
+                      <div className="flex flex-col gap-10 max-w-xl">
+                        <section>
+                          <h4 className="text-lg font-medium text-main mb-4">Startup</h4>
+
+                          <div className="flex flex-col gap-4">
+                            <div className="bg-input border border-subtle rounded-lg p-4 flex items-center justify-between">
+                              <div>
+                                <h4 className="text-main font-medium mb-1">Hardware Acceleration</h4>
+                                <p className="text-sm text-muted">Disable only if you experience white screens or severe UI lag.</p>
+                              </div>
+                              <button
+                                onClick={() => {
+                                  const newValue = !isHADisabled;
+                                  setConfirmAction({
+                                    title: "Restart Required",
+                                    desc: `Are you sure you want to ${newValue ? 'disable' : 'enable'} Hardware Acceleration? This requires an app restart and may affect rendering performance.`,
+                                    confirmText: "Restart Now",
+                                    isDanger: true,
+                                    onConfirm: () => {
+                                      setIsHADisabled(newValue);
+                                      window.ipc.invoke('set-hardware-acceleration', newValue);
+                                      setTimeout(() => {
+                                        window.ipc.invoke('relaunch-app');
+                                      }, 100);
+                                    }
+                                  });
+                                }}
+                                className={`w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ${isHADisabled ? 'bg-accent' : 'bg-sidebar border border-subtle'}`}
+                              >
+                                <div className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${isHADisabled ? 'translate-x-6' : 'translate-x-0'}`} />
+                              </button>
+                            </div>
+
+                            <button 
+                              onClick={() => {
+                                window.location.reload();
+                              }}
+                              className="restart-btn bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-blue-500/20 flex items-center justify-center gap-2"
+                            >
+                              <RotateCw className="w-5 h-5" /> Restart App
+                            </button>
                           </div>
-                          <button
+                        </section>
+
+                        <section>
+                          <h4 className="text-lg font-medium text-main mb-4">Local data</h4>
+
+                          <button 
                             onClick={() => {
-                              const newValue = !isHADisabled;
                               setConfirmAction({
-                                title: "Restart Required",
-                                desc: `Are you sure you want to ${newValue ? 'disable' : 'enable'} Hardware Acceleration? This requires an app restart and may affect rendering performance.`,
-                                confirmText: "Restart Now",
+                                title: "Clear Cache & Reload",
+                                desc: "Are you sure you want to clear all local data and reload the app? Your settings will be reset.",
+                                confirmText: "Clear & Reload",
                                 isDanger: true,
                                 onConfirm: () => {
-                                  setIsHADisabled(newValue);
-                                  window.ipc.invoke('set-hardware-acceleration', newValue);
+                                  clearAllRoomCaches();
+                                  // Only clear citadel settings, NOT the Supabase auth token
+                                  Object.keys(localStorage).forEach(key => {
+                                    if (key.startsWith('citadel_')) localStorage.removeItem(key);
+                                  });
                                   setTimeout(() => {
-                                    window.ipc.invoke('relaunch-app');
+                                    window.location.reload();
                                   }, 100);
                                 }
                               });
                             }}
-                            className={`w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ${isHADisabled ? 'bg-accent' : 'bg-sidebar border border-subtle'}`}
+                            className="danger-btn bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
                           >
-                            <div className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${isHADisabled ? 'translate-x-6' : 'translate-x-0'}`} />
+                            <Trash2 className="w-5 h-5" /> Clear Cache & Reload
                           </button>
-                        </div>
-
-                        <button 
-                          onClick={() => {
-                            window.location.reload();
-                          }}
-                          className="restart-btn bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-blue-500/20 flex items-center justify-center gap-2"
-                        >
-                          <RotateCw className="w-5 h-5" /> Restart App
-                        </button>
+                        </section>
 
                         {process.env.NODE_ENV === 'development' && (
-                          <button
-                            onClick={() => {
-                              setConfirmAction({
-                                title: "Pretend this is a new install",
-                                desc: "Reloads into the setup wizard and ignores saved settings. Nothing is deleted.",
-                                confirmText: "Reload",
-                                isDanger: true,
-                                onConfirm: () => {
-                                  setDevNewInstall(true);
-                                  setTimeout(() => window.location.reload(), 100);
-                                }
-                              });
-                            }}
-                            className="bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
-                          >
-                            <RotateCw className="w-5 h-5" /> Pretend this is a new install
-                          </button>
-                        )}
+                          <section>
+                            <h4 className="text-lg font-medium text-main mb-4">Testing</h4>
 
-                        <button 
-                          onClick={() => {
-                            setConfirmAction({
-                              title: "Clear Cache & Reload",
-                              desc: "Are you sure you want to clear all local data and reload the app? Your settings will be reset.",
-                              confirmText: "Clear & Reload",
-                              isDanger: true,
-                              onConfirm: () => {
-                                clearAllRoomCaches();
-                                // Only clear citadel settings, NOT the Supabase auth token
-                                Object.keys(localStorage).forEach(key => {
-                                  if (key.startsWith('citadel_')) localStorage.removeItem(key);
+                            <button
+                              onClick={() => {
+                                setConfirmAction({
+                                  title: "Pretend this is a new install",
+                                  desc: "Reloads into the setup wizard and ignores saved settings. Nothing is deleted.",
+                                  confirmText: "Reload",
+                                  isDanger: true,
+                                  onConfirm: () => {
+                                    setDevNewInstall(true);
+                                    setTimeout(() => window.location.reload(), 100);
+                                  }
                                 });
-                                setTimeout(() => {
-                                  window.location.reload();
-                                }, 100);
-                              }
-                            });
-                          }}
-                          className="bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
-                        >
-                          <Trash2 className="w-5 h-5" /> Clear Cache & Reload
-                        </button>
+                              }}
+                              className="danger-btn bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold py-3 px-6 rounded-lg transition-all duration-75 border border-red-500/20 flex items-center justify-center gap-2"
+                            >
+                              <RotateCw className="w-5 h-5" /> Pretend this is a new install
+                            </button>
+                          </section>
+                        )}
                       </div>
                     </>
                   )}

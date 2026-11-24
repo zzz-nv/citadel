@@ -79,6 +79,19 @@ video::-webkit-media-controls-start-playback-button {
   border-color: #1d4ed8;
 }
 
+/* Same reasoning for the destructive actions: a 10% red tint is invisible on
+   paper, so light mode gets a solid red. */
+.light .danger-btn {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.light .danger-btn:hover {
+  background-color: #b91c1c;
+  border-color: #b91c1c;
+}
+
 /* The speaking-name glow is a dark-surface trick; on paper it just smears. */
 .light .text-glow-green {
   color: #16a34a;
