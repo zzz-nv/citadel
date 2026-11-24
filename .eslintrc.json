@@ -10,8 +10,7 @@
     "plugin:@typescript-eslint/recommended",
     "plugin:import/errors",
     "plugin:import/warnings",
-    "plugin:tailwindcss/recommended",
-    "prettier"
+    "plugin:tailwindcss/recommended"
   ],
   "rules": {
     "no-html-link-for-pages": "off"
@@ -21,5 +20,5 @@
       "rootDir": "./renderer"
     }
   },
-  "plugins": ["prettier", "@typescript-eslint", "tailwindcss"]
+  "plugins": ["@typescript-eslint", "tailwindcss"]
 }
