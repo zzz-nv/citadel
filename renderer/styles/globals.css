@@ -71,16 +71,18 @@ video::-webkit-media-controls-start-playback-button {
   text-shadow: none;
 }
 
-/* Splash bloom, plain CSS so it does not depend on JIT parsing. */
-.splash-bloom {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(circle at 50% 38%, rgba(37, 99, 235, 0.3), transparent 62%);
+/* Splash glow. Deliberately its own values, not --accent, so app colour
+   changes never bleed into the startup screen. */
+.splash-glow-logo {
+  filter: drop-shadow(0 0 40px rgba(79, 140, 255, 0.4));
 }
 
-.light .splash-bloom {
-  background: radial-gradient(circle at 50% 38%, rgba(37, 99, 235, 0.16), transparent 62%);
+.splash-glow-word {
+  filter: drop-shadow(0 0 20px rgba(79, 140, 255, 0.5));
+}
+
+.splash-glow-reconnect {
+  filter: drop-shadow(0 0 20px rgba(79, 140, 255, 0.4));
 }
 
 /* Name Animations */

@@ -1416,7 +1416,7 @@ export function AppShell({ user }: { user: any }) {
             src="/images/logo.png"
             alt="citadel"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = LOGO_FALLBACK; }}
-            className={`w-32 h-32 transition-all duration-500 ${isReconnecting ? 'opacity-100 drop-shadow-[0_0_20px_rgba(37,99,235,0.7)]' : 'opacity-50 grayscale'}`}
+            className={`w-32 h-32 transition-all duration-500 ${isReconnecting ? 'opacity-100 splash-glow-reconnect' : 'opacity-50 grayscale'}`}
           />
           
           <h1 className="text-3xl font-brand font-bold text-main tracking-widest mb-2">
@@ -1453,14 +1453,13 @@ export function AppShell({ user }: { user: any }) {
             isAppReady ? 'opacity-0 scale-105 pointer-events-none' : 'opacity-100 scale-100'
           }`}
         >
-          <div className="splash-bloom" />
           <img
             src="/images/logo.png"
             alt="citadel Logo"
             onError={(e) => { (e.currentTarget as HTMLImageElement).src = LOGO_FALLBACK; }}
-            className="w-56 h-56 mb-6 animate-pulse drop-shadow-[0_0_60px_rgba(37,99,235,0.75)]"
+            className="w-56 h-56 mb-6 animate-pulse splash-glow-logo"
           />
-          <div className="text-6xl font-brand font-bold text-main tracking-[0.3em] animate-pulse drop-shadow-[0_0_28px_rgba(37,99,235,0.9)] mb-12">
+          <div className="text-6xl font-brand font-bold text-main tracking-[0.3em] animate-pulse splash-glow-word mb-12">
             citadel
           </div>
           
