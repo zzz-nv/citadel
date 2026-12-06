@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { Metadata } from 'next'
 import ThemeProvider from '@/components/providers/theme-provider'
 import { NetworkProvider } from '@/components/providers/network-provider'
+import { ThemeSync } from '@/components/ThemeSync'
 
 const fontSans = FontSans({
   subsets: ['latin'],
@@ -36,6 +37,7 @@ export default function RootLayout({
           defaultTheme="dark"
           enableSystem
           disableTransitionOnChange>
+          <ThemeSync />
           <NetworkProvider>{children}</NetworkProvider>
         </ThemeProvider>
       </body>

@@ -1,5 +1,5 @@
 import path from 'path'
-import { app, ipcMain, session, desktopCapturer, shell, Menu, clipboard, type MenuItemConstructorOptions } from 'electron'
+import { app, ipcMain, session, desktopCapturer, shell, Menu, clipboard, nativeTheme, type MenuItemConstructorOptions } from 'electron'
 import serve from 'electron-serve'
 import Store from 'electron-store'
 import { createWindow } from './helpers'
@@ -127,6 +127,11 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
     
     mainWindow.removeMenu();
+
+    // Native window chrome follows the app theme, not Windows.
+    ipcMain.on('set-native-theme', (_event, isLight: boolean) => {
+      nativeTheme.themeSource = isLight ? 'light' : 'dark'
+    })
 
     // Any https link (Supabase, LiveKit) opens in the system browser instead
     // of replacing the app window. Same-window navigation away is blocked so a
