@@ -77,6 +77,9 @@ export function ChatArea({
   const hasUnreadDm = Object.keys(unreadDots).some(key => key.startsWith('dm:') && key !== roomName);
   const dmTarget = dmTargetId ? allUsers.find(u => u.id === dmTargetId) : null;
   const dmStatus = dmTargetId ? globalUsers.find(u => u.user_id === dmTargetId)?.status || 'offline' : 'offline';
+  const dmPresence = dmTargetId ? globalUsers.find(u => u.user_id === dmTargetId) : null;
+  const dmIsMuted = !!dmPresence?.isMuted;
+  const dmIsDeafened = !!dmPresence?.isDeafened;
   
     
 
@@ -285,6 +288,8 @@ export function ChatArea({
             voiceAnimation={voiceAnimation}
             isMuted={isMuted}
             isDeafened={isDeafened}
+            remoteIsMuted={dmIsMuted}
+            remoteIsDeafened={dmIsDeafened}
             isScreenSharing={isScreenSharing}
             activeScreenShareId={activeScreenShareId}
             onMuteToggle={onMuteToggle}

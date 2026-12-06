@@ -6,7 +6,7 @@ import { LocalAudioTrack, Track } from "livekit-client";
 import { Mic, MicOff, Headphones, HeadphoneOff, MonitorUp, PhoneOff, Play, UserX } from "lucide-react";
 import { useMediaStreamVolume } from "@/hooks/useMediaStreamVolume";
 
-function PrivateStageAvatar({ isLocal, profile, voiceAnimation, isDeafened, userVolumes }: { isLocal: boolean, profile: any, voiceAnimation: string, isDeafened: boolean, userVolumes: any }) {
+function PrivateStageAvatar({ isLocal, profile, voiceAnimation, isMuted, isDeafened, userVolumes }: { isLocal: boolean, profile: any, voiceAnimation: string, isMuted: boolean, isDeafened: boolean, userVolumes: any }) {
   const { localParticipant } = useLocalParticipant();
   const participants = useParticipants();
   
@@ -42,7 +42,7 @@ function PrivateStageAvatar({ isLocal, profile, voiceAnimation, isDeafened, user
   const volume = useMediaStreamVolume(streamTrack);
   const localVol = userVolumes?.[profile?.id] ?? userVolumes?.[profile?.username] ?? 100;
   const isLocallyMuted = localVol === 0;
-  const isSpeaking = volume > 0.04 && isJoined && !isDeafened && !isLocallyMuted;
+  const isSpeaking = volume > 0.04 && isJoined && !isDeafened && !isMuted && !isLocallyMuted;
 
   const showRing = isSpeaking && voiceAnimation === "ring";
   
@@ -75,6 +75,12 @@ function PrivateStageAvatar({ isLocal, profile, voiceAnimation, isDeafened, user
         ) : (
           (profile?.display_name || profile?.username || 'U')[0].toUpperCase()
         )}
+
+        {isJoined && (isDeafened || isMuted) && (
+          <div className="absolute inset-0 bg-black/55 flex items-center justify-center text-white">
+            {isDeafened ? <HeadphoneOff className="w-8 h-8" /> : <MicOff className="w-8 h-8" />}
+          </div>
+        )}
       </div>
       <span className={nameClasses}>
         {nameContent}
@@ -85,7 +91,7 @@ function PrivateStageAvatar({ isLocal, profile, voiceAnimation, isDeafened, user
 
 export function PrivateStage({
   user, currentProfile, dmTarget, voiceAnimation,
-  isMuted, isDeafened, isScreenSharing, activeScreenShareId,
+  isMuted, isDeafened, remoteIsMuted, remoteIsDeafened, isScreenSharing, activeScreenShareId,
   onMuteToggle, onDeafenToggle, onScreenShareToggle,
   setShowVoiceStage, onWatchStream, onHangUp, onUserContextMenu, userVolumes
 }: any) {
@@ -96,9 +102,9 @@ export function PrivateStage({
   return (
     <div className="h-64 bg-sidebar/30 border-b border-subtle flex flex-col flex-shrink-0 relative z-20">
       <div className="flex-1 flex items-center justify-center gap-16">
-        <PrivateStageAvatar isLocal={true} profile={currentProfile} voiceAnimation={voiceAnimation} isDeafened={isDeafened} userVolumes={userVolumes} />
+        <PrivateStageAvatar isLocal={true} profile={currentProfile} voiceAnimation={voiceAnimation} isMuted={isMuted} isDeafened={isDeafened} userVolumes={userVolumes} />
         <div onContextMenu={(e) => onUserContextMenu(dmTarget, e)} className="cursor-pointer">
-          <PrivateStageAvatar isLocal={false} profile={dmTarget} voiceAnimation={voiceAnimation} isDeafened={isDeafened} userVolumes={userVolumes} />
+          <PrivateStageAvatar isLocal={false} profile={dmTarget} voiceAnimation={voiceAnimation} isMuted={remoteIsMuted} isDeafened={remoteIsDeafened} userVolumes={userVolumes} />
         </div>
       </div>
 
