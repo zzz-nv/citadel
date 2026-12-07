@@ -1,7 +1,7 @@
 {
   "name": "citadel",
   "description": "A private, self-hosted chat and voice app for small groups.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "zzz-nv",
   "main": "app/background.js",
   "license": "MIT",
