@@ -1509,6 +1509,7 @@ export function AppShell({ user }: { user: any }) {
         keying on `epoch` would mount a second VoiceRoom before this one was
         torn down. */}
     {bootLoaded && !bootError && isOnline && (
+    <div className={!isAppReady ? 'invisible' : undefined}>
     <VoiceRoom
       roomName={activeVoiceChannel || ''}
       isMuted={isMuted}
@@ -2774,6 +2775,7 @@ export function AppShell({ user }: { user: any }) {
         )}
       </main>
     </VoiceRoom>
+    </div>
     )}
     </>
   );

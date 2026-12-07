@@ -115,6 +115,9 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
       height: 820,
       minWidth: 940,
       minHeight: 700,
+      // Window background while the renderer has not painted yet, so a frame
+      // during startup shows the app canvas instead of white.
+      backgroundColor: '#0c0c10',
       // resources/ is shipped through extraResources, so the packaged app reads
       // the icon next to the executable rather than from the project folder.
       icon: app.isPackaged
