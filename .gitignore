@@ -24,3 +24,6 @@ temp-user-*
 supabase/.temp/
 
 local-temp/
+
+# Local OpenCode project config
+opencode.json
